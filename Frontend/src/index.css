@@ -1,0 +1,247 @@
+@import "tailwindcss";
+
+/* body {
+  font-family: 'Josefin Sans', sans-serif;
+} */
+
+/* Theme variables */
+
+
+@theme {
+  /* Brand Colors */
+  --color-primary: #1AA728;
+  --color-primary-light: #2ADB79;
+  --color-primary-dark: #102925;
+
+  /* Green Backgrounds */
+  --color-green-light: #EAFBEE;
+  --color-green-soft: #C1E3D3;
+
+  /* Dark Sections */
+  --color-dark: #071210;
+  --color-dark-secondary: #0E141A;
+
+  /* Website Background */
+  --color-background: #FAFCFE;
+  --color-section: #ECEFF4;
+  --color-white: #FFFFFF;
+
+  /* Typography */
+  --color-heading: #11161D;
+  --color-text: #0E141A;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-text);
+  }
+}
+
+
+@layer utilities {
+  .animate-in {
+    animation-duration: 500ms;
+    animation-fill-mode: both;
+  }
+
+  .fade-in {
+    animation-name: fadeIn;
+  }
+
+  .slide-in-from-bottom-4 {
+    animation-name: slideInFromBottom;
+  }
+
+  @keyframes fadeIn {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slideInFromBottom {
+    from {
+      transform: translateY(1rem);
+      opacity: 0;
+    }
+
+    to {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  }
+
+  /* Global scrollbar hiding for a clean UI */
+  * {
+    -ms-overflow-style: none;
+    /* IE and Edge */
+    scrollbar-width: none;
+    /* Firefox */
+  }
+
+  *::-webkit-scrollbar {
+    display: none;
+    /* Chrome, Safari and Opera */
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none !important;
+  }
+
+  .hide-scrollbar {
+    -ms-overflow-style: none !important;
+    scrollbar-width: none !important;
+  }
+}
+
+
+.loader {
+  --c: no-repeat linear-gradient(#c77dff 0 0);
+  width: 45px;
+  height: 45px;
+  background:
+    var(--c), var(--c), var(--c),
+    var(--c), var(--c), var(--c),
+    var(--c), var(--c), var(--c);
+  background-size: 16px 16px;
+  animation:
+    l32-1 1s infinite,
+    l32-2 1s infinite;
+}
+
+@keyframes l32-1 {
+
+  0%,
+  100% {
+    width: 45px;
+    height: 45px
+  }
+
+  35%,
+  65% {
+    width: 65px;
+    height: 65px
+  }
+}
+
+@keyframes l32-2 {
+
+  0%,
+  40% {
+    background-position:
+      0 0, 0 50%, 0 100%,
+      50% 100%, 100% 100%, 100% 50%,
+      100% 0, 50% 0, 50% 50%;
+  }
+
+  60%,
+  100% {
+    background-position:
+      0 50%, 0 100%, 50% 100%,
+      100% 100%, 100% 50%, 100% 0,
+      50% 0, 0 0, 50% 50%;
+  }
+}
+
+@keyframes gradient-x {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.animate-gradient-x {
+  background-size: 200% 200%;
+  animation: gradient-x 15s ease infinite;
+}
+
+
+/* @import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&display=swap');
+body{
+  font-family: "EB Garamond", serif;
+  font-optical-sizing: auto;
+  font-weight: 500;
+  font-style: normal;
+} */
+
+
+/* @import url('https://fonts.googleapis.com/css2?family=Fanwood+Text:ital@0;1&display=swap');
+
+body{
+  font-family: "Fanwood Text", serif;
+  font-weight: 400;
+  font-style: normal;
+} */
+
+/* @import url('https://fonts.googleapis.com/css2?family=Almendra:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+body{
+  font-family: "Almendra", serif;
+  font-weight: 500;
+  font-style: normal;
+} */
+
+/* @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap');
+
+  body{
+    font-family: "Outfit", sans-serif;
+    font-optical-sizing: auto;
+    font-weight: 400;
+    font-style: normal;
+  } */
+
+/* @import url('https://fonts.googleapis.com/css2?family=League+Spartan:wght@100..900&display=swap');
+
+body{
+  font-family: "League Spartan", sans-serif;
+  font-optical-sizing: auto;
+  font-weight: 500;
+  font-style: normal;
+} */
+
+
+/* Print Specific Styles for Invoices */
+@media print {
+
+  /* Hide all UI elements except the main order container if properly targeted, 
+     but more safely hide fixed/sticky global elements */
+  nav,
+  aside,
+  header,
+  .no-print,
+  button,
+  .Toaster {
+    display: none !important;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-container {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Force rounded corners and shadows to disappear for clean paper look */
+  .bg-white {
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Ensure colors and backgrounds print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}

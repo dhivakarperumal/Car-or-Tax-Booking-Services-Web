@@ -1,0 +1,67 @@
+require("dotenv").config();
+
+const cors = require("cors");
+const express = require("express");
+const path = require("node:path");
+const { createPool, initializeDatabase } = require("./src/modules/db");
+const { createAuthService } = require("./src/modules/authService");
+const { createAuthController } = require("./src/controllers/authController");
+const createAuthRouter = require("./src/routers/authRouter");
+const createUserRouter = require("./src/routers/userRouter");
+const { createUploadRouter } = require("./src/routers/uploadRouter");
+
+const port = Number(process.env.PORT || 5000);
+
+if (!Number.isInteger(port) || port < 1 || port > 65535) {
+  throw new Error(`Invalid PORT value: ${process.env.PORT}`);
+}
+
+const pool = createPool();
+const app = express();
+const authService = createAuthService(pool);
+const authController = createAuthController(authService);
+
+app.use(cors());
+app.use(express.json({ limit: "1mb" }));
+app.use("/uploads", express.static(path.join(__dirname, "uploads"), { dotfiles: "deny", index: false }));
+app.get("/api/health", async (request, response) => {
+  try {
+    await pool.query("SELECT 1");
+    response.json({ status: "ok", database: "connected" });
+  } catch (error) {
+    console.error("Database health check failed:", error);
+    response.status(503).json({ status: "error", database: "unavailable" });
+  }
+});
+app.use("/api/auth", createAuthRouter(authController));
+app.use("/api/users", createUserRouter(authService));
+app.use("/api/auth/users", createUserRouter(authService));
+app.use("/api", createUploadRouter(authService));
+
+app.use((error, request, response, next) => {
+  console.error("Backend request failed:", error);
+  const status = Number.isInteger(error.status) && error.status >= 400 && error.status < 500
+    ? error.status
+    : 500;
+  response.status(status).json({ message: status === 500 ? "Internal server error." : error.message });
+});
+
+async function start() {
+  try {
+    await initializeDatabase(pool);
+
+    app.listen(port, () => {
+      console.log(`Backend listening on http://localhost:${port} (database connected)`);
+    });
+  } catch (error) {
+    console.error("Could not initialize the configured MySQL database:", error);
+    await pool.end();
+    process.exitCode = 1;
+  }
+}
+
+if (require.main === module) {
+  start();
+}
+
+module.exports = { app, start };
