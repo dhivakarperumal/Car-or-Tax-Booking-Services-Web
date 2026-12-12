@@ -13,6 +13,18 @@ import {
   X,
   AlertTriangle,
   ArrowRight,
+  LayoutDashboard,
+  CarFront,
+  ClipboardList,
+  Users,
+  CreditCard,
+  Handshake,
+  Image,
+  Video,
+  MessageSquare,
+  BarChart3,
+  Settings,
+  Calendar,
 } from "lucide-react";
 
 import { useAuth } from "../PrivateRouter/AuthContext";
@@ -49,53 +61,53 @@ const getHeaderProductImage = (product) => {
     }
   }
   const image = getFirstImage(variants?.[0]?.images) || getFirstImage(product.images);
-  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(product.name || "Vehicle")}&background=EAFBEE&color=1AA728`;
+  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(product.name || "Vehicle")}&background=102925&color=2ADB79`;
 
   if (!image || /^(https?:|data:|blob:)/i.test(image)) return image || fallback;
   return `${backendUrl}${image.startsWith("/") ? image : `/${image}`}`;
 };
 
-const pageTitles = {
-  "/admin": "Dashboard",
-  "/admin/products/all": "All Vehicles",
-  "/admin/products/add": "Add Vehicle",
-  "/admin/products/edit": "Edit Vehicle",
-  "/admin/products/category": "Vehicle Types",
-  "/admin/products/stock": "Fleet Availability",
-  "/admin/products/stock/add": "Update Availability",
-  "/admin/products": "Fleet",
-  "/admin/orders/billing": "Booking Payments",
-  "/admin/orders/shop-create": "Create Booking",
-  "/admin/orders/new": "New Bookings",
-  "/admin/orders/all": "All Bookings",
-  "/admin/orders/delivery": "Upcoming Rides",
-  "/admin/orders/cancelled": "Cancelled Bookings",
-  "/admin/orders": "Bookings",
-  "/admin/users/all": "Riders & Customers",
-  "/admin/users/new": "New Users",
-  "/admin/banners": "Travel Promotions",
-  "/admin/videos": "Fleet Gallery",
-  "/admin/dealers": "Fleet Partners",
-  "/admin/dealers/add": "Add Fleet Partner",
-  "/admin/invoices/add": "Partner Invoice",
-  "/admin/reviews": "Ride Reviews",
-  "/admin/reports": "Reports",
-  "/admin/settings": "Settings",
-  "/admin/profile": "Profile",
-  "/admin/settings/profile": "Profile",
+const pageMeta = {
+  "/admin": { title: "Dashboard", subtitle: "Fleet & booking overview", icon: LayoutDashboard },
+  "/admin/products/all": { title: "All Vehicles", subtitle: "Manage fleet catalog", icon: CarFront },
+  "/admin/products/add": { title: "Add Vehicle", subtitle: "Register a new vehicle", icon: CarFront },
+  "/admin/products/edit": { title: "Edit Vehicle", subtitle: "Update vehicle specs", icon: CarFront },
+  "/admin/products/category": { title: "Vehicle Types", subtitle: "Fleet categories", icon: CarFront },
+  "/admin/products/stock": { title: "Fleet Availability", subtitle: "Live vehicle stock", icon: CarFront },
+  "/admin/products/stock/add": { title: "Update Availability", subtitle: "Adjust fleet availability", icon: CarFront },
+  "/admin/products": { title: "Fleet", subtitle: "Vehicle management", icon: CarFront },
+  "/admin/orders/billing": { title: "Booking Payments", subtitle: "Invoices & transactions", icon: CreditCard },
+  "/admin/orders/shop-create": { title: "Create Booking", subtitle: "New reservation", icon: ClipboardList },
+  "/admin/orders/new": { title: "New Bookings", subtitle: "Pending ride requests", icon: ClipboardList },
+  "/admin/orders/all": { title: "All Bookings", subtitle: "Complete ride history", icon: ClipboardList },
+  "/admin/orders/delivery": { title: "Upcoming Rides", subtitle: "Dispatched & active trips", icon: ClipboardList },
+  "/admin/orders/cancelled": { title: "Cancelled Bookings", subtitle: "Cancelled reservations", icon: ClipboardList },
+  "/admin/orders": { title: "Bookings", subtitle: "Trip operations", icon: ClipboardList },
+  "/admin/users/all": { title: "Riders & Customers", subtitle: "Registered accounts", icon: Users },
+  "/admin/users/new": { title: "New Users", subtitle: "Recent sign-ups", icon: Users },
+  "/admin/banners": { title: "Travel Promotions", subtitle: "Campaign banners", icon: Image },
+  "/admin/videos": { title: "Fleet Gallery", subtitle: "Showcase videos", icon: Video },
+  "/admin/dealers": { title: "Fleet Partners", subtitle: "Partner network", icon: Handshake },
+  "/admin/dealers/add": { title: "Add Fleet Partner", subtitle: "Onboard new partner", icon: Handshake },
+  "/admin/invoices/add": { title: "Partner Invoice", subtitle: "Partner billing", icon: Handshake },
+  "/admin/reviews": { title: "Ride Reviews", subtitle: "Customer feedback", icon: MessageSquare },
+  "/admin/reports": { title: "Reports", subtitle: "Analytics & exports", icon: BarChart3 },
+  "/admin/settings": { title: "Settings", subtitle: "System preferences", icon: Settings },
+  "/admin/profile": { title: "Profile", subtitle: "Account details", icon: User },
+  "/admin/settings/profile": { title: "Profile", subtitle: "Account details", icon: User },
 };
 
 const getOrderStatusBadgeClass = (status) => {
   switch (status) {
     case "Order Placed":
     case "New Order":
-      return "bg-emerald-50 text-emerald-700 border-emerald-200";
+      return "bg-primary/20 text-primary-light border-primary/35";
     case "Delivered":
-      return "bg-green-light text-primary-dark border-green-soft";
+      return "bg-emerald-500/20 text-emerald-300 border-emerald-400/35";
     case "Cancelled":
-      return "bg-rose-50 text-rose-600 border-rose-200";
+      return "bg-rose-500/20 text-rose-300 border-rose-400/35";
     default:
-      return "bg-amber-50 text-amber-700 border-amber-200";
+      return "bg-amber-500/20 text-amber-300 border-amber-400/35";
   }
 };
 
@@ -112,36 +124,61 @@ const Header = ({ onMenuClick }) => {
   const [searchLoading, setSearchLoading] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
   const [allOrders, setAllOrders] = useState([]);
+
   const desktopSearchRef = useRef(null);
+  const desktopSearchInputRef = useRef(null);
   const mobileSearchRef = useRef(null);
+  const mobileSearchInputRef = useRef(null);
 
   // Low stock state
   const [lowStockItems, setLowStockItems] = useState([]);
   const [showLowStock, setShowLowStock] = useState(false);
   const lowStockRef = useRef(null);
 
-  const mobileSearchInputRef = useRef(null);
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
   const { user, profileName, role, email, logout } = useAuth();
-
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => {
     if (showMobileSearch && mobileSearchInputRef.current) {
-      setTimeout(() => mobileSearchInputRef.current?.focus(), 120);
+      setTimeout(() => mobileSearchInputRef.current?.focus(), 100);
     }
   }, [showMobileSearch]);
 
-  const getPageTitle = () => {
-    if (pageTitles[location.pathname]) return pageTitles[location.pathname];
-    for (const [path, title] of Object.entries(pageTitles)) {
-      if (location.pathname.startsWith(path + "/")) return title;
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (window.innerWidth >= 768) {
+          desktopSearchInputRef.current?.focus();
+        } else {
+          setShowMobileSearch(true);
+        }
+      }
+      if (e.key === "Escape") {
+        setShowSearchResults(false);
+        setShowNotifications(false);
+        setShowLowStock(false);
+        setShowDropdown(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const getCurrentPageMeta = () => {
+    if (pageMeta[location.pathname]) return pageMeta[location.pathname];
+    for (const [path, meta] of Object.entries(pageMeta)) {
+      if (location.pathname.startsWith(path + "/")) return meta;
     }
-    return "Dashboard";
+    return pageMeta["/admin"];
   };
+
+  const currentMeta = getCurrentPageMeta();
+  const PageIcon = currentMeta.icon;
 
   const handleLogout = async () => {
     try {
@@ -337,19 +374,27 @@ const Header = ({ onMenuClick }) => {
     ? role.charAt(0).toUpperCase() + role.slice(1)
     : "Administrator";
 
+  const [todayLabel] = useState(() =>
+    new Date().toLocaleDateString("en-IN", {
+      weekday: "short",
+      day: "2-digit",
+      month: "short",
+    })
+  );
+
   const renderSearchResultsDropdown = () => {
     if (!showSearchResults) return null;
 
     return (
-      <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-slate-200/80 rounded-2xl shadow-xl shadow-slate-900/10 z-[200] overflow-hidden">
+      <div className="absolute top-full left-0 right-0 mt-2.5 bg-[#0b1915] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.45)] z-[200] overflow-hidden">
         {searchLoading ? (
-          <div className="px-4 py-3 text-xs text-slate-400 font-semibold">
+          <div className="px-4 py-3 text-xs text-white/60 font-semibold">
             Searching bookings...
           </div>
         ) : searchResults.length > 0 ? (
-          <div className="divide-y divide-slate-100 max-h-[320px] overflow-y-auto">
-            <div className="px-4 py-2 bg-slate-50/80 flex items-center justify-between">
-              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+          <div className="divide-y divide-white/[0.07] max-h-[320px] overflow-y-auto">
+            <div className="px-4 py-2 bg-white/[0.04] flex items-center justify-between">
+              <p className="text-[10px] font-bold text-primary-light uppercase tracking-wider">
                 {searchResults.length} Result{searchResults.length > 1 ? "s" : ""} found
               </p>
             </div>
@@ -358,26 +403,26 @@ const Header = ({ onMenuClick }) => {
                 key={order.id}
                 type="button"
                 onClick={() => handleSearchResultClick(order.id)}
-                className="w-full px-4 py-3 flex items-center gap-3 hover:bg-green-light/50 transition-colors text-left cursor-pointer"
+                className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/[0.06] transition-colors text-left cursor-pointer"
               >
-                <div className="w-9 h-9 rounded-xl bg-dark flex items-center justify-center text-primary-light text-xs font-bold shrink-0">
+                <div className="w-9 h-9 rounded-xl bg-primary/20 border border-primary-light/30 flex items-center justify-center text-primary-light text-xs font-bold shrink-0">
                   {(order.customer_name || "?").charAt(0).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="text-xs font-bold text-slate-800 truncate">
+                    <p className="text-xs font-bold text-white truncate">
                       {order.customer_name || "Unknown"}
                     </p>
-                    <span className="text-[10px] font-bold text-primary-dark bg-green-light px-1.5 py-0.5 rounded-md shrink-0">
+                    <span className="text-[10px] font-bold text-primary-light bg-primary/20 px-1.5 py-0.5 rounded-md shrink-0">
                       ORD-0{order.id}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[11px] text-slate-400 font-medium truncate">
+                    <span className="text-[11px] text-white/50 font-medium truncate">
                       {order.customer_phone || "No phone"}
                     </span>
-                    <span className="text-[10px] text-slate-300">•</span>
-                    <span className="text-[11px] font-bold text-primary">
+                    <span className="text-[10px] text-white/25">•</span>
+                    <span className="text-[11px] font-bold text-primary-light">
                       ₹{Number(order.total_amount || 0).toLocaleString("en-IN")}
                     </span>
                   </div>
@@ -394,9 +439,9 @@ const Header = ({ onMenuClick }) => {
           </div>
         ) : (
           <div className="px-4 py-6 text-center">
-            <Search className="w-6 h-6 text-slate-300 mx-auto mb-2" />
-            <p className="text-xs font-bold text-slate-500">No bookings found</p>
-            <p className="text-[11px] text-slate-400 mt-0.5">
+            <Search className="w-6 h-6 text-white/25 mx-auto mb-2" />
+            <p className="text-xs font-bold text-white/80">No bookings found</p>
+            <p className="text-[11px] text-white/45 mt-0.5">
               Try customer name, phone, or booking ID
             </p>
           </div>
@@ -406,58 +451,79 @@ const Header = ({ onMenuClick }) => {
   };
 
   return (
-    <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-[0_1px_12px_rgba(15,23,42,0.04)]">
+    <header className="sticky top-0 z-30 bg-gradient-to-r from-[#0a1915] via-[#081512] to-[#0a1c17] border-b border-white/[0.08] shadow-[0_6px_28px_rgba(0,0,0,0.22)]">
+      {/* Top subtle emerald accent line */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-primary-light/40 via-primary/20 to-transparent" />
+
       <div className="flex items-center justify-between h-[72px] px-4 sm:px-6 gap-3">
-        {/* LEFT: MOBILE MENU + PAGE TITLE */}
-        <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+        {/* LEFT: MOBILE MENU + ICON + PAGE TITLE */}
+        <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
           <button
             type="button"
             onClick={onMenuClick}
             aria-label="Open navigation menu"
-            className="lg:hidden flex items-center justify-center w-10 h-10 rounded-xl bg-white hover:bg-green-light/60 text-slate-700 hover:text-primary border border-slate-200/90 transition-all active:scale-95 shrink-0 cursor-pointer"
+            className="lg:hidden flex items-center justify-center w-10 h-10 rounded-xl bg-white/[0.06] hover:bg-primary/20 text-white/80 hover:text-primary-light border border-white/10 transition-all active:scale-95 shrink-0 cursor-pointer"
           >
             <Menu className="w-5 h-5" />
           </button>
 
+          <div className="hidden sm:flex items-center justify-center w-10 h-10 rounded-xl bg-gradient-to-br from-primary/25 to-primary-dark border border-primary-light/30 text-primary-light shrink-0 shadow-[0_0_16px_rgba(42,219,121,0.14)]">
+            <PageIcon className="w-[18px] h-[18px]" />
+          </div>
+
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-base sm:text-xl font-extrabold text-slate-900 tracking-tight truncate leading-none">
-                {getPageTitle()}
+              <h1 className="text-base sm:text-lg font-extrabold text-white tracking-tight truncate leading-none">
+                {currentMeta.title}
               </h1>
-            </div>
-            <p className="hidden sm:flex items-center gap-1.5 text-[11px] text-slate-500 font-medium mt-1 truncate">
-              <span className="inline-block w-1.5 h-1.5 rounded-full bg-primary-light" />
-              <span>
-                Welcome back, <span className="font-semibold text-slate-700">{userName}</span>
+              <span className="hidden xl:inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-primary/15 text-primary-light border border-primary/30">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-light animate-pulse" />
+                Live
               </span>
+            </div>
+            <p className="hidden sm:flex items-center gap-1.5 text-[11px] text-white/50 font-medium mt-1 truncate">
+              <span>{currentMeta.subtitle}</span>
+              <span className="text-white/25">•</span>
+              <span className="text-primary-light/85 font-semibold">Hi, {userName}</span>
             </p>
           </div>
         </div>
 
-        {/* RIGHT: SEARCH, ALERTS, NOTIFICATIONS & PROFILE */}
+        {/* RIGHT: SEARCH, DATE CHIP, ALERTS, NOTIFICATIONS & PROFILE */}
         <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
           {/* DESKTOP INLINE SEARCH */}
           <div className="hidden md:block relative w-60 lg:w-72" ref={desktopSearchRef}>
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
             <input
+              ref={desktopSearchInputRef}
               type="text"
               value={searchQuery}
               onChange={handleSearchInput}
               onFocus={() => searchQuery && setShowSearchResults(true)}
-              placeholder="Search booking ID, name, phone..."
-              className="w-full h-10 bg-slate-50/90 hover:bg-slate-100/70 focus:bg-white border border-slate-200/90 rounded-xl pl-10 pr-8 text-xs font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/40 transition-all"
+              placeholder="Search bookings, rider, phone..."
+              className="w-full h-10 bg-white/[0.06] hover:bg-white/[0.09] focus:bg-white/[0.1] border border-white/[0.1] rounded-xl pl-10 pr-14 text-xs font-medium text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-primary-light/25 focus:border-primary-light/50 transition-all"
             />
-            {searchQuery && (
+            {searchQuery ? (
               <button
                 type="button"
                 onClick={clearSearch}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition-colors cursor-pointer"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
+            ) : (
+              <kbd className="pointer-events-none hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-semibold text-white/40 bg-white/[0.06] border border-white/10 absolute right-2.5 top-1/2 -translate-y-1/2">
+                Ctrl K
+              </kbd>
             )}
             {renderSearchResultsDropdown()}
+          </div>
+
+          {/* DATE CHIP */}
+          <div className="hidden xl:flex items-center gap-1.5 h-10 px-3 rounded-xl bg-white/[0.05] border border-white/[0.09] text-white/70 text-xs font-semibold">
+            <Calendar className="w-3.5 h-3.5 text-primary-light" />
+            <span>{todayLabel}</span>
           </div>
 
           {/* MOBILE SEARCH TOGGLE */}
@@ -467,8 +533,8 @@ const Header = ({ onMenuClick }) => {
             aria-label="Search bookings"
             className={`md:hidden flex items-center justify-center w-10 h-10 rounded-xl border transition-all active:scale-95 cursor-pointer ${
               showMobileSearch
-                ? "bg-green-light text-primary border-primary/40 ring-4 ring-primary/10"
-                : "bg-white text-slate-600 border-slate-200/90 hover:bg-slate-50 hover:text-slate-900"
+                ? "bg-primary/20 text-primary-light border-primary-light/40"
+                : "bg-white/[0.06] text-white/75 border-white/10 hover:bg-white/10 hover:text-white"
             }`}
           >
             <Search className="w-[18px] h-[18px]" />
@@ -483,35 +549,35 @@ const Header = ({ onMenuClick }) => {
               aria-label="Low Vehicle Availability Alerts"
               className={`relative flex items-center justify-center w-10 h-10 rounded-xl border transition-all active:scale-95 cursor-pointer ${
                 showLowStock
-                  ? "bg-amber-50 text-amber-600 border-amber-300 ring-4 ring-amber-500/10"
-                  : "bg-white text-slate-600 border-slate-200/90 hover:bg-amber-50/70 hover:text-amber-600 hover:border-amber-200"
+                  ? "bg-amber-500/20 text-amber-300 border-amber-400/50 ring-2 ring-amber-400/20"
+                  : "bg-white/[0.06] text-amber-300/90 border-white/10 hover:bg-amber-500/15 hover:border-amber-400/35"
               }`}
             >
               <AlertTriangle className="w-[18px] h-[18px]" />
               {lowStockItems.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-white ring-2 ring-white shadow-sm">
+                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-slate-950 ring-2 ring-[#081512] shadow-sm">
                   {lowStockItems.length > 9 ? "9+" : lowStockItems.length}
                 </span>
               )}
             </button>
 
             {showLowStock && (
-              <div className="absolute right-0 mt-3 w-[min(20rem,calc(100vw-2rem))] bg-white border border-slate-200/80 rounded-2xl shadow-xl shadow-slate-900/10 z-50 overflow-hidden">
-                <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between bg-amber-50/70">
+              <div className="absolute right-0 mt-3 w-[min(20rem,calc(100vw-2rem))] bg-[#0b1915] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.45)] z-50 overflow-hidden">
+                <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between bg-amber-500/10">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-amber-100 flex items-center justify-center text-amber-600">
+                    <span className="w-7 h-7 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-300">
                       <AlertTriangle className="w-4 h-4" />
                     </span>
-                    <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wide">
                       Low Availability
                     </h3>
                   </div>
-                  <span className="text-[10px] font-bold bg-amber-100 text-amber-700 px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full">
                     {lowStockItems.length} Alert{lowStockItems.length !== 1 ? "s" : ""}
                   </span>
                 </div>
 
-                <div className="max-h-[360px] overflow-y-auto divide-y divide-slate-100">
+                <div className="max-h-[360px] overflow-y-auto divide-y divide-white/[0.07]">
                   {lowStockItems.length > 0 ? (
                     lowStockItems.map((product) => {
                       const stock = parseInt(product.total_stock ?? product.stock ?? 0, 10);
@@ -525,9 +591,9 @@ const Header = ({ onMenuClick }) => {
                             navigate("/admin/products/stock");
                             setShowLowStock(false);
                           }}
-                          className="w-full px-4 py-3 flex items-center gap-3 hover:bg-amber-50/40 transition-colors text-left cursor-pointer"
+                          className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/[0.05] transition-colors text-left cursor-pointer"
                         >
-                          <div className="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 border border-slate-200/70 shrink-0">
+                          <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/5 border border-white/10 shrink-0">
                             <img
                               src={img}
                               alt={product.name}
@@ -536,22 +602,22 @@ const Header = ({ onMenuClick }) => {
                                 event.currentTarget.onerror = null;
                                 event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
                                   product.name || "Vehicle"
-                                )}&background=EAFBEE&color=1AA728`;
+                                )}&background=102925&color=2ADB79`;
                               }}
                             />
                           </div>
                           <div className="flex-1 min-w-0">
-                            <p className="text-xs font-bold text-slate-800 truncate">
+                            <p className="text-xs font-bold text-white truncate">
                               {product.name}
                             </p>
-                            <p className="text-[10px] text-slate-400 font-semibold uppercase tracking-wider truncate mt-0.5">
+                            <p className="text-[10px] text-white/45 font-semibold uppercase tracking-wider truncate mt-0.5">
                               {product.category || product.product_code || "—"}
                             </p>
                           </div>
                           <div className="text-right shrink-0">
                             <p
                               className={`text-sm font-bold leading-none ${
-                                isOut ? "text-rose-600" : "text-amber-600"
+                                isOut ? "text-rose-400" : "text-amber-300"
                               }`}
                             >
                               {stock}
@@ -559,8 +625,8 @@ const Header = ({ onMenuClick }) => {
                             <span
                               className={`inline-block mt-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
                                 isOut
-                                  ? "bg-rose-100 text-rose-600"
-                                  : "bg-amber-100 text-amber-700"
+                                  ? "bg-rose-500/20 text-rose-300"
+                                  : "bg-amber-500/20 text-amber-300"
                               }`}
                             >
                               {isOut ? "Out" : "Low"}
@@ -571,8 +637,8 @@ const Header = ({ onMenuClick }) => {
                     })
                   ) : (
                     <div className="px-6 py-10 text-center">
-                      <Package className="mx-auto w-9 h-9 text-slate-300 mb-2" />
-                      <p className="text-xs font-semibold text-slate-500">
+                      <Package className="mx-auto w-9 h-9 text-white/25 mb-2" />
+                      <p className="text-xs font-semibold text-white/60">
                         All fleet stock is healthy
                       </p>
                     </div>
@@ -582,7 +648,7 @@ const Header = ({ onMenuClick }) => {
                 <Link
                   to="/admin/products/stock"
                   onClick={() => setShowLowStock(false)}
-                  className="flex items-center justify-center gap-1.5 w-full py-3 text-[11px] font-bold text-amber-700 uppercase tracking-wider bg-amber-50/70 hover:bg-amber-100/70 transition-colors border-t border-slate-100"
+                  className="flex items-center justify-center gap-1.5 w-full py-3 text-[11px] font-bold text-amber-300 uppercase tracking-wider bg-amber-500/10 hover:bg-amber-500/20 transition-colors border-t border-white/10"
                 >
                   <span>View Fleet Availability</span>
                   <ArrowRight className="w-3.5 h-3.5" />
@@ -600,41 +666,41 @@ const Header = ({ onMenuClick }) => {
               title="New Bookings"
               className={`relative flex items-center justify-center w-10 h-10 rounded-xl border transition-all active:scale-95 cursor-pointer ${
                 showNotifications
-                  ? "bg-green-light text-primary border-primary/40 ring-4 ring-primary/10"
-                  : "bg-white text-slate-600 border-slate-200/90 hover:bg-green-light/70 hover:text-primary hover:border-primary/30"
+                  ? "bg-primary/20 text-primary-light border-primary-light/50 ring-2 ring-primary-light/20"
+                  : "bg-white/[0.06] text-primary-light/90 border-white/10 hover:bg-primary/15 hover:border-primary-light/35"
               }`}
             >
               <Bell className="w-[18px] h-[18px]" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-white ring-2 ring-white shadow-sm">
+                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-primary-light text-[10px] font-extrabold text-[#071210] ring-2 ring-[#081512] shadow-sm">
                   {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
             </button>
 
             {showNotifications && (
-              <div className="absolute right-0 mt-3 w-[min(21rem,calc(100vw-2rem))] bg-white border border-slate-200/80 rounded-2xl shadow-xl shadow-slate-900/10 z-50 overflow-hidden">
-                <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+              <div className="absolute right-0 mt-3 w-[min(21rem,calc(100vw-2rem))] bg-[#0b1915] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.45)] z-50 overflow-hidden">
+                <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between bg-primary/10">
                   <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-green-light flex items-center justify-center text-primary">
+                    <span className="w-7 h-7 rounded-lg bg-primary/20 flex items-center justify-center text-primary-light">
                       <Bell className="w-4 h-4" />
                     </span>
-                    <h3 className="text-xs font-bold text-slate-800 uppercase tracking-wide">
+                    <h3 className="text-xs font-bold text-white uppercase tracking-wide">
                       New Bookings
                     </h3>
                   </div>
-                  <span className="text-[10px] font-bold bg-green-light text-primary-dark px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] font-bold bg-primary/20 text-primary-light border border-primary/35 px-2 py-0.5 rounded-full">
                     {(notifications.today?.length || 0) + (notifications.earlier?.length || 0)} Pending
                   </span>
                 </div>
 
                 <div className="max-h-[400px] overflow-y-auto">
                   {notifications.today?.length > 0 || notifications.earlier?.length > 0 ? (
-                    <div className="divide-y divide-slate-100">
+                    <div className="divide-y divide-white/[0.07]">
                       {notifications.today?.length > 0 && (
                         <>
-                          <div className="px-4 py-2 bg-slate-50/90 sticky top-0 z-10 backdrop-blur-sm">
-                            <p className="text-[10px] font-bold text-primary uppercase tracking-wider">
+                          <div className="px-4 py-2 bg-[#0e201b] sticky top-0 z-10">
+                            <p className="text-[10px] font-bold text-primary-light uppercase tracking-wider">
                               Today&apos;s Bookings
                             </p>
                           </div>
@@ -643,25 +709,25 @@ const Header = ({ onMenuClick }) => {
                               key={order.id}
                               type="button"
                               onClick={() => handleNotificationClick(order.id)}
-                              className="w-full px-4 py-3 flex items-start gap-3 hover:bg-green-light/40 transition-colors text-left group cursor-pointer"
+                              className="w-full px-4 py-3 flex items-start gap-3 hover:bg-white/[0.05] transition-colors text-left group cursor-pointer"
                             >
-                              <div className="w-9 h-9 rounded-xl bg-green-light flex items-center justify-center text-primary shrink-0 group-hover:scale-105 transition-transform">
+                              <div className="w-9 h-9 rounded-xl bg-primary/20 border border-primary-light/25 flex items-center justify-center text-primary-light shrink-0 group-hover:scale-105 transition-transform">
                                 <ShoppingBag className="w-4 h-4" />
                               </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between mb-0.5">
-                                  <p className="text-xs font-bold text-slate-800">
+                                  <p className="text-xs font-bold text-white">
                                     ORD-0{order.id}
                                   </p>
-                                  <p className="text-xs text-primary font-bold">
+                                  <p className="text-xs text-primary-light font-bold">
                                     ₹{Number(order.total_amount || 0).toLocaleString("en-IN")}
                                   </p>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                  <p className="text-[11px] text-slate-500 font-medium truncate">
+                                  <p className="text-[11px] text-white/55 font-medium truncate">
                                     {order.customer_name || "New Customer"}
                                   </p>
-                                  <span className="text-[9px] bg-green-light text-primary-dark font-bold px-1.5 py-0.5 rounded uppercase shrink-0">
+                                  <span className="text-[9px] bg-primary/20 text-primary-light font-bold px-1.5 py-0.5 rounded uppercase shrink-0">
                                     {order.status}
                                   </span>
                                 </div>
@@ -673,8 +739,8 @@ const Header = ({ onMenuClick }) => {
 
                       {notifications.earlier?.length > 0 && (
                         <>
-                          <div className="px-4 py-2 bg-slate-50/90 sticky top-0 z-10 backdrop-blur-sm">
-                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                          <div className="px-4 py-2 bg-[#0e201b] sticky top-0 z-10">
+                            <p className="text-[10px] font-bold text-white/45 uppercase tracking-wider">
                               Earlier Pending
                             </p>
                           </div>
@@ -687,30 +753,30 @@ const Header = ({ onMenuClick }) => {
                                 key={order.id}
                                 type="button"
                                 onClick={() => handleNotificationClick(order.id)}
-                                className="w-full px-4 py-3 flex items-start gap-3 hover:bg-slate-50 transition-colors text-left group cursor-pointer"
+                                className="w-full px-4 py-3 flex items-start gap-3 hover:bg-white/[0.05] transition-colors text-left group cursor-pointer"
                               >
-                                <div className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 shrink-0 group-hover:scale-105 transition-transform">
+                                <div className="w-9 h-9 rounded-xl bg-white/[0.06] flex items-center justify-center text-white/60 shrink-0 group-hover:scale-105 transition-transform">
                                   <ShoppingBag className="w-4 h-4" />
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-0.5">
-                                    <p className="text-xs font-bold text-slate-800">
+                                    <p className="text-xs font-bold text-white">
                                       #ORD-0{order.id}
                                     </p>
-                                    <p className="text-xs text-slate-700 font-bold">
+                                    <p className="text-xs text-white/80 font-bold">
                                       ₹{Number(order.total_amount || 0).toLocaleString("en-IN")}
                                     </p>
                                   </div>
                                   <div className="flex items-center justify-between gap-2">
-                                    <p className="text-[11px] text-slate-500 font-medium truncate">
+                                    <p className="text-[11px] text-white/50 font-medium truncate">
                                       {order.customer_name || "New Customer"}
                                     </p>
-                                    <span className="text-[9px] bg-slate-100 text-slate-600 font-bold px-1.5 py-0.5 rounded uppercase shrink-0">
+                                    <span className="text-[9px] bg-white/10 text-white/75 font-bold px-1.5 py-0.5 rounded uppercase shrink-0">
                                       {order.status}
                                     </span>
                                   </div>
                                   {hasValidDate && (
-                                    <p className="text-[10px] text-slate-400 font-medium mt-1.5 flex items-center justify-between">
+                                    <p className="text-[10px] text-white/35 font-medium mt-1.5 flex items-center justify-between">
                                       <span>{createdDate.toLocaleDateString()}</span>
                                       <span>
                                         {createdDate.toLocaleTimeString([], {
@@ -728,9 +794,9 @@ const Header = ({ onMenuClick }) => {
                       )}
                     </div>
                   ) : (
-                    <div className="px-6 py-10 text-center text-slate-400">
-                      <Package className="mx-auto w-9 h-9 text-slate-300 mb-2" />
-                      <p className="text-xs font-semibold text-slate-500">
+                    <div className="px-6 py-10 text-center text-white/40">
+                      <Package className="mx-auto w-9 h-9 text-white/20 mb-2" />
+                      <p className="text-xs font-semibold text-white/60">
                         All bookings processed
                       </p>
                     </div>
@@ -741,7 +807,7 @@ const Header = ({ onMenuClick }) => {
                   <Link
                     to="/admin/orders/new"
                     onClick={() => setShowNotifications(false)}
-                    className="flex items-center justify-center gap-1.5 w-full py-3 text-[11px] font-bold text-primary uppercase tracking-wider bg-green-light/60 hover:bg-green-light transition-colors border-t border-slate-100"
+                    className="flex items-center justify-center gap-1.5 w-full py-3 text-[11px] font-bold text-primary-light uppercase tracking-wider bg-primary/15 hover:bg-primary/25 transition-colors border-t border-white/10"
                   >
                     <span>View New Bookings</span>
                     <ArrowRight className="w-3.5 h-3.5" />
@@ -751,7 +817,7 @@ const Header = ({ onMenuClick }) => {
             )}
           </div>
 
-          <div className="hidden sm:block h-6 w-px bg-slate-200/80 mx-0.5" />
+          <div className="hidden sm:block h-6 w-px bg-white/10 mx-0.5" />
 
           {/* PROFILE */}
           <div className="relative" ref={profileRef}>
@@ -761,11 +827,11 @@ const Header = ({ onMenuClick }) => {
               aria-label="Account menu"
               className={`flex items-center gap-2.5 pl-1.5 pr-2.5 py-1.5 rounded-2xl border transition-all active:scale-95 cursor-pointer ${
                 showDropdown
-                  ? "bg-green-light/50 border-primary/40 ring-4 ring-primary/10"
-                  : "bg-white border-slate-200/90 hover:bg-slate-50 hover:border-slate-300"
+                  ? "bg-primary/15 border-primary-light/45 ring-2 ring-primary-light/20"
+                  : "bg-white/[0.06] border-white/10 hover:bg-white/10 hover:border-white/20"
               }`}
             >
-              <div className="relative w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center text-white text-xs font-bold shadow-sm overflow-hidden shrink-0">
+              <div className="relative w-8 h-8 rounded-xl bg-gradient-to-br from-primary to-primary-dark flex items-center justify-center text-white text-xs font-bold ring-1 ring-primary-light/35 overflow-hidden shrink-0">
                 {user?.profile_image ? (
                   <img
                     src={resolveMediaUrl(user.profile_image)}
@@ -778,24 +844,24 @@ const Header = ({ onMenuClick }) => {
               </div>
 
               <div className="hidden md:block text-left leading-tight max-w-[120px]">
-                <p className="text-xs font-bold text-slate-800 truncate">{userName}</p>
-                <p className="text-[10px] text-primary font-semibold uppercase tracking-wider truncate">
+                <p className="text-xs font-bold text-white truncate">{userName}</p>
+                <p className="text-[10px] text-primary-light font-semibold uppercase tracking-wider truncate">
                   {userRole}
                 </p>
               </div>
 
               <ChevronDown
-                className={`hidden sm:block w-3.5 h-3.5 text-slate-400 transition-transform duration-200 ${
-                  showDropdown ? "rotate-180 text-primary" : ""
+                className={`hidden sm:block w-3.5 h-3.5 text-white/50 transition-transform duration-200 ${
+                  showDropdown ? "rotate-180 text-primary-light" : ""
                 }`}
               />
             </button>
 
             {showDropdown && (
-              <div className="absolute right-0 mt-3 w-56 bg-white border border-slate-200/80 rounded-2xl shadow-xl shadow-slate-900/10 z-50 p-1.5 overflow-hidden">
-                <div className="px-3 py-2.5 border-b border-slate-100 mb-1">
-                  <p className="text-xs font-bold text-slate-900 truncate">{userName}</p>
-                  <p className="text-[11px] text-slate-500 truncate mt-0.5">
+              <div className="absolute right-0 mt-3 w-56 bg-[#0b1915] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.45)] z-50 p-1.5 overflow-hidden">
+                <div className="px-3 py-2.5 border-b border-white/10 mb-1">
+                  <p className="text-xs font-bold text-white truncate">{userName}</p>
+                  <p className="text-[11px] text-white/50 truncate mt-0.5">
                     {email || userRole}
                   </p>
                 </div>
@@ -803,16 +869,16 @@ const Header = ({ onMenuClick }) => {
                 <Link
                   to="/admin/profile"
                   onClick={() => setShowDropdown(false)}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-green-light/60 hover:text-primary-dark text-xs font-semibold text-slate-700 transition-colors"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/[0.07] hover:text-primary-light text-xs font-semibold text-white/80 transition-colors"
                 >
-                  <User className="w-4 h-4 text-slate-400" />
+                  <User className="w-4 h-4 text-primary-light/80" />
                   <span>Profile</span>
                 </Link>
 
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-50 text-xs font-semibold text-rose-600 w-full transition-colors cursor-pointer mt-0.5"
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-500/15 text-xs font-semibold text-rose-400 w-full transition-colors cursor-pointer mt-0.5"
                 >
                   <LogOut className="w-4 h-4" />
                   <span>Sign Out</span>
@@ -825,24 +891,24 @@ const Header = ({ onMenuClick }) => {
 
       {/* MOBILE SEARCH DRAWER */}
       {showMobileSearch && (
-        <div className="md:hidden px-4 pb-3 pt-1 border-t border-slate-100 bg-white">
+        <div className="md:hidden px-4 pb-3 pt-2 border-t border-white/[0.08] bg-[#081512]">
           <div className="relative" ref={mobileSearchRef}>
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-white/40" />
             <input
               ref={mobileSearchInputRef}
               type="text"
               value={searchQuery}
               onChange={handleSearchInput}
               onFocus={() => searchQuery && setShowSearchResults(true)}
-              placeholder="Search booking ID, name, phone..."
-              className="w-full h-10 bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-8 text-xs font-medium text-slate-700 placeholder:text-slate-400 focus:outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary/40"
+              placeholder="Search bookings, rider, phone..."
+              className="w-full h-10 bg-white/[0.07] border border-white/15 rounded-xl pl-10 pr-8 text-xs font-medium text-white placeholder:text-white/40 focus:outline-none focus:ring-2 focus:ring-primary-light/25 focus:border-primary-light/50"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={clearSearch}
                 aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-slate-400 hover:text-slate-700"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 rounded-md text-white/50 hover:text-white"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

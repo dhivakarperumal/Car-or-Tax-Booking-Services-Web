@@ -20,6 +20,8 @@ import {
   Video,
   Image,
   CreditCard,
+  BarChart3,
+  Receipt,
   LogOut,
   ExternalLink,
 } from "lucide-react";
@@ -61,6 +63,13 @@ const navSections = [
       },
       { path: "/admin/orders/billing", label: "Booking Payments", icon: CreditCard },
       { path: "/admin/users/all", label: "Riders & Customers", icon: Users },
+    ],
+  },
+  {
+    title: "Finance",
+    items: [
+      { path: "/admin/reports", label: "Reports", icon: BarChart3 },
+      { path: "/admin/expenses", label: "Expenses", icon: Receipt },
     ],
   },
   {
