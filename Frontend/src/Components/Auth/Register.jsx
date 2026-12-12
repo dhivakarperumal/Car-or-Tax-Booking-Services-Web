@@ -139,59 +139,59 @@ function Register() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label htmlFor="register-password" className="block text-xs font-semibold text-heading">
+            <div className="grid grid-cols-2 gap-2 sm:gap-3">
+              <div className="min-w-0 space-y-1">
+                <label htmlFor="register-password" className="block text-[11px] font-semibold text-heading sm:text-xs">
                   Password
                 </label>
                 <div className="relative">
-                  <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-secondary" />
+                  <LockKeyhole className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dark-secondary" />
                   <input
                     id="register-password"
                     name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
-                    placeholder="Create a password"
+                    placeholder="Password"
                     value={form.password}
                     onChange={handleChange}
-                    className="h-12 w-full rounded-2xl border border-section bg-white pl-9 pr-10 text-sm text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                    className="h-12 min-w-0 w-full rounded-2xl border border-section bg-white pl-8 pr-8 text-xs text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10 sm:text-sm"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
                     aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-primary"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-primary"
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? <EyeOff className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
                   </button>
                 </div>
               </div>
 
-              <div className="space-y-1">
-                <label htmlFor="register-confirm-password" className="block text-xs font-semibold text-heading">
+              <div className="min-w-0 space-y-1">
+                <label htmlFor="register-confirm-password" className="block text-[11px] font-semibold text-heading sm:text-xs">
                   Confirm password
                 </label>
                 <div className="relative">
-                  <LockKeyhole className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-dark-secondary" />
+                  <LockKeyhole className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-dark-secondary" />
                   <input
                     id="register-confirm-password"
                     name="confirmPassword"
                     type={showConfirmPassword ? "text" : "password"}
                     autoComplete="new-password"
-                    placeholder="Re-enter your password"
+                    placeholder="Confirm password"
                     value={form.confirmPassword}
                     onChange={handleChange}
-                    className="h-12 w-full rounded-2xl border border-section bg-white pl-9 pr-10 text-sm text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                    className="h-12 min-w-0 w-full rounded-2xl border border-section bg-white pl-8 pr-8 text-xs text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10 sm:text-sm"
                     required
                   />
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                     aria-label={showConfirmPassword ? "Hide password" : "Show password"}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-primary"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-primary"
                   >
-                    {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showConfirmPassword ? <EyeOff className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> : <Eye className="h-3.5 w-3.5 sm:h-4 sm:w-4" />}
                   </button>
                 </div>
               </div>
