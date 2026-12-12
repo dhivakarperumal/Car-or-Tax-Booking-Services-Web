@@ -1,72 +1,232 @@
-import React, { useContext, useEffect, useState } from "react";
+import { useCallback, useContext, useEffect, useState } from "react";
 import { AuthContext } from "../PrivateRouter/AuthContext";
 import { useAdmin } from "../PrivateRouter/AdminContext";
 import api from "../api";
-import { toast, Toaster } from "react-hot-toast";
+import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 import {
-    FiShoppingBag,
-    FiUsers,
-    FiBox,
-    FiClock,
-    FiCheckCircle,
-    FiAlertTriangle,
-    FiMapPin,
-    FiTrendingUp,
-    FiTrendingDown,
-    FiEye,
-    FiTag
+  FiShoppingBag,
+  FiUsers,
+  FiBox,
+  FiClock,
+  FiAlertTriangle,
+  FiTrendingUp,
+  FiTrendingDown,
+  FiEye,
+  FiTag,
+  FiRefreshCw,
+  FiPlus,
+  FiArrowRight,
+  FiCheckCircle,
 } from "react-icons/fi";
 import { FaCar, FaRupeeSign, FaTruck } from "react-icons/fa";
-import { Bar, Doughnut } from 'react-chartjs-2';
+import { Bar, Doughnut } from "react-chartjs-2";
 import {
   Chart as ChartJS,
   CategoryScale,
   LinearScale,
-    BarElement,
+  BarElement,
   PointElement,
   LineElement,
   Title,
   Tooltip,
   Legend,
   ArcElement,
-  Filler
-} from 'chart.js';
+  Filler,
+} from "chart.js";
 
 const backendUrl = (import.meta.env.VITE_BACKEND_URL || "http://localhost:5000").replace(/\/$/, "");
 
 const getDashboardImageUrl = (image) => {
-    if (!image || /^(https?:|data:|blob:)/i.test(image)) return image;
-    return `${backendUrl}${image.startsWith("/") ? image : `/${image}`}`;
+  if (!image || /^(https?:|data:|blob:)/i.test(image)) return image;
+  return `${backendUrl}${image.startsWith("/") ? image : `/${image}`}`;
 };
 
 const formatOrderDate = (value) => {
-    if (!value) return "Date unavailable";
+  if (!value) return "Date unavailable";
 
-    let date = new Date(value);
-    if (Number.isNaN(date.getTime()) && typeof value === "string") {
-        date = new Date(value.replace(" ", "T"));
-    }
+  let date = new Date(value);
+  if (Number.isNaN(date.getTime()) && typeof value === "string") {
+    date = new Date(value.replace(" ", "T"));
+  }
 
-    return Number.isNaN(date.getTime())
-        ? "Date unavailable"
-        : date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+  return Number.isNaN(date.getTime())
+    ? "Date unavailable"
+    : date.toLocaleDateString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
 };
 
 const bookingStatusLabels = {
-    "Order Placed": "Booking Requested",
-    Confirmed: "Confirmed",
-    Packed: "Vehicle Assigned",
-    Shipped: "Driver Assigned",
-    "Out for Delivery": "Trip in Progress",
-    Delivered: "Completed",
-    Cancelled: "Cancelled",
+  "Order Placed": "Booking Requested",
+  Confirmed: "Confirmed",
+  Packed: "Vehicle Assigned",
+  Shipped: "Driver Assigned",
+  "Out for Delivery": "Trip in Progress",
+  Delivered: "Completed",
+  Cancelled: "Cancelled",
 };
+
+const dummyRevenueByRange = {
+  week: [
+    { month: "Mon", revenue: 42500 },
+    { month: "Tue", revenue: 56200 },
+    { month: "Wed", revenue: 48900 },
+    { month: "Thu", revenue: 64100 },
+    { month: "Fri", revenue: 79400 },
+    { month: "Sat", revenue: 94800 },
+    { month: "Sun", revenue: 88600 },
+  ],
+  month: [
+    { month: "Week 1", revenue: 112000 },
+    { month: "Week 2", revenue: 134500 },
+    { month: "Week 3", revenue: 128900 },
+    { month: "Week 4", revenue: 156400 },
+  ],
+  all: [
+    { month: "Jan", revenue: 210000 },
+    { month: "Feb", revenue: 245000 },
+    { month: "Mar", revenue: 290000 },
+    { month: "Apr", revenue: 312000 },
+    { month: "May", revenue: 356000 },
+    { month: "Jun", revenue: 389000 },
+    { month: "Jul", revenue: 412000 },
+    { month: "Aug", revenue: 438000 },
+    { month: "Sep", revenue: 405000 },
+    { month: "Oct", revenue: 452000 },
+    { month: "Nov", revenue: 471000 },
+    { month: "Dec", revenue: 482500 },
+  ],
+};
+
+const buildDummyDashboardData = (range = "week") => ({
+  isDemo: true,
+  stats: [
+    { label: "Total Revenue", value: "₹4,82,500", trend: "+18.4%", trendUp: true, icon: "rupee" },
+    { label: "Total Bookings", value: "1,248", trend: "+12.6%", trendUp: true, icon: "bag" },
+    { label: "Active Fleet", value: "64", trend: "+4.2%", trendUp: true, icon: "saree" },
+    { label: "Riders & Customers", value: "892", trend: "+9.8%", trendUp: true, icon: "users" },
+    { label: "Pending Requests", value: "19", trend: "+3.1%", trendUp: true, icon: "pending" },
+    { label: "Trips in Progress", value: "27", trend: "+6.5%", trendUp: true, icon: "truck" },
+    { label: "Low Availability", value: "4", trend: "↓ 2.0%", trendUp: false, icon: "lowstock" },
+    { label: "Active Promo Rides", value: "148", trend: "+14.2%", trendUp: true, icon: "offer" },
+  ],
+  revenueTrends: dummyRevenueByRange[range] || dummyRevenueByRange.week,
+  orderStatusCounts: {
+    "Order Placed": 19,
+    Confirmed: 42,
+    Packed: 28,
+    Shipped: 27,
+    Delivered: 1094,
+    Cancelled: 38,
+  },
+  lowStockAlerts: [
+    { name: "Toyota Innova Hycross", stock: 1, img: "" },
+    { name: "Kia Carens Luxury", stock: 0, img: "" },
+    { name: "Maruti Swift Dzire", stock: 2, img: "" },
+    { name: "Mahindra XUV700", stock: 2, img: "" },
+  ],
+  recentOrders: [
+    { id: "#ORD-01048", customer: "Arjun Menon", date: "2026-12-12", amount: "₹4,850", status: "Order Placed" },
+    { id: "#ORD-01047", customer: "Priya Nair", date: "2026-12-12", amount: "₹2,340", status: "Confirmed" },
+    { id: "#ORD-01046", customer: "Karthik Raja", date: "2026-12-11", amount: "₹6,900", status: "Shipped" },
+    { id: "#ORD-01045", customer: "Sneha Iyer", date: "2026-12-11", amount: "₹1,450", status: "Delivered" },
+    { id: "#ORD-01044", customer: "Vikram Das", date: "2026-12-10", amount: "₹3,200", status: "Out for Delivery" },
+    { id: "#ORD-01043", customer: "Meera Krishnan", date: "2026-12-10", amount: "₹1,890", status: "Cancelled" },
+  ],
+  topProducts: [
+    { name: "Toyota Innova Crysta", cat: "SUV • 7 Seater", sales: 184, img: "" },
+    { name: "Hyundai Creta SX", cat: "SUV • 5 Seater", sales: 152, img: "" },
+    { name: "Maruti Swift Dzire", cat: "Sedan • City Taxi", sales: 139, img: "" },
+    { name: "Honda City ZX", cat: "Sedan • Executive", sales: 106, img: "" },
+    { name: "Mahindra Thar 4x4", cat: "Off-Road • Self Drive", sales: 88, img: "" },
+  ],
+});
+
+const hasLiveDashboardPayload = (payload) =>
+  Boolean(payload && Array.isArray(payload.stats) && payload.stats.length > 0);
+
+const statCardThemes = [
+  {
+    bar: "from-emerald-500 to-green-400",
+    iconBg: "from-[#1AA728] to-emerald-600 shadow-emerald-500/25",
+    glow: "bg-emerald-400",
+    hoverBorder: "hover:border-emerald-300/80",
+    stroke: "#1AA728",
+  },
+  {
+    bar: "from-sky-500 to-cyan-400",
+    iconBg: "from-sky-500 to-blue-600 shadow-sky-500/25",
+    glow: "bg-sky-400",
+    hoverBorder: "hover:border-sky-300/80",
+    stroke: "#0284c7",
+  },
+  {
+    bar: "from-teal-500 to-emerald-400",
+    iconBg: "from-teal-500 to-emerald-600 shadow-teal-500/25",
+    glow: "bg-teal-400",
+    hoverBorder: "hover:border-teal-300/80",
+    stroke: "#0d9488",
+  },
+  {
+    bar: "from-violet-500 to-indigo-400",
+    iconBg: "from-violet-500 to-indigo-600 shadow-violet-500/25",
+    glow: "bg-violet-400",
+    hoverBorder: "hover:border-violet-300/80",
+    stroke: "#7c3aed",
+  },
+  {
+    bar: "from-amber-500 to-yellow-400",
+    iconBg: "from-amber-500 to-orange-500 shadow-amber-500/25",
+    glow: "bg-amber-400",
+    hoverBorder: "hover:border-amber-300/80",
+    stroke: "#d97706",
+  },
+  {
+    bar: "from-cyan-500 to-sky-400",
+    iconBg: "from-cyan-500 to-blue-500 shadow-cyan-500/25",
+    glow: "bg-cyan-400",
+    hoverBorder: "hover:border-cyan-300/80",
+    stroke: "#0891b2",
+  },
+  {
+    bar: "from-rose-500 to-orange-400",
+    iconBg: "from-rose-500 to-red-600 shadow-rose-500/25",
+    glow: "bg-rose-400",
+    hoverBorder: "hover:border-rose-300/80",
+    stroke: "#e11d48",
+  },
+  {
+    bar: "from-indigo-500 to-purple-400",
+    iconBg: "from-indigo-500 to-purple-600 shadow-indigo-500/25",
+    glow: "bg-indigo-400",
+    hoverBorder: "hover:border-indigo-300/80",
+    stroke: "#4f46e5",
+  },
+];
+
+const MiniSparkline = ({ color, trendUp }) => (
+  <svg viewBox="0 0 64 26" fill="none" className="w-16 h-6 shrink-0" aria-hidden="true">
+    <path
+      d={
+        trendUp
+          ? "M2 22 C 12 20, 16 14, 24 15 C 32 16, 36 8, 45 9 C 52 10, 56 4, 62 3"
+          : "M2 5 C 12 6, 18 11, 26 10 C 35 9, 40 16, 48 15 C 54 14, 58 20, 62 22"
+      }
+      stroke={color}
+      strokeWidth="2.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+);
 
 ChartJS.register(
   CategoryScale,
   LinearScale,
-    BarElement,
+  BarElement,
   PointElement,
   LineElement,
   Title,
@@ -77,429 +237,801 @@ ChartJS.register(
 );
 
 const Dashboard = () => {
-    const navigate = useNavigate();
-    const { user } = useContext(AuthContext);
-    const { dashboardData, setDashboardCached } = useAdmin();
-    const [loading, setLoading] = useState(!dashboardData);
-    const [salesRange, setSalesRange] = useState("week");
+  const navigate = useNavigate();
+  const { user, profileName } = useContext(AuthContext);
+  const { dashboardData, setDashboardCached } = useAdmin();
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [salesRange, setSalesRange] = useState("week");
 
-    useEffect(() => {
-        fetchDashboardData("week");
-    }, []);
+  const fetchDashboardData = useCallback(
+    async (range = "week", isManualRefresh = false) => {
+      if (isManualRefresh) {
+        setRefreshing(true);
+      }
 
-    const fetchDashboardData = async (range = salesRange) => {
-        if (!dashboardData) setLoading(true);
-        try {
-            const response = await api.get('/dashboard', { params: { range } });
-            setDashboardCached(response.data);
-        } catch (error) {
-            console.error("Fetch Dashboard Error:", error);
-            toast.error("Failed to load dashboard data");
-        } finally {
-            setLoading(false);
+      try {
+        const response = await api.get("/dashboard", { params: { range } });
+        if (hasLiveDashboardPayload(response.data)) {
+          setDashboardCached(response.data);
+        } else {
+          setDashboardCached(buildDummyDashboardData(range));
         }
-    };
-
-    const getStatusStyle = (status) => {
-        switch (status) {
-            case "Delivered": return "bg-green-100 text-green-700";
-            case "Confirmed": return "bg-blue-100 text-blue-700";
-            case "Shipped": return "bg-orange-100 text-orange-700";
-            case "Packed": return "bg-purple-100 text-purple-700";
-            case "Pending": return "bg-yellow-100 text-yellow-700";
-            case "Cancelled": return "bg-red-100 text-red-700";
-            default: return "bg-gray-100 text-gray-700";
+      } catch {
+        setDashboardCached(buildDummyDashboardData(range));
+        if (isManualRefresh) {
+          toast.success("Showing demo dashboard data");
         }
-    };
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [setDashboardCached]
+  );
 
-    const getStatIcon = (iconStr) => {
-        switch (iconStr) {
-            case "saree": return <FaCar className="text-white" size={22} />;
-            case "bag": return <FiShoppingBag className="text-white" size={22} />;
-            case "rupee": return <FaRupeeSign className="text-white" size={22} />;
-            case "pending": return <FiClock className="text-white" size={22} />;
-            case "truck": return <FaTruck className="text-white" size={22} />;
-            case "users": return <FiUsers className="text-white" size={22} />;
-            case "lowstock": return <FiBox className="text-white" size={22} />;
-            case "offer": return <FiTag className="text-white" size={22} />;
-            default: return <FiBox className="text-white" size={22} />;
+  useEffect(() => {
+    let active = true;
+    const loadInitial = async () => {
+      try {
+        const response = await api.get("/dashboard", { params: { range: "week" } });
+        if (active) {
+          setDashboardCached(
+            hasLiveDashboardPayload(response.data)
+              ? response.data
+              : buildDummyDashboardData("week")
+          );
         }
+      } catch {
+        if (active) {
+          setDashboardCached(buildDummyDashboardData("week"));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
     };
+    loadInitial();
+    return () => {
+      active = false;
+    };
+  }, [setDashboardCached]);
 
-    if (loading) {
-        return (
-            <div className="flex flex-col items-center justify-center py-24 gap-4 h-[60vh]">
-                <div className="w-10 h-10 border-4 border-blue-600/20 border-t-blue-600 rounded-full animate-spin"></div>
-                <p className="text-gray-300 font-bold text-sm">Loading Dashboard...</p>
-            </div>
-        )
+  const getStatusStyle = (status) => {
+    switch (status) {
+      case "Delivered":
+        return "bg-emerald-50 text-emerald-700 border border-emerald-200/80";
+      case "Confirmed":
+        return "bg-sky-50 text-sky-700 border border-sky-200/80";
+      case "Shipped":
+        return "bg-amber-50 text-amber-700 border border-amber-200/80";
+      case "Packed":
+      case "Out for Delivery":
+        return "bg-indigo-50 text-indigo-700 border border-indigo-200/80";
+      case "Order Placed":
+      case "Pending":
+        return "bg-green-light text-primary-dark border border-green-soft";
+      case "Cancelled":
+        return "bg-rose-50 text-rose-600 border border-rose-200/80";
+      default:
+        return "bg-slate-100 text-slate-600 border border-slate-200";
     }
+  };
 
-    if (!dashboardData) {
-        return (
-            <div className="flex items-center justify-center h-[60vh]">
-                <p className="text-gray-400 font-bold text-sm">No data available</p>
-            </div>
-        )
+  const getStatIcon = (iconStr) => {
+    switch (iconStr) {
+      case "saree":
+        return <FaCar size={18} />;
+      case "bag":
+        return <FiShoppingBag size={18} />;
+      case "rupee":
+        return <FaRupeeSign size={18} />;
+      case "pending":
+        return <FiClock size={18} />;
+      case "truck":
+        return <FaTruck size={18} />;
+      case "users":
+        return <FiUsers size={18} />;
+      case "lowstock":
+        return <FiAlertTriangle size={18} />;
+      case "offer":
+        return <FiTag size={18} />;
+      default:
+        return <FiBox size={18} />;
     }
+  };
 
-    const { stats, recentOrders, topProducts, lowStockAlerts, revenueTrends = [], orderStatusCounts = {} } = dashboardData;
-
-    // ── Bar Chart: Real Revenue Trends ──────────────────────────────
-    const barChartData = {
-        labels: revenueTrends.length > 0
-            ? revenueTrends.map(t => t.month)
-            : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
-        datasets: [{
-            label: 'Revenue',
-            data: revenueTrends.length > 0
-                ? revenueTrends.map(t => t.revenue)
-                : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-            backgroundColor: '#D4AF37',
-            borderColor: '#B8941F',
-            borderWidth: 1,
-            borderRadius: 6,
-            borderSkipped: false,
-            categoryPercentage: 0.7,
-            barPercentage: 0.8,
-        }]
-    };
-
-    const barChartOptions = {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-            legend: { display: false },
-            tooltip: {
-                backgroundColor: '#fff',
-                titleColor: '#333',
-                bodyColor: '#333',
-                borderColor: '#eee',
-                borderWidth: 1,
-                callbacks: {
-                    label: (context) => `Revenue: ₹${context.parsed.y.toLocaleString('en-IN')}`
-                }
-            }
-        },
-        scales: {
-            y: {
-                beginAtZero: true,
-                ticks: {
-                    callback: (value) => `₹${(value / 1000).toFixed(0)}k`,
-                    color: '#9ca3af',
-                    font: { size: 10 }
-                },
-                grid: { color: '#f3f4f6', drawBorder: false }
-            },
-            x: {
-                ticks: { color: '#9ca3af', font: { size: 10 } },
-                grid: { display: false, drawBorder: false }
-            }
-        }
-    };
-
-    const salesRangeOptions = [
-        { value: "week", label: "This Week" },
-        { value: "month", label: "This Month" },
-        { value: "all", label: "All Time" },
-    ];
-
-    // ── Doughnut Chart: Real Order Status Counts ─────────────────────
-    const statusLabels  = ['Order Placed', 'Confirmed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'];
-    const statusColors  = ['#fbbf24', '#3b82f6', '#a855f7', '#f97316', '#10b981', '#ef4444'];
-    const statusBgCols  = ['bg-yellow-400', 'bg-blue-500', 'bg-purple-500', 'bg-orange-500', 'bg-emerald-500', 'bg-red-500'];
-
-    const statusCounts  = statusLabels.map(s => orderStatusCounts[s] || 0);
-    const totalOrders   = statusCounts.reduce((a, b) => a + b, 0);
-
-    const doughnutData = {
-        labels: statusLabels.map((status) => bookingStatusLabels[status] || status),
-        datasets: [{
-            data: statusCounts,
-            backgroundColor: statusColors,
-            borderWidth: 0,
-            cutout: '70%',
-        }]
-    };
-
-    const doughnutOptions = {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: false } }
-    };
-
-    const orderStats = statusLabels.map((label, i) => ({
-        label: bookingStatusLabels[label] || label,
-        count: statusCounts[i],
-        pct: totalOrders > 0 ? `${((statusCounts[i] / totalOrders) * 100).toFixed(1)}%` : '0%',
-        color: statusBgCols[i]
-    }));
-
-    const cardStyles = [
-        { gradient: "from-[#6C3DE8] to-[#A855F7]", icon_bg: "bg-white/20" },
-        { gradient: "from-[#2563EB] to-[#0EA5E9]", icon_bg: "bg-white/20" },
-        { gradient: "from-[#059669] to-[#10B981]", icon_bg: "bg-white/20" },
-        { gradient: "from-[#F59E0B] to-[#FBBF24]", icon_bg: "bg-white/20" },
-        { gradient: "from-[#EF4444] to-[#F97316]", icon_bg: "bg-white/20" },
-        { gradient: "from-[#0891B2] to-[#06B6D4]", icon_bg: "bg-white/20" },
-        { gradient: "from-[#DB2777] to-[#EC4899]", icon_bg: "bg-white/20" },
-        { gradient: "from-[#7C3AED] to-[#6D28D9]", icon_bg: "bg-white/20" },
-    ];
-
+  if (loading) {
     return (
-        <div className="space-y-6 pb-12 bg-slate-50 min-h-screen">
-            <Toaster position="top-right" />
-
-            {/* Top Stats Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                {stats.map((stat, i) => {
-                    const style = cardStyles[i % cardStyles.length];
-                    return (
-                        <div key={i} className={`relative bg-gradient-to-br ${style.gradient} rounded-2xl p-4 overflow-hidden shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group cursor-pointer`}>
-                            {/* Decorative circle background */}
-                            <div className="absolute -top-6 -right-6 w-32 h-32 bg-white/10 rounded-full" />
-                            <div className="absolute -bottom-8 -right-2 w-24 h-24 bg-white/5 rounded-full" />
-
-                            {/* Top row: icon + trend */}
-                            <div className="flex items-center justify-between mb-3 relative z-10">
-                                <div className={`w-11 h-11 ${style.icon_bg} backdrop-blur-sm rounded-xl flex items-center justify-center border border-white/30`}>
-                                    {getStatIcon(stat.icon)}
-                                </div>
-                                <span className="flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-full bg-white/20 text-white">
-                                    {stat.trendUp ? <FiTrendingUp size={10} /> : <FiTrendingDown size={10} />}
-                                    {stat.trend.replace('+', '').replace('↓', '').trim()}
-                                </span>
-                            </div>
-
-                            {/* Value */}
-                            <div className="relative z-10">
-                                <h3 className="text-3xl font-black text-white leading-none">{stat.value}</h3>
-                                <p className="text-white/70 text-xs font-semibold mt-1">{stat.label}</p>
-                            </div>
-
-                            {/* Bottom divider */}
-                            <div className="mt-3 pt-3 border-t border-white/20 relative z-10">
-                                <p className="text-white/60 text-[10px] font-medium">
-                                    {stat.trendUp ? '▲' : '▼'} {stat.trend.replace('+', '').replace('↓', '').trim()} vs last month
-                                </p>
-                            </div>
-                        </div>
-                    );
-                })}
-            </div>
-
-            {/* Quick Actions */}
-            <div className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
-                <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-sm font-black text-slate-800 uppercase tracking-widest">Quick Actions</h3>
-                    <span className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Shortcuts</span>
-                </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-                    {[
-                        { label: "Add Vehicle",    icon: <FiBox size={20} />,          color: "from-[#6C3DE8] to-[#A855F7]", path: "/admin/products/add" },
-                        { label: "New Booking",    icon: <FiShoppingBag size={20} />,  color: "from-[#2563EB] to-[#0EA5E9]", path: "/admin/orders/create" },
-                        { label: "All Bookings",   icon: <FaTruck size={20} />,         color: "from-[#059669] to-[#10B981]", path: "/admin/orders/all" },
-                        { label: "Customers",      icon: <FiUsers size={20} />,        color: "from-[#F59E0B] to-[#FBBF24]", path: "/admin/users/all" },
-                        { label: "Fleet Availability", icon: <FiAlertTriangle size={20} />,color: "from-[#EF4444] to-[#F97316]", path: "/admin/products/stock" },
-                        { label: "Reports",        icon: <FiTrendingUp size={20} />,   color: "from-[#DB2777] to-[#EC4899]", path: "/admin/reports" },
-                    ].map((action, i) => (
-                        <button
-                            key={i}
-                            onClick={() => navigate(action.path)}
-                            className="flex flex-col items-center gap-2.5 p-4 rounded-2xl border border-gray-100 hover:border-transparent hover:shadow-lg transition-all duration-200 group hover:-translate-y-0.5"
-                        >
-                            <div className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${action.color} flex items-center justify-center text-white shadow-md group-hover:scale-110 transition-transform duration-200`}>
-                                {action.icon}
-                            </div>
-                            <span className="text-xs font-bold text-slate-600 group-hover:text-slate-900 text-center leading-tight">{action.label}</span>
-                        </button>
-                    ))}
-                </div>
-            </div>
-
-            {/* Middle Section: Charts & Low Stock */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                {/* Sales Overview Bar Chart */}
-                <div className="lg:col-span-6 bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex flex-col">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-lg font-bold text-slate-800">Booking Revenue</h3>
-                        <label className="flex items-center gap-2 text-xs text-gray-500 border border-gray-200 rounded px-2 py-1">
-                            <FiClock />
-                            <select
-                                value={salesRange}
-                                onChange={(event) => {
-                                    const range = event.target.value;
-                                    setSalesRange(range);
-                                    fetchDashboardData(range);
-                                }}
-                                className="bg-transparent text-xs text-gray-600 outline-none cursor-pointer"
-                            >
-                                {salesRangeOptions.map((option) => (
-                                    <option key={option.value} value={option.value}>{option.label}</option>
-                                ))}
-                            </select>
-                        </label>
-                    </div>
-                    <div className="flex-1 min-h-[250px]">
-                        <Bar data={barChartData} options={barChartOptions} />
-                    </div>
-                </div>
-
-                {/* Booking Overview Pie Chart */}
-                <div className="lg:col-span-3 bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex flex-col">
-                    <h3 className="text-lg font-bold text-slate-800 mb-4">Bookings Overview</h3>
-                    <div className="flex flex-col flex-1">
-                        <div className="relative h-40 flex items-center justify-center mb-6">
-                            <Doughnut data={doughnutData} options={doughnutOptions} />
-                            <div className="absolute flex flex-col items-center">
-                                <span className="text-xl font-bold text-slate-800">{totalOrders.toLocaleString('en-IN')}</span>
-                                <span className="text-xs text-gray-500">Total Bookings</span>
-                            </div>
-                        </div>
-                        <div className="space-y-2">
-                            {orderStats.map((item, i) => (
-                                <div key={i} className="flex items-center justify-between text-xs">
-                                    <div className="flex items-center gap-2 text-gray-600">
-                                        <div className={`w-2 h-2 rounded ${item.color}`}></div>
-                                        {item.label}
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="font-bold text-slate-800">{item.count}</span>
-                                        <span className="text-gray-400">({item.pct})</span>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-                </div>
-
-                {/* Low vehicle availability */}
-                <div className="lg:col-span-3 bg-white p-5 rounded-xl border border-gray-100 shadow-sm flex flex-col">
-                    <div className="flex justify-between items-center mb-4">
-                        <h3 className="text-lg font-bold text-slate-800">Low Vehicle Availability</h3>
-                        <a href="#" className="text-xs font-bold text-purple-600 hover:underline">View All</a>
-                    </div>
-                    <div className="flex-1 space-y-4 overflow-y-auto max-h-[300px]">
-                        {lowStockAlerts.map((item, i) => (
-                            <div key={i} className="flex items-center gap-3">
-                                <img
-                                    src={getDashboardImageUrl(item.img)}
-                                    alt={item.name}
-                                    className="w-10 h-10 rounded object-cover border border-gray-200"
-                                    onError={(event) => {
-                                        event.currentTarget.onerror = null;
-                                        event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=EDE9FE&color=7C3AED`;
-                                    }}
-                                />
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-semibold text-slate-800 truncate">{item.name}</p>
-                                    <p className="text-xs text-gray-500">Available: <span className="text-red-500 font-bold">{item.stock}</span></p>
-                                </div>
-                                <span className="text-[10px] bg-red-50 text-red-500 px-2 py-1 rounded font-semibold whitespace-nowrap">Limited availability</span>
-                            </div>
-                        ))}
-                    </div>
-                </div>
-            </div>
-
-            {/* Bottom Section: Recent bookings & popular vehicles */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                {/* Recent bookings */}
-                <div className="lg:col-span-8 bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <div className="flex justify-between items-center mb-5">
-                        <h3 className="text-base font-black text-slate-800">Recent Bookings</h3>
-                        <button onClick={() => navigate('/admin/orders/all')} className="text-xs font-bold text-purple-600 hover:underline">View All →</button>
-                    </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left text-sm">
-                            <thead>
-                                <tr className="text-[11px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
-                                    <th className="pb-3 font-bold">Booking ID</th>
-                                    <th className="pb-3 font-bold">Customer</th>
-                                    <th className="pb-3 font-bold">Date</th>
-                                    <th className="pb-3 font-bold">Amount</th>
-                                    <th className="pb-3 font-bold">Status</th>
-                                    <th className="pb-3 font-bold text-center">Action</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-50">
-                                {recentOrders && recentOrders.length > 0 ? recentOrders.map((order, i) => (
-                                    <tr key={i} className="hover:bg-slate-50/60 transition-colors group">
-                                        <td className="py-3 font-bold text-purple-600 text-xs">{order.id}</td>
-                                        <td className="py-3">
-                                            <div className="flex items-center gap-2">
-                                                <div className="w-7 h-7 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 flex items-center justify-center text-white text-[10px] font-black shrink-0">
-                                                    {(order.customer || 'G').charAt(0).toUpperCase()}
-                                                </div>
-                                                <span className="font-semibold text-slate-800 text-xs truncate max-w-[100px]">{order.customer}</span>
-                                            </div>
-                                        </td>
-                                        <td className="py-3 text-gray-400 text-xs">{formatOrderDate(order.date)}</td>
-                                        <td className="py-3 font-bold text-slate-800 text-xs">{order.amount}</td>
-                                        <td className="py-3">
-                                            <span className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${getStatusStyle(order.status)}`}>
-                                                {bookingStatusLabels[order.status] || order.status}
-                                            </span>
-                                        </td>
-                                        <td className="py-3 text-center">
-                                            <button
-                                                onClick={() => navigate(`/admin/orders/${order.id.replace('#ORD-0', '')}`)}
-                                                className="w-7 h-7 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center mx-auto hover:bg-purple-600 hover:text-white transition-all"
-                                            >
-                                                <FiEye size={13} />
-                                            </button>
-                                        </td>
-                                    </tr>
-                                )) : (
-                                    <tr>
-                                        <td colSpan={6} className="py-10 text-center text-gray-400 text-sm font-semibold">No recent bookings found</td>
-                                    </tr>
-                                )}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                {/* Popular vehicles */}
-                <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-gray-100 shadow-sm">
-                    <div className="flex justify-between items-center mb-5">
-                        <h3 className="text-base font-black text-slate-800">Popular Vehicles</h3>
-                        <button onClick={() => navigate('/admin/products/all')} className="text-xs font-bold text-purple-600 hover:underline">View All →</button>
-                    </div>
-                    <div className="space-y-3">
-                        {topProducts && topProducts.length > 0 ? topProducts.map((item, i) => (
-                            <div key={i} className="flex items-center gap-3 p-2 rounded-xl hover:bg-slate-50 transition-colors group">
-                                <div className="relative shrink-0">
-                                    <img
-                                        src={getDashboardImageUrl(item.img)}
-                                        alt={item.name}
-                                        className="w-12 h-12 rounded-xl object-cover border border-gray-100"
-                                        onError={(event) => {
-                                            event.currentTarget.onerror = null;
-                                            event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=EDE9FE&color=7C3AED`;
-                                        }}
-                                    />
-                                    <span className="absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full bg-gradient-to-br from-violet-500 to-purple-600 text-white text-[9px] font-black flex items-center justify-center shadow">
-                                        {i + 1}
-                                    </span>
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="text-xs font-bold text-slate-800 truncate">{item.name}</p>
-                                    <p className="text-[10px] text-gray-400 font-medium">{item.cat}</p>
-                                </div>
-                                <div className="text-right shrink-0">
-                                    <p className="text-sm font-black text-purple-600">{item.sales}</p>
-                                    <p className="text-[10px] text-gray-400">bookings</p>
-                                </div>
-                            </div>
-                        )) : (
-                            <p className="text-center text-gray-400 text-sm font-semibold py-8">No data available</p>
-                        )}
-                    </div>
-                </div>
-            </div>
-        </div>
+      <div className="flex flex-col items-center justify-center py-24 gap-4 min-h-[60vh]">
+        <div className="w-11 h-11 border-4 border-primary/20 border-t-primary rounded-full animate-spin" />
+        <p className="text-slate-500 font-semibold text-sm">
+          Loading DriveNow Dashboard...
+        </p>
+      </div>
     );
+  }
+
+  const activeDashboard = hasLiveDashboardPayload(dashboardData)
+    ? dashboardData
+    : buildDummyDashboardData(salesRange);
+
+  const {
+    isDemo = false,
+    stats = [],
+    recentOrders = [],
+    topProducts = [],
+    lowStockAlerts = [],
+    revenueTrends = [],
+    orderStatusCounts = {},
+  } = activeDashboard;
+
+  const barChartData = {
+    labels:
+      revenueTrends.length > 0
+        ? revenueTrends.map((t) => t.month)
+        : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
+    datasets: [
+      {
+        label: "Revenue",
+        data:
+          revenueTrends.length > 0
+            ? revenueTrends.map((t) => t.revenue)
+            : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        backgroundColor: "#1AA728",
+        hoverBackgroundColor: "#2ADB79",
+        borderRadius: 8,
+        borderSkipped: false,
+        categoryPercentage: 0.65,
+        barPercentage: 0.75,
+      },
+    ],
+  };
+
+  const barChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: "#071210",
+        titleColor: "#2ADB79",
+        bodyColor: "#FFFFFF",
+        borderColor: "rgba(42,219,121,0.3)",
+        borderWidth: 1,
+        padding: 10,
+        cornerRadius: 10,
+        callbacks: {
+          label: (context) => `Revenue: ₹${Number(context.parsed.y || 0).toLocaleString("en-IN")}`,
+        },
+      },
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          callback: (value) => `₹${(value / 1000).toFixed(0)}k`,
+          color: "#94a3b8",
+          font: { size: 11, weight: "600" },
+        },
+        grid: { color: "#f1f5f9", drawBorder: false },
+      },
+      x: {
+        ticks: { color: "#64748b", font: { size: 11, weight: "600" } },
+        grid: { display: false, drawBorder: false },
+      },
+    },
+  };
+
+  const salesRangeOptions = [
+    { value: "week", label: "Week" },
+    { value: "month", label: "Month" },
+    { value: "all", label: "All Time" },
+  ];
+
+  const statusLabels = [
+    "Order Placed",
+    "Confirmed",
+    "Packed",
+    "Shipped",
+    "Delivered",
+    "Cancelled",
+  ];
+  const statusColors = ["#2ADB79", "#0ea5e9", "#6366f1", "#f59e0b", "#1AA728", "#f43f5e"];
+  const statusBgCols = [
+    "bg-primary-light",
+    "bg-sky-500",
+    "bg-indigo-500",
+    "bg-amber-500",
+    "bg-primary",
+    "bg-rose-500",
+  ];
+
+  const statusCounts = statusLabels.map((s) => orderStatusCounts[s] || 0);
+  const totalOrders = statusCounts.reduce((a, b) => a + b, 0);
+
+  const doughnutData = {
+    labels: statusLabels.map((status) => bookingStatusLabels[status] || status),
+    datasets: [
+      {
+        data: statusCounts,
+        backgroundColor: statusColors,
+        borderWidth: 2,
+        borderColor: "#ffffff",
+        cutout: "72%",
+      },
+    ],
+  };
+
+  const doughnutOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: "#071210",
+        titleColor: "#2ADB79",
+        bodyColor: "#FFFFFF",
+        padding: 10,
+        cornerRadius: 10,
+      },
+    },
+  };
+
+  const orderStats = statusLabels.map((label, i) => ({
+    label: bookingStatusLabels[label] || label,
+    count: statusCounts[i],
+    pct: totalOrders > 0 ? `${((statusCounts[i] / totalOrders) * 100).toFixed(1)}%` : "0%",
+    color: statusBgCols[i],
+  }));
+
+  const quickActions = [
+    {
+      label: "Add Vehicle",
+      desc: "Expand fleet",
+      icon: <FiBox size={18} />,
+      iconBg: "bg-primary/15 text-primary border-primary/25",
+      path: "/admin/products/add",
+    },
+    {
+      label: "New Bookings",
+      desc: "Pending requests",
+      icon: <FiShoppingBag size={18} />,
+      iconBg: "bg-sky-50 text-sky-600 border-sky-200",
+      path: "/admin/orders/new",
+    },
+    {
+      label: "All Bookings",
+      desc: "Track trips",
+      icon: <FaTruck size={18} />,
+      iconBg: "bg-emerald-50 text-emerald-600 border-emerald-200",
+      path: "/admin/orders/all",
+    },
+    {
+      label: "Customers",
+      desc: "Riders list",
+      icon: <FiUsers size={18} />,
+      iconBg: "bg-amber-50 text-amber-600 border-amber-200",
+      path: "/admin/users/all",
+    },
+    {
+      label: "Availability",
+      desc: "Fleet stock",
+      icon: <FiAlertTriangle size={18} />,
+      iconBg: "bg-rose-50 text-rose-600 border-rose-200",
+      path: "/admin/products/stock",
+    },
+    {
+      label: "Partners",
+      desc: "Fleet dealers",
+      icon: <FiTrendingUp size={18} />,
+      iconBg: "bg-indigo-50 text-indigo-600 border-indigo-200",
+      path: "/admin/dealers",
+    },
+  ];
+
+  const adminDisplayName = profileName || user?.username || user?.name || "Admin";
+
+  return (
+    <div className="space-y-6 pb-8">
+      {/* HERO SUMMARY BANNER */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a1915] via-[#0d211b] to-[#071210] border border-primary/25 p-5 sm:p-6 text-white shadow-[0_12px_32px_rgba(7,18,16,0.14)]">
+        <div className="pointer-events-none absolute -right-14 -top-14 w-56 h-56 rounded-full bg-primary/20 blur-3xl" />
+        <div className="pointer-events-none absolute right-24 -bottom-16 w-44 h-44 rounded-full bg-primary-light/10 blur-2xl" />
+
+        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary/20 border border-primary-light/30 text-[10px] font-bold uppercase tracking-wider text-primary-light">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary-light animate-pulse" />
+                DriveNow Operations Pulse
+              </div>
+              {isDemo && (
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                  Demo Data
+                </span>
+              )}
+            </div>
+            <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+              Welcome back, <span className="text-primary-light">{adminDisplayName}</span>
+            </h2>
+            <p className="text-xs sm:text-sm text-white/65 max-w-xl">
+              Monitor live bookings, fleet availability, and revenue performance from one unified console.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => fetchDashboardData(salesRange, true)}
+              disabled={refreshing}
+              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-white transition-all cursor-pointer disabled:opacity-60"
+            >
+              <FiRefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-primary-light" : ""}`} />
+              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate("/admin/products/add")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-light hover:text-[#071210] text-white text-xs font-bold shadow-lg shadow-primary/25 transition-all cursor-pointer"
+            >
+              <FiPlus className="w-4 h-4" />
+              <span>Add Vehicle</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate("/admin/orders/all")}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-[#071210] hover:bg-green-light text-xs font-bold transition-all cursor-pointer"
+            >
+              <span>All Bookings</span>
+              <FiArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      {/* TOP KPI GRID */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {stats.map((stat, i) => {
+          const theme = statCardThemes[i % statCardThemes.length];
+          const trendText = String(stat.trend || "").replace("+", "").replace("↓", "").trim();
+
+          return (
+            <div
+              key={i}
+              className={`relative rounded-2xl bg-white border border-slate-200/80 ${theme.hoverBorder} shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:shadow-[0_14px_30px_rgba(15,23,42,0.08)] hover:-translate-y-1 transition-all duration-300 group overflow-hidden`}
+            >
+              {/* Top gradient accent strip */}
+              <div className={`h-1 w-full bg-gradient-to-r ${theme.bar}`} />
+
+              {/* Soft ambient corner glow */}
+              <div
+                className={`pointer-events-none absolute -right-8 -top-8 w-24 h-24 rounded-full blur-2xl opacity-15 group-hover:opacity-25 transition-opacity ${theme.glow}`}
+              />
+
+              <div className="relative p-5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate">
+                      {stat.label}
+                    </p>
+                    <h3 className="text-2xl sm:text-[28px] font-black tracking-tight text-slate-900 leading-none mt-2 tabular-nums">
+                      {stat.value}
+                    </h3>
+                  </div>
+
+                  <div
+                    className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${theme.iconBg} text-white flex items-center justify-center shrink-0 shadow-lg group-hover:scale-110 transition-transform duration-300`}
+                  >
+                    {getStatIcon(stat.icon)}
+                  </div>
+                </div>
+
+                <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {trendText && (
+                      <span
+                        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                          stat.trendUp
+                            ? "bg-emerald-50 text-emerald-700"
+                            : "bg-rose-50 text-rose-600"
+                        }`}
+                      >
+                        {stat.trendUp ? <FiTrendingUp size={11} /> : <FiTrendingDown size={11} />}
+                        {trendText}
+                      </span>
+                    )}
+                    <span className="text-[11px] font-medium text-slate-400 truncate">
+                      vs last month
+                    </span>
+                  </div>
+
+                  <MiniSparkline color={theme.stroke} trendUp={Boolean(stat.trendUp)} />
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </section>
+
+      {/* QUICK ACTIONS */}
+      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">
+              Quick Actions
+            </h3>
+            <p className="text-xs text-slate-400 mt-0.5">
+              Jump directly to common admin workflows
+            </p>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-green-light text-primary-dark">
+            Shortcuts
+          </span>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {quickActions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              onClick={() => navigate(action.path)}
+              className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-primary/40 hover:shadow-md transition-all duration-200 group text-left cursor-pointer"
+            >
+              <div
+                className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${action.iconBg}`}
+              >
+                {action.icon}
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-slate-800 group-hover:text-primary-dark truncate">
+                  {action.label}
+                </p>
+                <p className="text-[10px] text-slate-400 truncate mt-0.5">{action.desc}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* ANALYTICS & LOW AVAILABILITY */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Booking Revenue Bar Chart */}
+        <div className="lg:col-span-6 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+          <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900">Booking Revenue</h3>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Revenue trend across the selected period
+              </p>
+            </div>
+
+            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+              {salesRangeOptions.map((option) => {
+                const active = salesRange === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => {
+                      setSalesRange(option.value);
+                      fetchDashboardData(option.value, true);
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                      active
+                        ? "bg-white text-primary-dark shadow-sm"
+                        : "text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex-1 min-h-[260px]">
+            <Bar data={barChartData} options={barChartOptions} />
+          </div>
+        </div>
+
+        {/* Bookings Overview Doughnut */}
+        <div className="lg:col-span-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+          <div className="mb-4">
+            <h3 className="text-base font-extrabold text-slate-900">Bookings Overview</h3>
+            <p className="text-xs text-slate-400 mt-0.5">Status distribution</p>
+          </div>
+
+          <div className="relative h-44 flex items-center justify-center mb-5">
+            <Doughnut data={doughnutData} options={doughnutOptions} />
+            <div className="absolute flex flex-col items-center pointer-events-none">
+              <span className="text-2xl font-black text-slate-900 leading-none">
+                {totalOrders.toLocaleString("en-IN")}
+              </span>
+              <span className="text-[11px] font-semibold text-slate-400 mt-1">
+                Total Bookings
+              </span>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 mt-auto">
+            {orderStats.map((item) => (
+              <div
+                key={item.label}
+                className="flex items-center justify-between text-xs py-1 px-2 rounded-lg hover:bg-slate-50 transition-colors"
+              >
+                <div className="flex items-center gap-2 text-slate-600 font-medium min-w-0">
+                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.color}`} />
+                  <span className="truncate">{item.label}</span>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="font-bold text-slate-800">{item.count}</span>
+                  <span className="text-[11px] text-slate-400">({item.pct})</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Low Vehicle Availability */}
+        <div className="lg:col-span-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900">Low Availability</h3>
+              <p className="text-xs text-slate-400 mt-0.5">Vehicles running low</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/products/stock")}
+              className="text-xs font-bold text-primary hover:text-primary-dark hover:underline cursor-pointer"
+            >
+              View All
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-3 overflow-y-auto max-h-[320px] pr-0.5">
+            {lowStockAlerts.length > 0 ? (
+              lowStockAlerts.map((item, i) => {
+                const isOut = Number(item.stock) <= 0;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => navigate("/admin/products/stock")}
+                    className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-100 hover:border-amber-200 hover:bg-amber-50/40 transition-all text-left cursor-pointer"
+                  >
+                    {item.img ? (
+                      <img
+                        src={getDashboardImageUrl(item.img)}
+                        alt={item.name}
+                        className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
+                        onError={(event) => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                            item.name || "Vehicle"
+                          )}&background=EAFBEE&color=1AA728`;
+                        }}
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl bg-green-light text-primary border border-green-soft flex items-center justify-center shrink-0">
+                        <FaCar size={16} />
+                      </div>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-slate-800 truncate">{item.name}</p>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        Available:{" "}
+                        <span
+                          className={`font-bold ${
+                            isOut ? "text-rose-600" : "text-amber-600"
+                          }`}
+                        >
+                          {item.stock}
+                        </span>
+                      </p>
+                    </div>
+                    <span
+                      className={`text-[10px] px-2 py-1 rounded-lg font-bold whitespace-nowrap ${
+                        isOut
+                          ? "bg-rose-50 text-rose-600 border border-rose-200"
+                          : "bg-amber-50 text-amber-700 border border-amber-200"
+                      }`}
+                    >
+                      {isOut ? "Out" : "Low"}
+                    </span>
+                  </button>
+                );
+              })
+            ) : (
+              <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-4">
+                <div className="w-11 h-11 rounded-2xl bg-green-light text-primary flex items-center justify-center mb-2.5">
+                  <FiCheckCircle size={20} />
+                </div>
+                <p className="text-xs font-bold text-slate-700">All vehicles available</p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  No low-availability alerts right now.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* BOTTOM ROW: RECENT BOOKINGS & POPULAR VEHICLES */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Recent Bookings */}
+        <div className="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900">Recent Bookings</h3>
+              <p className="text-xs text-slate-400 mt-0.5">Latest customer reservations</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/orders/all")}
+              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-dark hover:underline cursor-pointer"
+            >
+              <span>View All</span>
+              <FiArrowRight size={13} />
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="text-[11px] text-slate-500 uppercase tracking-wider bg-slate-50/90 border-y border-slate-100">
+                  <th className="py-3 px-3 font-bold rounded-l-lg">Booking ID</th>
+                  <th className="py-3 px-3 font-bold">Customer</th>
+                  <th className="py-3 px-3 font-bold">Date</th>
+                  <th className="py-3 px-3 font-bold">Amount</th>
+                  <th className="py-3 px-3 font-bold">Status</th>
+                  <th className="py-3 px-3 font-bold text-center rounded-r-lg">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {recentOrders.length > 0 ? (
+                  recentOrders.map((order, i) => {
+                    const orderIdSlug = String(order.id || "").replace("#ORD-0", "");
+                    return (
+                      <tr
+                        key={i}
+                        className="hover:bg-green-light/25 transition-colors group"
+                      >
+                        <td className="py-3.5 px-3 font-bold text-primary text-xs whitespace-nowrap">
+                          {order.id}
+                        </td>
+                        <td className="py-3.5 px-3">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-8 h-8 rounded-xl bg-[#0a1915] text-primary-light flex items-center justify-center text-xs font-bold shrink-0">
+                              {(order.customer || "G").charAt(0).toUpperCase()}
+                            </div>
+                            <span className="font-semibold text-slate-800 text-xs truncate max-w-[140px]">
+                              {order.customer}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-3.5 px-3 text-slate-500 text-xs whitespace-nowrap">
+                          {formatOrderDate(order.date)}
+                        </td>
+                        <td className="py-3.5 px-3 font-bold text-slate-900 text-xs whitespace-nowrap">
+                          {order.amount}
+                        </td>
+                        <td className="py-3.5 px-3 whitespace-nowrap">
+                          <span
+                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold ${getStatusStyle(
+                              order.status
+                            )}`}
+                          >
+                            {bookingStatusLabels[order.status] || order.status}
+                          </span>
+                        </td>
+                        <td className="py-3.5 px-3 text-center">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/orders/${orderIdSlug}`)}
+                            aria-label={`View booking ${order.id}`}
+                            className="w-8 h-8 rounded-xl bg-green-light text-primary-dark flex items-center justify-center mx-auto hover:bg-primary hover:text-white transition-all cursor-pointer"
+                          >
+                            <FiEye size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td
+                      colSpan={6}
+                      className="py-10 text-center text-slate-400 text-sm font-semibold"
+                    >
+                      No recent bookings found
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Popular Vehicles */}
+        <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
+          <div className="flex justify-between items-center mb-4">
+            <div>
+              <h3 className="text-base font-extrabold text-slate-900">Popular Vehicles</h3>
+              <p className="text-xs text-slate-400 mt-0.5">Top booked fleet</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/products/all")}
+              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-dark hover:underline cursor-pointer"
+            >
+              <span>View All</span>
+              <FiArrowRight size={13} />
+            </button>
+          </div>
+
+          <div className="space-y-3 flex-1">
+            {topProducts.length > 0 ? (
+              topProducts.map((item, i) => (
+                <div
+                  key={i}
+                  className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-100 hover:border-primary/30 hover:bg-green-light/20 transition-all"
+                >
+                  <div className="relative shrink-0">
+                    {item.img ? (
+                      <img
+                        src={getDashboardImageUrl(item.img)}
+                        alt={item.name}
+                        className="w-12 h-12 rounded-xl object-cover border border-slate-200"
+                        onError={(event) => {
+                          event.currentTarget.onerror = null;
+                          event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                            item.name || "Vehicle"
+                          )}&background=EAFBEE&color=1AA728`;
+                        }}
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-xl bg-green-light text-primary border border-green-soft flex items-center justify-center">
+                        <FaCar size={18} />
+                      </div>
+                    )}
+                    <span
+                      className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shadow ${
+                        i === 0
+                          ? "bg-primary-light text-[#071210]"
+                          : "bg-[#0a1915] text-white"
+                      }`}
+                    >
+                      {i + 1}
+                    </span>
+                  </div>
+
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-slate-900 truncate">{item.name}</p>
+                    <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">
+                      {item.cat}
+                    </p>
+                  </div>
+
+                  <div className="text-right shrink-0">
+                    <p className="text-sm font-black text-primary leading-none">
+                      {item.sales}
+                    </p>
+                    <p className="text-[10px] text-slate-400 font-medium mt-1">bookings</p>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <p className="text-center text-slate-400 text-sm font-semibold py-10">
+                No vehicle booking data yet
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
 };
 
 export default Dashboard;
