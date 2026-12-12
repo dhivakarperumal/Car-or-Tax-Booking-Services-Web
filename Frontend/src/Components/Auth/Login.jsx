@@ -80,61 +80,54 @@ function Login() {
             </p>
           </header>
 
-          <nav aria-label="Account" className="mt-5 flex rounded-full bg-section/70 p-1">
-            <span
-              aria-current="page"
-              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary to-primary-light px-3 py-3 text-sm font-bold text-white shadow-md shadow-primary/20"
-            >
-              <LogIn className="h-4 w-4" />
-              Login
-            </span>
-            <Link
-              to="/register"
-              className="flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-3 text-sm font-semibold text-heading transition-colors hover:text-primary"
-            >
-              <span className="text-base leading-none">＋</span>
-              Register
-            </Link>
-          </nav>
-
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <label className="relative block">
-              <span className="sr-only">Email address, username, or mobile number</span>
-              <Mail className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-dark-secondary" />
-              <input
-                name="identifier"
-                type="text"
-                autoComplete="username"
-                placeholder="Enter your email address"
-                value={form.identifier}
-                onChange={handleChange}
-                className="h-[52px] w-full rounded-2xl border border-section bg-white pl-12 pr-4 text-sm text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                required
-              />
-            </label>
+            <div className="space-y-1.5">
+              <label htmlFor="login-identifier" className="block text-sm font-semibold text-heading">
+                Email address, username, or mobile number
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-dark-secondary" />
+                <input
+                  id="login-identifier"
+                  name="identifier"
+                  type="text"
+                  autoComplete="username"
+                  placeholder="Enter your email address"
+                  value={form.identifier}
+                  onChange={handleChange}
+                  className="h-[52px] w-full rounded-2xl border border-section bg-white pl-12 pr-4 text-sm text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  required
+                />
+              </div>
+            </div>
 
-            <label className="relative block">
-              <span className="sr-only">Password</span>
-              <LockKeyhole className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-dark-secondary" />
-              <input
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={form.password}
-                onChange={handleChange}
-                className="h-[52px] w-full rounded-2xl border border-section bg-white pl-12 pr-12 text-sm text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-primary"
-              >
-                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-              </button>
-            </label>
+            <div className="space-y-1.5">
+              <label htmlFor="login-password" className="block text-sm font-semibold text-heading">
+                Password
+              </label>
+              <div className="relative">
+                <LockKeyhole className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-dark-secondary" />
+                <input
+                  id="login-password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  value={form.password}
+                  onChange={handleChange}
+                  className="h-[52px] w-full rounded-2xl border border-section bg-white pl-12 pr-12 text-sm text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-primary"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+            </div>
 
             <div className="flex items-center justify-between gap-3 py-0.5">
               <label className="flex cursor-pointer items-center gap-2 text-sm text-heading">
