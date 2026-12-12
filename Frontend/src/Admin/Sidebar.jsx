@@ -179,7 +179,7 @@ const Sidebar = ({ isOpen, onClose, collapsed, onToggleCollapse }) => {
           <div className="relative flex items-center gap-3">
             <div className="w-11 h-11 rounded-3xl bg-white border border-primary/10 flex items-center justify-center shadow-2xl shadow-primary/10 overflow-hidden">
               <img
-                src="/logo.png"
+                src="/images/logo.png"
                 alt="Logo"
                 className="w-8 h-8 object-contain"
                 onError={(e) => { e.target.src = "https://ui-avatars.com/api/?name=VR&background=1B4D22&color=fff"; }}

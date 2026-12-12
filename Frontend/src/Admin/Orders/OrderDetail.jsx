@@ -16,7 +16,7 @@ import {
     FiCreditCard,
     FiXCircle
 } from "react-icons/fi";
-import logo from "/logo.png";
+import logo from "/images/logo.png";
 import api from "../../api";
 import { toast, Toaster } from "react-hot-toast";
 
