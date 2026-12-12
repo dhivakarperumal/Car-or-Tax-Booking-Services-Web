@@ -1,28 +1,65 @@
-import React from "react";
+import { useState } from "react";
+import { CarFront } from "lucide-react";
 
 const Loader = () => {
+  const [logoError, setLogoError] = useState(false);
+
   return (
-    <div className="flex flex-col items-center justify-center h-screen bg-[#fffaf0] text-[#172033]">
-      <div className="relative">
-        <div className="w-24 h-24 rounded-full border-t-2 border-b-2 border-[#D99A32] animate-spin"></div>
-        <div className="absolute top-0 left-0 w-24 h-24 rounded-full border-l-2 border-r-2 border-[#A85B20] animate-pulse"></div>
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-          <div className="w-10 h-10 bg-gradient-to-tr from-[#D99A32] to-[#A85B20] rounded-xl rotate-45 animate-bounce shadow-xl shadow-[#A85B20]/20"></div>
+    <div className="relative flex flex-col items-center justify-center min-h-screen overflow-hidden bg-gradient-to-br from-[#071210] via-[#0a1b16] to-[#050c0a] text-white px-4">
+      {/* Ambient Emerald Glow Orbs */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className="absolute -top-24 left-1/3 w-96 h-96 rounded-full bg-primary/20 blur-[120px]" />
+        <div className="absolute bottom-0 right-1/4 w-80 h-80 rounded-full bg-primary-light/15 blur-[110px]" />
+      </div>
+
+      {/* Frosted Glass Center Card */}
+      <div className="relative flex flex-col items-center rounded-3xl bg-white/[0.04] backdrop-blur-2xl border border-white/10 px-10 py-10 shadow-[0_24px_60px_rgba(0,0,0,0.45)]">
+        {/* Orbital Spinner + Logo Badge */}
+        <div className="relative flex items-center justify-center w-28 h-28">
+          <div className="absolute inset-0 rounded-full border-2 border-white/10 border-t-primary-light border-r-primary animate-spin" />
+          <div
+            className="absolute inset-2.5 rounded-full border border-primary-light/25 border-b-primary-light animate-spin"
+            style={{ animationDirection: "reverse", animationDuration: "1.6s" }}
+          />
+
+          <div className="relative w-14 h-14 rounded-2xl bg-[#071510] border border-primary-light/45 shadow-[0_0_24px_rgba(42,219,121,0.3)] flex items-center justify-center overflow-hidden">
+            {logoError ? (
+              <CarFront className="w-7 h-7 text-primary-light" />
+            ) : (
+              <img
+                src="/images/tab.png"
+                alt="DriveNow Logo"
+                className="w-full h-full object-cover object-center scale-[1.16]"
+                onError={() => setLogoError(true)}
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Brand Title */}
+        <div className="mt-7 text-center">
+          <h1 className="text-3xl sm:text-4xl font-black italic tracking-tight text-white">
+            Drive<span className="text-primary-light">Now</span>
+          </h1>
+          <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-white/55 mt-2">
+            Preparing your journey...
+          </p>
+        </div>
+
+        {/* Emerald Shimmer Progress Bar */}
+        <div className="mt-6 w-52 h-1.5 rounded-full bg-white/10 overflow-hidden">
+          <div className="h-full w-1/2 rounded-full bg-gradient-to-r from-primary via-primary-light to-primary animate-loader-shimmer" />
         </div>
       </div>
 
-      <div className="mt-12 text-center animate-in fade-in slide-in-from-bottom-4 duration-1000">
-        <h1 className="text-4xl font-black tracking-[0.3em] bg-clip-text text-transparent bg-gradient-to-r from-[#A85B20] via-[#D99A32] to-[#A85B20] animate-gradient-x">
-          CAR &amp; TAXI BOOKING
-        </h1>
-        <p className="text-[10px] text-[#A85B20] font-bold uppercase tracking-[0.4em] mt-3 opacity-70">
-          Rides and rentals for every journey
-        </p>
-      </div>
-
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex gap-1">
+      {/* Bottom Status Dots */}
+      <div className="mt-8 flex items-center gap-2">
         {[0, 1, 2].map((i) => (
-          <div key={i} className="w-1.5 h-1.5 bg-[#D99A32]/50 rounded-full animate-bounce" style={{ animationDelay: `${i * 0.2}s` }}></div>
+          <span
+            key={i}
+            className="w-2 h-2 rounded-full bg-primary-light/70 animate-bounce"
+            style={{ animationDelay: `${i * 0.18}s` }}
+          />
         ))}
       </div>
     </div>
