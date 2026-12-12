@@ -150,78 +150,89 @@ const hasLiveDashboardPayload = (payload) =>
 
 const statCardThemes = [
   {
-    bar: "from-emerald-500 to-green-400",
     iconBg: "from-[#1AA728] to-emerald-600 shadow-emerald-500/25",
     glow: "bg-emerald-400",
-    hoverBorder: "hover:border-emerald-300/80",
+    dot: "bg-[#1AA728]",
+    hoverBorder: "hover:border-emerald-300/70",
     stroke: "#1AA728",
   },
   {
-    bar: "from-sky-500 to-cyan-400",
-    iconBg: "from-sky-500 to-blue-600 shadow-sky-500/25",
-    glow: "bg-sky-400",
-    hoverBorder: "hover:border-sky-300/80",
-    stroke: "#0284c7",
-  },
-  {
-    bar: "from-teal-500 to-emerald-400",
     iconBg: "from-teal-500 to-emerald-600 shadow-teal-500/25",
     glow: "bg-teal-400",
-    hoverBorder: "hover:border-teal-300/80",
+    dot: "bg-teal-500",
+    hoverBorder: "hover:border-teal-300/70",
     stroke: "#0d9488",
   },
   {
-    bar: "from-violet-500 to-indigo-400",
-    iconBg: "from-violet-500 to-indigo-600 shadow-violet-500/25",
-    glow: "bg-violet-400",
-    hoverBorder: "hover:border-violet-300/80",
-    stroke: "#7c3aed",
+    iconBg: "from-sky-500 to-blue-600 shadow-sky-500/25",
+    glow: "bg-sky-400",
+    dot: "bg-sky-500",
+    hoverBorder: "hover:border-sky-300/70",
+    stroke: "#0284c7",
   },
   {
-    bar: "from-amber-500 to-yellow-400",
+    iconBg: "from-emerald-600 to-teal-700 shadow-emerald-600/25",
+    glow: "bg-emerald-300",
+    dot: "bg-emerald-600",
+    hoverBorder: "hover:border-emerald-300/70",
+    stroke: "#059669",
+  },
+  {
     iconBg: "from-amber-500 to-orange-500 shadow-amber-500/25",
     glow: "bg-amber-400",
-    hoverBorder: "hover:border-amber-300/80",
+    dot: "bg-amber-500",
+    hoverBorder: "hover:border-amber-300/70",
     stroke: "#d97706",
   },
   {
-    bar: "from-cyan-500 to-sky-400",
-    iconBg: "from-cyan-500 to-blue-500 shadow-cyan-500/25",
+    iconBg: "from-cyan-500 to-teal-600 shadow-cyan-500/25",
     glow: "bg-cyan-400",
-    hoverBorder: "hover:border-cyan-300/80",
+    dot: "bg-cyan-500",
+    hoverBorder: "hover:border-cyan-300/70",
     stroke: "#0891b2",
   },
   {
-    bar: "from-rose-500 to-orange-400",
     iconBg: "from-rose-500 to-red-600 shadow-rose-500/25",
     glow: "bg-rose-400",
-    hoverBorder: "hover:border-rose-300/80",
+    dot: "bg-rose-500",
+    hoverBorder: "hover:border-rose-300/70",
     stroke: "#e11d48",
   },
   {
-    bar: "from-indigo-500 to-purple-400",
-    iconBg: "from-indigo-500 to-purple-600 shadow-indigo-500/25",
-    glow: "bg-indigo-400",
-    hoverBorder: "hover:border-indigo-300/80",
-    stroke: "#4f46e5",
+    iconBg: "from-[#102925] to-emerald-800 shadow-emerald-900/25",
+    glow: "bg-primary-light",
+    dot: "bg-primary",
+    hoverBorder: "hover:border-emerald-300/70",
+    stroke: "#1AA728",
   },
 ];
 
-const MiniSparkline = ({ color, trendUp }) => (
-  <svg viewBox="0 0 64 26" fill="none" className="w-16 h-6 shrink-0" aria-hidden="true">
-    <path
-      d={
-        trendUp
-          ? "M2 22 C 12 20, 16 14, 24 15 C 32 16, 36 8, 45 9 C 52 10, 56 4, 62 3"
-          : "M2 5 C 12 6, 18 11, 26 10 C 35 9, 40 16, 48 15 C 54 14, 58 20, 62 22"
-      }
-      stroke={color}
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
-);
+const MiniSparkline = ({ id, color, trendUp }) => {
+  const gradId = `spark-grad-${id}`;
+  const linePath = trendUp
+    ? "M2 24 C 11 22, 16 15, 24 16 C 32 17, 37 9, 46 10 C 53 11, 58 4, 66 3"
+    : "M2 5 C 12 6, 18 12, 26 11 C 35 10, 41 18, 49 17 C 55 16, 60 22, 66 24";
+  const areaPath = `${linePath} L 66 28 L 2 28 Z`;
+
+  return (
+    <svg viewBox="0 0 68 28" fill="none" className="w-[72px] h-8 shrink-0" aria-hidden="true">
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={color} stopOpacity="0.28" />
+          <stop offset="100%" stopColor={color} stopOpacity="0" />
+        </linearGradient>
+      </defs>
+      <path d={areaPath} fill={`url(#${gradId})`} />
+      <path
+        d={linePath}
+        stroke={color}
+        strokeWidth="2.2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+};
 
 ChartJS.register(
   CategoryScale,
@@ -600,54 +611,60 @@ const Dashboard = () => {
           return (
             <div
               key={i}
-              className={`relative rounded-2xl bg-white border border-slate-200/80 ${theme.hoverBorder} shadow-[0_2px_10px_rgba(15,23,42,0.04)] hover:shadow-[0_14px_30px_rgba(15,23,42,0.08)] hover:-translate-y-1 transition-all duration-300 group overflow-hidden`}
+              className={`relative rounded-2xl p-5 bg-white/65 backdrop-blur-2xl border border-white/85 ${theme.hoverBorder} shadow-[0_8px_28px_rgba(16,41,37,0.06),inset_0_1px_0_rgba(255,255,255,0.95)] hover:bg-white/85 hover:shadow-[0_16px_34px_rgba(16,41,37,0.1)] hover:-translate-y-1 transition-all duration-300 group overflow-hidden`}
             >
-              {/* Top gradient accent strip */}
-              <div className={`h-1 w-full bg-gradient-to-r ${theme.bar}`} />
-
-              {/* Soft ambient corner glow */}
+              {/* Frosted glass specular sheen & corner glow */}
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/65 via-transparent to-transparent" />
               <div
-                className={`pointer-events-none absolute -right-8 -top-8 w-24 h-24 rounded-full blur-2xl opacity-15 group-hover:opacity-25 transition-opacity ${theme.glow}`}
+                className={`pointer-events-none absolute -right-6 -top-6 w-28 h-28 rounded-full blur-2xl opacity-20 group-hover:opacity-35 transition-opacity ${theme.glow}`}
               />
 
-              <div className="relative p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 truncate">
-                      {stat.label}
-                    </p>
-                    <h3 className="text-2xl sm:text-[28px] font-black tracking-tight text-slate-900 leading-none mt-2 tabular-nums">
-                      {stat.value}
-                    </h3>
-                  </div>
-
+              <div className="relative flex flex-col gap-4">
+                {/* Top row: Icon pod + Trend badge */}
+                <div className="flex items-center justify-between gap-2">
                   <div
-                    className={`w-12 h-12 rounded-2xl bg-gradient-to-br ${theme.iconBg} text-white flex items-center justify-center shrink-0 shadow-lg group-hover:scale-110 transition-transform duration-300`}
+                    className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${theme.iconBg} text-white flex items-center justify-center shrink-0 ring-4 ring-white/75 shadow-md group-hover:scale-105 transition-transform duration-300`}
                   >
                     {getStatIcon(stat.icon)}
                   </div>
+
+                  {trendText && (
+                    <span
+                      className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border backdrop-blur-sm ${
+                        stat.trendUp
+                          ? "bg-emerald-500/10 text-emerald-700 border-emerald-500/20"
+                          : "bg-rose-500/10 text-rose-600 border-rose-500/20"
+                      }`}
+                    >
+                      {stat.trendUp ? <FiTrendingUp size={11} /> : <FiTrendingDown size={11} />}
+                      {trendText}
+                    </span>
+                  )}
                 </div>
 
-                <div className="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {trendText && (
-                      <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                          stat.trendUp
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "bg-rose-50 text-rose-600"
-                        }`}
-                      >
-                        {stat.trendUp ? <FiTrendingUp size={11} /> : <FiTrendingDown size={11} />}
-                        {trendText}
-                      </span>
-                    )}
-                    <span className="text-[11px] font-medium text-slate-400 truncate">
-                      vs last month
-                    </span>
+                {/* Middle row: Metric value + Area sparkline */}
+                <div className="flex items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <h3 className="text-2xl sm:text-[27px] font-black tracking-tight text-slate-900 leading-none tabular-nums truncate">
+                      {stat.value}
+                    </h3>
+                    <div className="flex items-center gap-1.5 mt-2">
+                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${theme.dot}`} />
+                      <p className="text-xs font-bold text-slate-600 truncate">
+                        {stat.label}
+                      </p>
+                    </div>
                   </div>
 
-                  <MiniSparkline color={theme.stroke} trendUp={Boolean(stat.trendUp)} />
+                  <MiniSparkline id={i} color={theme.stroke} trendUp={Boolean(stat.trendUp)} />
+                </div>
+
+                {/* Footer meta */}
+                <div className="pt-2.5 border-t border-slate-900/[0.06] flex items-center justify-between text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  <span>30-day trend</span>
+                  <span className={stat.trendUp ? "text-emerald-600" : "text-rose-500"}>
+                    {stat.trendUp ? "On track" : "Needs review"}
+                  </span>
                 </div>
               </div>
             </div>
