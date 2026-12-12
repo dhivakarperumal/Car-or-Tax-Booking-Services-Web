@@ -1,40 +1,44 @@
-﻿import { useState, useContext } from "react";
-import api from "../../api";
-import { useNavigate } from "react-router-dom";
-import { AuthContext } from "../../PrivateRouter/AuthContext";
-import { toast } from "react-hot-toast";
+import { useContext, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
-import { CarFront, Eye, EyeOff } from "lucide-react";
-import { Link } from "react-router-dom";
+import {
+  Eye,
+  EyeOff,
+  LockKeyhole,
+  LogIn,
+  Mail,
+} from "lucide-react";
+import { FaApple } from "react-icons/fa";
+import { toast } from "react-hot-toast";
+import api from "../../api";
+import { AuthContext } from "../../PrivateRouter/AuthContext";
+import AuthHero from "./AuthHero";
 
 function Login() {
   const navigate = useNavigate();
   const { login } = useContext(AuthContext);
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [form, setForm] = useState({ identifier: "", password: "" });
 
-  const [form, setForm] = useState({
-    identifier: "",
-    password: "",
-  });
-
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
+  const handleChange = (event) => {
+    setForm({ ...form, [event.target.name]: event.target.value });
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
+  const completeLogin = (user, token, message) => {
+    login(user, token);
+    toast.success(message);
+    navigate(user.role === "admin" ? "/admin" : "/", { replace: true });
+  };
+
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     if (submitting) return;
+
     setSubmitting(true);
     try {
-      const res = await api.post("/auth/login", form);
-      login(res.data.user, res.data.token);
-      toast.success("Login successful!");
-      if (res.data.user.role === "admin") {
-        navigate("/admin", { replace: true });
-      } else {
-        navigate("/", { replace: true });
-      }
+      const response = await api.post("/auth/login", form);
+      completeLogin(response.data.user, response.data.token, "Login successful!");
     } catch (error) {
       console.error("Login Error:", error);
       toast.error(error.response?.data?.message || "Login failed");
@@ -43,18 +47,12 @@ function Login() {
     }
   };
 
-  const handleSuccess = async (credentialResponse) => {
+  const handleGoogleSuccess = async (credentialResponse) => {
     try {
-      const res = await api.post("/auth/google-login", {
+      const response = await api.post("/auth/google-login", {
         credential: credentialResponse.credential,
       });
-      login(res.data.user, res.data.token);
-      toast.success("Google Login Successful!");
-      if (res.data.user.role === "admin") {
-        navigate("/admin", { replace: true });
-      } else {
-        navigate("/", { replace: true });
-      }
+      completeLogin(response.data.user, response.data.token, "Google Login Successful!");
     } catch (error) {
       console.error("Google Login Error:", error);
       toast.error(error.response?.data?.message || error.message || "Google Login Failed");
@@ -62,220 +60,145 @@ function Login() {
   };
 
   return (
-    <div className="h-screen w-full font-sans flex overflow-hidden bg-[#faf9f8] relative selection:bg-primary selection:text-white">
+    <main className="flex min-h-screen flex-col overflow-x-hidden bg-white font-sans text-heading selection:bg-primary selection:text-white lg:h-screen lg:flex-row lg:overflow-hidden">
+      <AuthHero />
 
-      {/* Background Accents */}
-      <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-pink-100/40 rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute bottom-0 right-[20%] w-[400px] h-[400px] bg-yellow-100/30 rounded-full blur-[80px] pointer-events-none" />
+      <section className="relative flex flex-1 items-center justify-center bg-gradient-to-br from-green-light/60 via-white to-background px-4 py-10 sm:px-8 lg:min-h-screen lg:w-[36%] lg:px-4 lg:py-8">
+        <div className="pointer-events-none absolute -right-28 -top-32 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
 
-      {/* SVG Clip Path */}
-      <svg width="0" height="0" className="absolute">
-        <defs>
-          <clipPath id="sCurve" clipPathUnits="objectBoundingBox">
-            <path d="M 0 0 L 0.92 0 C 1 0.35, 0.9 0.7, 0.65 1 L 0 1 Z" />
-          </clipPath>
-        </defs>
-      </svg>
+        <div className="relative w-full max-w-[460px] rounded-[28px] border border-section bg-white px-5 pb-6 pt-12 shadow-[0_24px_70px_rgba(7,18,16,0.12)] sm:px-8 sm:pb-8 sm:pt-14">
+          <div className="absolute left-1/2 top-0 h-[88px] w-[88px] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-full border-[5px] border-white bg-dark shadow-[0_0_0_4px_rgba(26,167,40,0.9),0_10px_25px_rgba(16,41,37,0.22)]">
+            <img src="/images/logo.png" alt="DriveNow" className="h-full w-full object-cover object-left" />
+          </div>
 
-      {/* LEFT IMAGE */}
-      <div className="hidden lg:block lg:w-5/12 relative h-full z-20 drop-shadow-[20px_0_30px_rgba(0,0,0,0.15)]">
-        <div
-          className="absolute inset-0 bg-gradient-to-b from-yellow-200 via-yellow-500 to-yellow-700 w-[101.5%] h-full z-10"
-          style={{ clipPath: 'url(#sCurve)' }}
-        />
-        <div
-          className="absolute inset-0 bg-black w-full h-full z-20"
-          style={{ clipPath: 'url(#sCurve)' }}
-        >
-          <img
-            src="/images/loginbanner.png"
-            alt="Car and taxi booking"
-            className="h-full w-full object-cover object-center opacity-90"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-primary/90 via-black/20 to-transparent pointer-events-none" />
-          <div className="absolute bottom-44 left-12 xl:left-16 text-white z-30">
-            <h1 className="text-4xl xl:text-5xl font-serif mb-4 leading-tight drop-shadow-2xl text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-300">
-              Find Your <br/> Perfect Ride
-            </h1>
-            <p className="text-gray-200 text-sm max-w-[260px] font-light tracking-wide drop-shadow-md">
-              Choose a taxi for the trip or rent a car for the road ahead.
+          <header className="text-center">
+            <h2 className="text-2xl font-extrabold tracking-tight text-heading sm:text-[30px]">
+              Welcome Back
+            </h2>
+            <p className="mt-1 text-sm text-slate-600 sm:text-base">
+              Sign in to continue your journey
             </p>
-            <div className="flex items-center gap-3 mt-6">
-              <div className="h-[2px] w-10 bg-gradient-to-r from-yellow-400 to-transparent" />
-              <span className="text-yellow-400 text-sm drop-shadow-lg shadow-yellow-400">✦</span>
-              <div className="h-[2px] w-10 bg-gradient-to-l from-yellow-400 to-transparent" />
-            </div>
-          </div>
-        </div>
-      </div>
+          </header>
 
-      {/* RIGHT FORM */}
-      <div className="w-full lg:w-7/12 h-full flex flex-col justify-center px-6 py-4 sm:px-16 lg:px-24 relative z-10 overflow-hidden">
-        <div className="max-w-md mx-auto w-full">
+          <nav aria-label="Account" className="mt-5 flex rounded-full bg-section/70 p-1">
+            <span
+              aria-current="page"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary to-primary-light px-3 py-3 text-sm font-bold text-white shadow-md shadow-primary/20"
+            >
+              <LogIn className="h-4 w-4" />
+              Login
+            </span>
+            <Link
+              to="/register"
+              className="flex flex-1 items-center justify-center gap-2 rounded-full px-3 py-3 text-sm font-semibold text-heading transition-colors hover:text-primary"
+            >
+              <span className="text-base leading-none">＋</span>
+              Register
+            </Link>
+          </nav>
 
-          {/* Logo & Header */}
-          <div className="text-center mb-5">
-            <div className="flex justify-center mb-2 relative">
-              <div className="absolute inset-0 bg-yellow-400/20 blur-xl rounded-full scale-150" />
-              <CarFront size={48} strokeWidth={1.4} className="text-yellow-600 relative z-10 drop-shadow-sm" aria-hidden="true" />
-            </div>
-            
-            <p className="text-xs text-yellow-700 font-bold tracking-[0.2em] uppercase mb-4">Your journey starts here</p>
-            <h3 className="text-xl font-serif text-gray-800 mb-1">Welcome Back</h3>
-            <p className="text-gray-500 text-sm">Sign in to explore taxi rides and car rental options.</p>
-          </div>
+          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <label className="relative block">
+              <span className="sr-only">Email address, username, or mobile number</span>
+              <Mail className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-dark-secondary" />
+              <input
+                name="identifier"
+                type="text"
+                autoComplete="username"
+                placeholder="Enter your email address"
+                value={form.identifier}
+                onChange={handleChange}
+                className="h-[52px] w-full rounded-2xl border border-section bg-white pl-12 pr-4 text-sm text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                required
+              />
+            </label>
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+            <label className="relative block">
+              <span className="sr-only">Password</span>
+              <LockKeyhole className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-dark-secondary" />
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Enter your password"
+                value={form.password}
+                onChange={handleChange}
+                className="h-[52px] w-full rounded-2xl border border-section bg-white pl-12 pr-12 text-sm text-heading outline-none transition placeholder:text-slate-500 focus:border-primary focus:ring-4 focus:ring-primary/10"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 transition hover:text-primary"
+              >
+                {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              </button>
+            </label>
 
-            {/* Username, email, or mobile */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5 ml-1 tracking-wide">
-                Username / Email / Mobile Number
+            <div className="flex items-center justify-between gap-3 py-0.5">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-heading">
+                <input type="checkbox" className="h-5 w-5 rounded accent-primary" />
+                Remember me
               </label>
-              <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <svg className="h-5 w-5 text-gray-400 group-focus-within:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                  </svg>
-                </div>
-                <input
-                  name="identifier"
-                  type="text"
-                  placeholder="Enter your username, email, or mobile number"
-                  value={form.identifier}
-                  onChange={handleChange}
-                  className="w-full pl-12 p-3.5 rounded-xl bg-white border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-sm font-medium text-gray-700"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Password */}
-            <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-1.5 ml-1 tracking-wide">
-                Password
-              </label>
-              <div className="relative group">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                  <svg className="h-5 w-5 text-gray-400 group-focus-within:text-primary transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                  </svg>
-                </div>
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  placeholder="Enter your password"
-                  value={form.password}
-                  onChange={handleChange}
-                  className="w-full pl-12 p-3.5 pr-12 rounded-xl bg-white border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all text-sm font-medium text-gray-700"
-                  required
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-primary transition-colors cursor-pointer"
-                >
-                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </div>
-
-            {/* Remember & Forgot */}
-            <div className="flex items-center justify-between">
-              <label className="flex items-center gap-2 cursor-pointer group">
-                <input type="checkbox" className="w-4 h-4 rounded border-gray-300 accent-primary" />
-                <span className="text-sm text-gray-600 group-hover:text-primary transition-colors">Remember Me</span>
-              </label>
-              <a href="#" className="text-sm font-semibold text-primary-light hover:text-primary hover:underline transition-colors">
+              <button
+                type="button"
+                onClick={() => toast.error("Password reset is not available yet. Please contact support.")}
+                className="text-xs font-bold text-primary hover:underline sm:text-sm"
+              >
                 Forgot Password?
-              </a>
+              </button>
             </div>
 
-            {/* Login Button */}
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3.5 rounded-xl text-white font-semibold bg-gradient-to-r from-primary to-primary-light hover:from-primary-dark hover:to-primary transition-all flex items-center justify-center gap-2 relative overflow-hidden group shadow-lg shadow-primary/30 cursor-pointer hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60"
+              className="flex h-[54px] w-full items-center justify-center gap-2 rounded-full bg-gradient-to-r from-primary-light to-primary px-4 text-base font-bold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 hover:from-primary hover:to-primary-dark disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span className="relative z-10 flex items-center gap-2 tracking-wide">
-                <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                </svg>
-                {submitting ? "Signing In..." : "Secure Login"}
-              </span>
-              <div className="absolute inset-0 bg-white/20 translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
+              <LogIn className="h-5 w-5" />
+              {submitting ? "Signing In..." : "Login Now"}
             </button>
+          </form>
 
-            {/* OR */}
-            <div className="flex items-center gap-4 my-1">
-              <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-gray-300 to-gray-300"></div>
-              <span className="text-xs text-gray-400 font-bold tracking-widest uppercase">OR</span>
-              <div className="flex-1 h-[1px] bg-gradient-to-l from-transparent via-gray-300 to-gray-300"></div>
-            </div>
+          <div className="my-5 flex items-center gap-3 text-sm font-medium text-heading">
+            <span className="h-px flex-1 bg-section" />
+            Or continue with
+            <span className="h-px flex-1 bg-section" />
+          </div>
 
-            {/* Google Login */}
-            <div className="flex justify-center w-full [&>div]:w-full [&>div]:flex [&>div]:justify-center hover:scale-[1.02] transition-transform">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="flex min-w-0 items-center justify-center [&>div]:w-full [&>div]:max-w-full [&_iframe]:!w-full">
               <GoogleLogin
-                onSuccess={handleSuccess}
+                onSuccess={handleGoogleSuccess}
                 onError={() => toast.error("Google sign-in could not be completed.")}
                 type="standard"
                 theme="outline"
                 size="large"
-                shape="rectangular"
-                width="100%"
+                shape="pill"
+                text="continue_with"
+                width={190}
                 logo_alignment="center"
               />
             </div>
-
-            {/* Register Link */}
-            <p className="text-center text-sm text-gray-500">
-              Don't have an account?{" "}
-              <Link to="/register" className="text-primary-light font-bold hover:underline transition-all">
-                Register Now
-              </Link>
-            </p>
-
-          </form>
-        </div>
-      </div>
-
-      {/* BOTTOM FEATURES BAR */}
-      <div className="hidden lg:flex absolute bottom-0 left-0 w-[55%] h-36 bg-gradient-to-r from-primary-dark to-primary-light z-30 rounded-tr-[100px] shadow-2xl shadow-primary/30 items-center justify-evenly px-12 border-t border-r border-primary-light/50">
-
-        <div className="flex flex-col items-center justify-center text-center group">
-          <div className="p-3 bg-white/5 rounded-full mb-2 group-hover:bg-white/10 transition-colors">
-            <svg className="w-7 h-7 text-yellow-400 group-hover:scale-110 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-            </svg>
+            <button
+              type="button"
+              onClick={() => toast.error("Apple sign-in is not configured yet.")}
+              className="flex h-10 items-center justify-center gap-2 rounded-full border border-section bg-white px-3 text-sm font-semibold text-heading transition hover:border-slate-300 hover:bg-slate-50"
+            >
+              <FaApple className="h-5 w-5" aria-hidden="true" />
+              Apple
+            </button>
           </div>
-          <span className="text-white text-[10px] uppercase font-bold tracking-widest">A ride for<br/>every journey</span>
+
+          <p className="mt-5 text-center text-xs text-heading sm:text-sm">
+            Don&apos;t have an account?{" "}
+            <Link to="/register" className="font-bold text-primary hover:underline">
+              Create Account
+            </Link>
+          </p>
         </div>
-
-        <div className="w-[1px] h-16 bg-gradient-to-b from-transparent via-yellow-600/30 to-transparent" />
-
-        <div className="flex flex-col items-center justify-center text-center group">
-          <div className="p-3 bg-white/5 rounded-full mb-2 group-hover:bg-white/10 transition-colors">
-            <svg className="w-7 h-7 text-yellow-400 group-hover:scale-110 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-            </svg>
-          </div>
-          <span className="text-white text-[10px] uppercase font-bold tracking-widest">Taxi rides<br/>and rentals</span>
-        </div>
-
-        <div className="w-[1px] h-16 bg-gradient-to-b from-transparent via-yellow-600/30 to-transparent" />
-
-        <div className="flex flex-col items-center justify-center text-center group">
-          <div className="p-3 bg-white/5 rounded-full mb-2 group-hover:bg-white/10 transition-colors">
-            <svg className="w-7 h-7 text-yellow-400 group-hover:scale-110 transition-transform duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-          </div>
-          <span className="text-white text-[10px] uppercase font-bold tracking-widest">Flexible<br/>travel options</span>
-        </div>
-
-      </div>
-
-    </div>
+      </section>
+    </main>
   );
 }
 
