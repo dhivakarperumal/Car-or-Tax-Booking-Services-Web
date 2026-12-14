@@ -46,7 +46,7 @@ function Reviews() {
   useEffect(() => {
     const timer = window.setTimeout(() => fetchReviews(1), search ? 300 : 0);
     return () => window.clearTimeout(timer);
-  }, [fetchReviews]);
+  }, [fetchReviews, search]);
 
   const updateStatus = async (id, nextStatus) => {
     try {

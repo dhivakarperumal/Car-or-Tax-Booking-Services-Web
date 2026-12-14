@@ -36,8 +36,25 @@ function CustomerReviews({ fullPage = false }) {
   }, [fullPage]);
 
   useEffect(() => {
-    loadReviews();
-  }, [loadReviews]);
+    let active = true;
+    api.get("/reviews", { params: { page: 1, limit: fullPage ? 9 : 6 } })
+      .then(({ data }) => {
+        if (!active) return;
+        setReviews(Array.isArray(data.reviews) ? data.reviews : []);
+        setStats(data.stats || null);
+        setPagination(data.pagination || { page: 1, totalPages: 0 });
+        setPage(1);
+      })
+      .catch((requestError) => {
+        console.error("Could not load published customer reviews:", requestError);
+        if (active) setError("Customer reviews are temporarily unavailable. Please try again.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, [fullPage]);
 
   const openReviewForm = () => {
     if (!user) {
