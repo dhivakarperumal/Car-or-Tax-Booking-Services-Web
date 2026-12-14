@@ -31,7 +31,6 @@ import { toast } from "react-hot-toast";
 import api from "../../api";
 import { resolveMediaUrl } from "../../utils/media";
 
-const categories = ["Sedan", "SUV", "Hatchback", "Luxury", "Sports", "Van", "MUV", "Electric Vehicle"];
 const featureOptions = [
   "Air Conditioning", "GPS Navigation", "Bluetooth", "Touchscreen Display", "Sunroof",
   "Parking Sensors", "Rear Camera", "ABS", "Airbags", "Cruise Control", "Power Steering",
@@ -70,7 +69,7 @@ const textFields = [
   { name: "variant", label: "Variant", placeholder: "e.g. ZX CVT" },
   { name: "registration_number", label: "Registration number", required: true, placeholder: "e.g. TN 01 AB 1234" },
   { name: "manufacturing_year", label: "Manufacturing year", required: true, type: "number", min: 1886, max: new Date().getFullYear() + 1 },
-  { name: "category", label: "Vehicle category", required: true, type: "select", options: categories, placeholder: "Choose category" },
+  { name: "category", label: "Vehicle category", required: true, type: "select", placeholder: "Choose category" },
   { name: "vehicle_type", label: "Vehicle type", type: "select", options: ["Personal", "Commercial", "Chauffeur driven", "Self drive"], placeholder: "Choose type" },
   { name: "vin", label: "Vehicle identification number (VIN)", placeholder: "17-character VIN" },
   { name: "chassis_number", label: "Chassis number" },
@@ -202,6 +201,7 @@ function Field({ field, register, errors }) {
     min: field.min,
     max: field.max,
     step: field.type === "number" ? "any" : undefined,
+    disabled: field.disabled,
     className: `${inputClass} ${field.prefix ? "pl-8" : ""} ${field.suffix ? "pr-14" : ""} ${error ? "border-rose-400 focus:border-rose-500 focus:ring-rose-100" : ""}`,
     "aria-invalid": Boolean(error),
   };
@@ -262,6 +262,9 @@ export default function AddVehicle() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [categoryOptions, setCategoryOptions] = useState([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [categoriesError, setCategoriesError] = useState(false);
   const {
     register, handleSubmit, watch, setValue, getValues, setError, clearErrors, reset,
     formState: { errors },
@@ -269,6 +272,22 @@ export default function AddVehicle() {
   const values = watch();
   const images = values.images || [];
   const documents = values.documents || [];
+  const vehicleTextFields = useMemo(() => textFields.map((field) => {
+    if (field.name !== "category") return field;
+
+    return {
+      ...field,
+      options: categoryOptions,
+      placeholder: categoriesLoading
+        ? "Loading categories..."
+        : categoriesError
+          ? "Categories unavailable"
+          : categoryOptions.length
+            ? "Choose category"
+            : "No active categories",
+      disabled: categoriesLoading || categoriesError || categoryOptions.length === 0,
+    };
+  }), [categoryOptions, categoriesError, categoriesLoading]);
   const completionFields = ["name", "brand", "model", "registration_number", "manufacturing_year", "category", "fuel_type", "transmission", "seating_capacity", "color", "price_per_day"];
   const completion = Math.round(completionFields.filter((name) => String(values[name] || "").trim()).length / completionFields.length * 100);
   const dailyFinal = useMemo(() => {
@@ -277,6 +296,40 @@ export default function AddVehicle() {
     const tax = Number(values.tax_percentage) || 0;
     return day * (1 - discount / 100) * (1 + tax / 100);
   }, [values.price_per_day, values.discount_percentage, values.tax_percentage]);
+
+  useEffect(() => {
+    let active = true;
+
+    api.get("/categories")
+      .then(({ data }) => {
+        if (!Array.isArray(data)) {
+          throw new Error("The category API returned an invalid response.");
+        }
+
+        const options = Array.from(new Set(
+          data
+            .filter((category) => category && category.status !== "Inactive" && typeof category.name === "string")
+            .map((category) => category.name.trim())
+            .filter(Boolean),
+        )).sort((left, right) => left.localeCompare(right));
+
+        if (active) setCategoryOptions(options);
+      })
+      .catch((error) => {
+        console.error("Could not load vehicle categories:", error);
+        if (active) {
+          setCategoriesError(true);
+          toast.error(error.response?.data?.message || "Could not load vehicle categories.");
+        }
+      })
+      .finally(() => {
+        if (active) setCategoriesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!id) return;
@@ -474,7 +527,7 @@ export default function AddVehicle() {
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
           <div className="space-y-5">
             <FormSection icon={CarFront} title="Basic vehicle information" description="Start with the vehicle identity and registration details.">
-              <FieldGrid fields={textFields} register={register} errors={errors} columns="grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" />
+              <FieldGrid fields={vehicleTextFields} register={register} errors={errors} columns="grid-cols-1 sm:grid-cols-2 xl:grid-cols-3" />
             </FormSection>
 
             <FormSection icon={Gauge} title="Vehicle specifications" description="Technical details help renters find the right ride.">

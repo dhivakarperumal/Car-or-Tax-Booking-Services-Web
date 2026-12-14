@@ -1,6 +1,7 @@
 import { ArrowRight, Check, Clock3 } from "lucide-react";
 import { Link } from "react-router-dom";
 import Hero from "./Hero";
+import HomeCategoriesSection from "./HomeCategoriesSection";
 import ServicesSection from "./ServicesSection";
 
 const benefits = [
@@ -13,6 +14,7 @@ const Home = () => {
   return (
     <main className="bg-background text-heading">
       <Hero />
+      <HomeCategoriesSection />
       <ServicesSection />
 
       <section className="border-y border-slate-200 bg-white">

@@ -59,7 +59,6 @@ const Category = () => {
     const [formData, setFormData] = useState({
         catId: "",
         name: "",
-        description: "",
         status: "Active",
         images: []
     });
@@ -138,15 +137,15 @@ const Category = () => {
         try {
             if (isEditing) {
                 await api.put(`/categories/${formData.catId}`, newCatData);
-                setCategories((current) => current.map((cat) => (
-                    cat.catId === formData.catId
-                        ? { ...newCatData, id: cat.id, totalProducts: cat.totalProducts }
-                        : cat
+                setCategories((current) => current.map((category) => (
+                    category.catId === formData.catId
+                        ? { ...category, ...newCatData }
+                        : category
                 )));
                 toast.success("Category updated successfully!");
             } else {
                 const response = await api.post("/categories", newCatData);
-                setCategories((current) => [{ ...newCatData, id: response.data.id, totalProducts: 0 }, ...current]);
+                setCategories((current) => [{ ...newCatData, id: response.data.id }, ...current]);
                 toast.success("Category created successfully!");
             }
             setIsModalOpen(false);
@@ -158,23 +157,23 @@ const Category = () => {
     };
 
     const handleDeleteCategory = async (catIdToDelete) => {
-        if (window.confirm("Are you sure you want to delete this category?")) {
-            try {
-                await api.delete(`/categories/${catIdToDelete}`);
-                setCategories(categories.filter(cat => cat.catId !== catIdToDelete));
+        if (!window.confirm("Are you sure you want to delete this category?")) return;
 
-                if (currentCategories.length === 1 && currentPage > 1) {
-                    setCurrentPage(currentPage - 1);
-                }
-            } catch (error) {
-                console.error("Failed to delete category:", error);
-                alert("Failed to delete category.");
+        try {
+            await api.delete(`/categories/${catIdToDelete}`);
+            setCategories((current) => current.filter((category) => category.catId !== catIdToDelete));
+            if (currentCategories.length === 1 && currentPage > 1) {
+                setCurrentPage(currentPage - 1);
             }
+            toast.success("Category deleted successfully!");
+        } catch (error) {
+            console.error("Failed to delete category:", error);
+            toast.error(error.response?.data?.message || "Failed to delete category.");
         }
     };
 
     const resetModalForm = () => {
-        setFormData({ catId: "", name: "", description: "", status: "Active", images: [] });
+        setFormData({ catId: "", name: "", status: "Active", images: [] });
         setIsEditing(false);
     };
 
@@ -197,7 +196,6 @@ const Category = () => {
         setFormData({
             catId: category.catId,
             name: category.name,
-            description: category.description,
             status: category.status || "Active",
             images: Array.isArray(category.images) ? category.images : (category.images ? [category.images] : [])
         });
@@ -324,24 +322,19 @@ const Category = () => {
                         <table className="w-full text-left whitespace-nowrap">
                             <thead>
                                 <tr className="bg-gradient-to-r from-[#1F0A3C] to-[#3c096c] border-b border-[#3c096c]">
-                                    <th className="px-4 py-4 w-12 text-center "><input type="checkbox" className="rounded accent-white w-4 h-4 border-violet-300" /></th>
                                     <th className="px-4 py-4 text-[10px] font-bold text-[#FCD34D] uppercase tracking-wider w-10">S.NO.</th>
                                     <th className="px-4 py-4 text-[10px] font-bold text-[#FCD34D] uppercase tracking-wider w-10">CATEGORY</th>
-                                    <th className="px-4 py-4 text-[10px] font-bold text-[#FCD34D] uppercase tracking-wider w-10">DESCRIPTION</th>
-                                    <th className="px-4 py-4 text-[10px] font-bold text-[#FCD34D] uppercase tracking-wider w-10">PRODUCTS</th>
                                     <th className="px-4 py-4 text-[10px] font-bold text-[#FCD34D] uppercase tracking-wider w-10">STATUS</th>
                                     <th className="px-4 py-4 text-[10px] font-bold text-[#FCD34D] uppercase tracking-wider w-10">ACTIONS</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-50">
-                                {currentCategories.map((cat) => {
+                                {currentCategories.map((cat, ind) => {
                                     const sNo = (currentPage - 1) * itemsPerPage + ind + 1;
                                     const status = cat.status || "Active";
-                                    const totalProds = Number(cat.totalProducts) || 0;
 
                                     return (
                                         <tr key={cat.catId} className="hover:bg-gray-50/50 transition-colors group">
-                                            <td className="px-6 py-4 text-center"><input type="checkbox" className="rounded text-purple-600 focus:ring-purple-500 w-4 h-4 border-gray-300" /></td>
                                             <td className="px-4 py-4 text-sm font-bold text-gray-500">{sNo}</td>
                                             <td className="px-4 py-4">
                                                 <div className="flex items-center gap-4">
@@ -358,12 +351,6 @@ const Category = () => {
                                                     </div>
                                                 </div>
                                             </td>
-                                            <td className="px-4 py-4 text-sm font-medium text-gray-500 max-w-[200px] truncate">
-                                                {cat.description || "No description"}
-                                            </td>
-                                            <td className="px-4 py-4 text-sm font-bold text-slate-800 text-center">
-                                                {totalProds}
-                                            </td>
                                             <td className="px-4 py-4 text-center">
                                                 {status === 'Active' ? (
                                                     <span className="inline-block px-3 py-1 bg-emerald-50 text-emerald-600 text-[11px] font-bold rounded-lg">
@@ -375,12 +362,24 @@ const Category = () => {
                                                     </span>
                                                 )}
                                             </td>
-                                            <td className="px-6 py-4">
-                                                <div className="flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                                    <button onClick={() => openEditModal(cat)} className="w-8 h-8 flex items-center justify-center rounded-full bg-blue-50 text-blue-500 hover:bg-blue-100 transition-colors" title="Edit">
+                                            <td className="px-4 py-4">
+                                                <div className="flex items-center justify-center gap-2">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => openEditModal(cat)}
+                                                        className="flex h-8 w-8 items-center justify-center rounded-full bg-blue-50 text-blue-600 transition-colors hover:bg-blue-100"
+                                                        aria-label={`Edit ${cat.name}`}
+                                                        title="Edit"
+                                                    >
                                                         <FiEdit2 size={14} />
                                                     </button>
-                                                    <button onClick={() => handleDeleteCategory(cat.catId)} className="w-8 h-8 flex items-center justify-center rounded-full bg-red-50 text-red-500 hover:bg-red-100 transition-colors" title="Delete">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleDeleteCategory(cat.catId)}
+                                                        className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-red-600 transition-colors hover:bg-red-100"
+                                                        aria-label={`Delete ${cat.name}`}
+                                                        title="Delete"
+                                                    >
                                                         <FiTrash2 size={14} />
                                                     </button>
                                                 </div>
@@ -396,7 +395,6 @@ const Category = () => {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-6">
                     {currentCategories.map((cat) => {
                         const status = cat.status || "Active";
-                        const totalProds = Number(cat.totalProducts) || 0;
 
                         return (
                             <div key={cat.catId} className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-all flex flex-col h-full">
@@ -415,15 +413,7 @@ const Category = () => {
 
                                 <div className="flex-1">
                                     <h3 className="text-sm font-bold text-slate-800 mb-1">{cat.name}</h3>
-                                    <p className="text-xs text-gray-500 mb-4 line-clamp-2">
-                                        {cat.description || "No description provided."}
-                                    </p>
-                                    
-                                    <div className="flex items-center gap-4 mb-4">
-                                        <div>
-                                            <p className="text-[10px] text-gray-400 font-medium">Products</p>
-                                            <p className="text-sm font-bold text-gray-800">{totalProds}</p>
-                                        </div>
+                                    <div className="mb-4">
                                         <div>
                                             <p className="text-[10px] text-gray-400 font-medium">Status</p>
                                             {status === 'Active' ? (
@@ -435,11 +425,19 @@ const Category = () => {
                                     </div>
                                 </div>
 
-                                <div className="mt-auto pt-4 border-t border-gray-50 flex items-center gap-2 shrink-0">
-                                    <button onClick={() => openEditModal(cat)} className="flex-1 py-1.5 flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 text-blue-500 hover:bg-blue-50 transition-colors text-xs font-bold">
+                                <div className="mt-auto flex shrink-0 items-center gap-2 border-t border-gray-50 pt-4">
+                                    <button
+                                        type="button"
+                                        onClick={() => openEditModal(cat)}
+                                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-200 py-1.5 text-xs font-bold text-blue-600 transition-colors hover:bg-blue-50"
+                                    >
                                         <FiEdit2 size={12} /> Edit
                                     </button>
-                                    <button onClick={() => handleDeleteCategory(cat.catId)} className="flex-1 py-1.5 flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 text-red-500 hover:bg-red-50 transition-colors text-xs font-bold">
+                                    <button
+                                        type="button"
+                                        onClick={() => handleDeleteCategory(cat.catId)}
+                                        className="flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-gray-200 py-1.5 text-xs font-bold text-red-600 transition-colors hover:bg-red-50"
+                                    >
                                         <FiTrash2 size={12} /> Delete
                                     </button>
                                 </div>
@@ -477,16 +475,20 @@ const Category = () => {
                 </div>
             )}
 
-            {/* Add/Edit Category Modal */}
+            {/* Add Category Modal */}
             {isModalOpen && createPortal(
                 <div className="fixed inset-0 flex items-center justify-center bg-slate-900/60 backdrop-blur-md p-4" style={{ zIndex: 9999 }}>
                     <div className="bg-white rounded-[24px] shadow-2xl w-full max-w-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[90vh]">
                         <div className="flex items-center justify-between p-6 border-b border-gray-100 shrink-0">
                             <div>
                                 <h2 className="text-xl font-black text-slate-800">
-                                    {isEditing ? 'Edit Category' : 'Add New Category'}
+                                    {isEditing ? "Edit Category" : "Add New Category"}
                                 </h2>
-                                {isEditing && <p className="text-xs text-gray-500 mt-1 font-medium">Editing ID: <span className="font-bold text-[#8B5CF6]">{formData.catId}</span></p>}
+                                {isEditing && (
+                                    <p className="mt-1 text-xs font-medium text-gray-500">
+                                        Editing ID: <span className="font-bold text-[#8B5CF6]">{formData.catId}</span>
+                                    </p>
+                                )}
                             </div>
                             <button
                                 onClick={() => setIsModalOpen(false)}
@@ -520,17 +522,6 @@ const Category = () => {
                                             placeholder="e.g. Sedans, SUVs, or Taxis"
                                             className="w-full bg-white border border-gray-200 text-slate-800 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all font-medium text-sm"
                                         />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Description</label>
-                                        <textarea
-                                            name="description"
-                                            value={formData.description}
-                                            onChange={handleInputChange}
-                                            placeholder="Brief description..."
-                                            rows="4"
-                                            className="w-full bg-white border border-gray-200 text-slate-800 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all resize-none font-medium text-sm"
-                                        ></textarea>
                                     </div>
                                     <div>
                                         <label className="block text-xs font-bold text-gray-700 mb-1.5">Status</label>
@@ -597,7 +588,7 @@ const Category = () => {
                                 disabled={!formData.name}
                                 className="px-6 py-2.5 bg-gradient-to-r from-[#1F0A3C] to-[#3c096c] hover:from-[#2d1254] hover:to-[#4d0b87] disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-bold rounded-xl transition-all shadow-md shadow-purple-200 active:scale-95 flex items-center gap-2"
                             >
-                                {isEditing ? 'Update Category' : 'Save Category'}
+                                {isEditing ? "Update Category" : "Save Category"}
                             </button>
                         </div>
                     </div>
