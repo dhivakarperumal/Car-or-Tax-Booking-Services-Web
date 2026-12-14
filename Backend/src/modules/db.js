@@ -236,6 +236,30 @@ async function initializeVideosTable(pool) {
   `);
 }
 
+async function initializeBookingsTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS bookings (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      booking_id VARCHAR(48) NOT NULL UNIQUE,
+      vehicle_id INT NOT NULL,
+      access_token_hash CHAR(64) NULL,
+      pickup_at DATETIME NOT NULL,
+      return_at DATETIME NOT NULL,
+      status ENUM('confirmed', 'cancelled') NOT NULL DEFAULT 'confirmed',
+      data JSON NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY bookings_vehicle_dates_index (vehicle_id, pickup_at, return_at, status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  const [columns] = await pool.execute(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'`,
+  );
+  if (!columns.some((column) => column.COLUMN_NAME === "access_token_hash")) {
+    await pool.query("ALTER TABLE bookings ADD COLUMN access_token_hash CHAR(64) NULL AFTER vehicle_id");
+  }
+}
+
 async function initializeDatabase(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
@@ -325,6 +349,7 @@ async function initializeDatabase(pool) {
   await initializeCategoriesTable(pool);
   await initializeBannersTable(pool);
   await initializeVideosTable(pool);
+  await initializeBookingsTable(pool);
 }
 
 module.exports = { createPool, initializeDatabase };

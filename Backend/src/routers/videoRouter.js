@@ -95,6 +95,19 @@ function mapVideo(row) {
 
 function createVideoRouter(pool) {
   const router = express.Router();
+
+  router.get("/public", async (request, response, next) => {
+    try {
+      const [rows] = await pool.query(
+        `SELECT id, title, video_id, thumbnail, type, active, user_id, created_at, updated_at
+         FROM videos WHERE active = 1 ORDER BY created_at DESC, id DESC LIMIT 6`,
+      );
+      return response.json(rows.map(mapVideo));
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.use(requireAuthentication, requireAdmin);
 
   router.get("/", async (request, response, next) => {

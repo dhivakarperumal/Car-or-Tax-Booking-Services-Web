@@ -12,6 +12,7 @@ const createVehicleRouter = require("./src/routers/vehicleRouter");
 const createCategoryRouter = require("./src/routers/categoryRouter");
 const createBannerRouter = require("./src/routers/bannerRouter");
 const createVideoRouter = require("./src/routers/videoRouter");
+const createBookingRouter = require("./src/routers/bookingRouter");
 
 const port = Number(process.env.PORT || 5000);
 
@@ -40,6 +41,7 @@ app.use("/api/auth", createAuthRouter(authController));
 app.use("/api/users", createUserRouter(authService));
 app.use("/api/auth/users", createUserRouter(authService));
 app.use("/api/vehicles", createVehicleRouter(pool));
+app.use("/api/bookings", createBookingRouter(pool));
 app.use("/api/categories", createCategoryRouter(pool));
 app.use("/api", createUploadRouter(authService));
 app.use("/api/banners", createBannerRouter(pool));

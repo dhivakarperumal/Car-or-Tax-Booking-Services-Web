@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import VehicleProductsCard from "../Vehicles/VehicleProductsCard";
 import Hero from "./Hero";
 import HomeCategoriesSection from "./HomeCategoriesSection";
+import HomeVideoSection from "./HomeVideoSection";
 import ServicesSection from "./ServicesSection";
 
 const benefits = [
@@ -52,6 +53,8 @@ const Home = () => {
           Create your account <ArrowRight size={18} />
         </Link>
       </section>
+
+      <HomeVideoSection />
     </main>
   );
 };

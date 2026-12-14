@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, CarFront, Fuel, LoaderCircle, MapPin, UsersRound } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import api from "../../api";
 import { resolveMediaUrl } from "../../utils/media";
 import PageContainer from "../CommenComponents/PageContainer";
@@ -11,6 +12,7 @@ const formatPrice = (value) => new Intl.NumberFormat("en-IN", {
 }).format(Number(value) || 0);
 
 function VehicleProductsCard() {
+  const navigate = useNavigate();
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -131,10 +133,9 @@ function VehicleProductsCard() {
                     </div>
                     <button
                       type="button"
-                      disabled
-                      title="Online booking is not available yet."
-                      aria-label={`Book ${name || "this vehicle"} (booking unavailable)`}
-                      className="mt-5 inline-flex w-full cursor-not-allowed items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white opacity-70"
+                      onClick={() => navigate(`/booking?vehicle=${encodeURIComponent(vehicle.id)}`)}
+                      aria-label={`Book ${name || "this vehicle"}`}
+                      className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-primary-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                     >
                       Book Now
                       <ArrowRight size={16} aria-hidden="true" />
