@@ -242,6 +242,7 @@ async function initializeBookingsTable(pool) {
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       booking_id VARCHAR(48) NOT NULL UNIQUE,
       vehicle_id INT NOT NULL,
+      customer_user_id VARCHAR(255) NULL,
       access_token_hash CHAR(64) NULL,
       pickup_at DATETIME NOT NULL,
       return_at DATETIME NOT NULL,
@@ -258,6 +259,44 @@ async function initializeBookingsTable(pool) {
   if (!columns.some((column) => column.COLUMN_NAME === "access_token_hash")) {
     await pool.query("ALTER TABLE bookings ADD COLUMN access_token_hash CHAR(64) NULL AFTER vehicle_id");
   }
+  if (!columns.some((column) => column.COLUMN_NAME === "customer_user_id")) {
+    await pool.query("ALTER TABLE bookings ADD COLUMN customer_user_id VARCHAR(255) NULL AFTER vehicle_id");
+  }
+  const [bookingIndexes] = await pool.execute(
+    `SELECT INDEX_NAME FROM INFORMATION_SCHEMA.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'
+       AND INDEX_NAME = 'bookings_customer_completed_index'`,
+  );
+  if (!bookingIndexes.length) {
+    await pool.query(
+      "CREATE INDEX bookings_customer_completed_index ON bookings (customer_user_id, status, return_at)",
+    );
+  }
+}
+
+async function initializeReviewsTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS reviews (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      booking_id VARCHAR(48) NOT NULL,
+      user_id VARCHAR(255) NOT NULL,
+      rating TINYINT UNSIGNED NOT NULL,
+      title VARCHAR(120) NOT NULL,
+      content TEXT NOT NULL,
+      status ENUM('Pending', 'Published', 'Flagged') NOT NULL DEFAULT 'Pending',
+      admin_reply TEXT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY reviews_booking_id_unique (booking_id),
+      KEY reviews_status_created_index (status, created_at, id),
+      KEY reviews_user_created_index (user_id, created_at, id),
+      CONSTRAINT reviews_booking_id_foreign
+        FOREIGN KEY (booking_id) REFERENCES bookings (booking_id) ON DELETE CASCADE,
+      CONSTRAINT reviews_user_id_foreign
+        FOREIGN KEY (user_id) REFERENCES users (user_id) ON DELETE CASCADE,
+      CONSTRAINT reviews_rating_check CHECK (rating BETWEEN 1 AND 5)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
 }
 
 async function initializeDatabase(pool) {
@@ -350,6 +389,7 @@ async function initializeDatabase(pool) {
   await initializeBannersTable(pool);
   await initializeVideosTable(pool);
   await initializeBookingsTable(pool);
+  await initializeReviewsTable(pool);
 }
 
 module.exports = { createPool, initializeDatabase };

@@ -286,11 +286,12 @@ function createBookingController(pool) {
           paymentStatus: "pay_at_pickup",
         };
         await connection.execute(
-          `INSERT INTO bookings (booking_id, vehicle_id, access_token_hash, pickup_at, return_at, status, data)
-           VALUES (?, ?, ?, ?, ?, 'confirmed', ?)`,
+          `INSERT INTO bookings (booking_id, vehicle_id, customer_user_id, access_token_hash, pickup_at, return_at, status, data)
+           VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?)`,
           [
             bookingId,
             booking.vehicleId,
+            request.auth?.role === "customer" ? request.auth.user_id : null,
             hashAccessToken(accessToken),
             toMysqlDateTime(booking.pickupAt),
             toMysqlDateTime(booking.returnAt),

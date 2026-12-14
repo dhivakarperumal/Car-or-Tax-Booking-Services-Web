@@ -1,6 +1,24 @@
 const express = require("express");
 const multer = require("multer");
+const jwt = require("jsonwebtoken");
 const createBookingController = require("../controllers/bookingController");
+
+function attachOptionalCustomer(request, response, next) {
+  const authorization = request.get("authorization") || "";
+  if (!authorization) return next();
+
+  const [scheme, token] = authorization.split(" ");
+  if (scheme !== "Bearer" || !token) {
+    return response.status(401).json({ message: "Your session is invalid. Sign in again." });
+  }
+
+  try {
+    request.auth = jwt.verify(token, process.env.JWT_SECRET);
+    return next();
+  } catch {
+    return response.status(401).json({ message: "Your session is invalid or expired. Sign in again." });
+  }
+}
 
 function createBookingRouter(pool) {
   const router = express.Router();
@@ -30,7 +48,7 @@ function createBookingRouter(pool) {
   };
   router.get("/:bookingId", controller.get);
   router.get("/availability/:vehicleId", controller.availability);
-  router.post("/", uploadBookingDocuments, controller.create);
+  router.post("/", attachOptionalCustomer, uploadBookingDocuments, controller.create);
   return router;
 }
 

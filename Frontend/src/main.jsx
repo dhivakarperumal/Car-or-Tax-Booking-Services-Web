@@ -16,6 +16,7 @@ const Home = React.lazy(() => import("./Components/Home/Home.jsx"));
 const BookingPage = React.lazy(() => import("./Components/Booking/BookingPage.jsx"));
 const MyBookingsPage = React.lazy(() => import("./Components/Booking/MyBookingsPage.jsx"));
 const VehiclesDetails = React.lazy(() => import("./Components/Vehicles/VehiclesDetails.jsx"));
+const CustomerReviews = React.lazy(() => import("./Components/Reviews/CustomerReviews.jsx"));
 
 const Login = React.lazy(() => import("./Components/Auth/Login.jsx"));
 const Register = React.lazy(() => import("./Components/Auth/Register.jsx"));
@@ -28,6 +29,7 @@ const AllVehicles = React.lazy(() => import("./Admin/Products/AllVehicles.jsx"))
 const Category = React.lazy(() => import("./Admin/Categories/Category.jsx"));
 const BannerManagement = React.lazy(() => import("./Admin/Banners/BannerManagement.jsx"));
 const VideoManagement = React.lazy(() => import("./Admin/Banners/VideoManagement.jsx"));
+const Reviews = React.lazy(() => import("./Admin/Reviews/Reviews.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
 
@@ -41,7 +43,7 @@ const router = createBrowserRouter([
       { path: "/booking", element: <BookingPage /> },
       { path: "/my-bookings", element: <MyBookingsPage /> },
       { path: "/vehicles/:id", element: <VehiclesDetails /> },
-      
+      { path: "/reviews", element: <CustomerReviews fullPage /> },
 
     ],
   },
@@ -64,7 +66,7 @@ const router = createBrowserRouter([
       { path: "products/category", element: <Category /> },
       { path: "banners", element: <BannerManagement /> },
       { path: "videos", element: <VideoManagement /> },
-     
+      { path: "reviews", element: <Reviews /> },
     ],
   },
 ]);

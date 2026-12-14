@@ -5,6 +5,7 @@ import HomeVehicleShowcase from "./HomeVehicleShowcase";
 import HomeCategoriesSection from "./HomeCategoriesSection";
 import HomeVideoSection from "./HomeVideoSection";
 import ServicesSection from "./ServicesSection";
+import CustomerReviews from "../Reviews/CustomerReviews";
 
 const benefits = [
   "Cars for everyday trips and special journeys",
@@ -19,6 +20,7 @@ const Home = () => {
       <HomeCategoriesSection />
       <HomeVehicleShowcase />
       <ServicesSection />
+      <CustomerReviews />
 
       <section className="border-y border-slate-200 bg-white">
         <div className="mx-auto grid max-w-7xl gap-10 px-6 py-16 sm:px-10 lg:grid-cols-2 lg:items-center">
