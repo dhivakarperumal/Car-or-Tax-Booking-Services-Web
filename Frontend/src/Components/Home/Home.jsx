@@ -5,6 +5,7 @@ import HomeVehicleShowcase from "./HomeVehicleShowcase";
 import HomeCategoriesSection from "./HomeCategoriesSection";
 import HomeVideoSection from "./HomeVideoSection";
 import ServicesSection from "./ServicesSection";
+import HowItWorksSection from "./HowItWorksSection";
 import CustomerReviews from "../Reviews/CustomerReviews";
 
 const benefits = [
@@ -19,6 +20,7 @@ const Home = () => {
       <Hero />
       <HomeCategoriesSection />
       <HomeVehicleShowcase />
+      <HowItWorksSection />
       <ServicesSection />
       <CustomerReviews />
 

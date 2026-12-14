@@ -533,18 +533,15 @@ const Dashboard = () => {
   ];
 
   const adminDisplayName = profileName || user?.username || user?.name || "Admin";
-  const bookingStat = stats.find((stat) => stat.label === "Total Bookings");
-  const fleetStat = stats.find((stat) => stat.label === "Active Fleet");
-
   return (
     <div className="space-y-6 pb-8">
       {/* HERO SUMMARY BANNER */}
       <section className="relative overflow-hidden rounded-3xl bg-[#071210] border border-primary/35 min-h-[210px] sm:min-h-[250px] px-6 py-8 sm:px-9 sm:py-10 flex items-center text-white shadow-[0_18px_44px_rgba(7,18,16,0.22)]">
         {/* Banner Background Image & Scrims */}
         <img
-          src="/images/loginbanner.png"
+          src="/images/dwelcome.png"
           alt=""
-          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-right"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#071210]/92 via-[#071210]/72 to-[#071210]/35" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071210]/75 via-transparent to-[#071210]/25" />
@@ -565,30 +562,10 @@ const Dashboard = () => {
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight drop-shadow-sm">
               Welcome back, <span className="text-primary-light">{adminDisplayName}</span>
             </h2>
-            <p className="text-xs sm:text-sm text-white/80 max-w-xl leading-relaxed drop-shadow-sm">
-              Monitor live bookings, fleet availability, and revenue performance from one unified console.
+            <p className="text-xs sm:text-sm text-white/85 max-w-xl leading-relaxed drop-shadow-sm">
+              Your complete mobility workspace is ready. Monitor live bookings, fleet availability,
+              customer activity and revenue performance while keeping every trip moving smoothly.
             </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 shrink-0 w-full sm:w-auto">
-            <div className="min-w-[132px] rounded-2xl border border-white/15 bg-[#071210]/55 backdrop-blur-md px-4 py-3.5">
-              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-white/55">
-                <FiShoppingBag className="text-primary-light" size={13} />
-                Bookings
-              </div>
-              <p className="mt-2 text-xl font-black text-white tabular-nums">
-                {bookingStat?.value || "0"}
-              </p>
-            </div>
-            <div className="min-w-[132px] rounded-2xl border border-white/15 bg-[#071210]/55 backdrop-blur-md px-4 py-3.5">
-              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-white/55">
-                <FaTruck className="text-primary-light" size={12} />
-                Active fleet
-              </div>
-              <p className="mt-2 text-xl font-black text-white tabular-nums">
-                {fleetStat?.value || "0"}
-              </p>
-            </div>
           </div>
         </div>
       </section>
