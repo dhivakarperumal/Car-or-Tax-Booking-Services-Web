@@ -8,8 +8,7 @@ import {
   User,
   Heart,
   ShoppingCart,
-  Search,
-  CarFront
+  Search
 } from "lucide-react";
 import PageContainer from "./PageContainer";
 import api from "../../api";
@@ -137,17 +136,11 @@ const Navbar = () => {
             className="flex shrink-0 items-center gap-2.5"
             aria-label="Car and taxi booking home"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-light text-primary">
-              <CarFront size={26} strokeWidth={2} />
-            </span>
-            <span className="leading-tight">
-              <span className="block whitespace-nowrap text-lg font-extrabold tracking-tight text-slate-900">
-                Car <span className="text-primary">&amp; Taxi</span>
-              </span>
-              <span className="block whitespace-nowrap text-[10px] font-medium text-slate-500">
-                Rides &amp; Rentals
-              </span>
-            </span>
+            <img
+              src="/images/logo.png"
+              alt="DriveNow car booking platform"
+              className="h-16 w-[140px] object-contain"
+            />
           </Link>
 
           <div className="hidden flex-1 items-center justify-center gap-3 lg:flex xl:gap-5">
