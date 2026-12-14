@@ -103,12 +103,21 @@ function mapPublicVehicle(vehicle) {
     model: vehicle.model,
     variant: vehicle.variant,
     category: vehicle.category,
+    vehicle_type: vehicle.vehicle_type,
     fuel_type: vehicle.fuel_type,
     transmission: vehicle.transmission,
     seating_capacity: vehicle.seating_capacity,
     manufacturing_year: vehicle.manufacturing_year,
     price_per_day: vehicle.price_per_day,
     vehicle_location: vehicle.vehicle_location,
+    status: vehicle.status,
+    featured: vehicle.featured === true || vehicle.featured === "Yes",
+    popular: vehicle.popular === true || vehicle.popular === "Yes",
+    booking_count: Number(vehicle.booking_count) || 0,
+    rating: Number.isFinite(Number(vehicle.rating)) && vehicle.rating !== "" ? Number(vehicle.rating) : null,
+    short_description: vehicle.short_description || "",
+    description: vehicle.description || vehicle.short_description || "",
+    discount_percentage: vehicle.discount_percentage,
     images,
   };
 }
@@ -118,10 +127,13 @@ function createVehicleController(pool) {
     async publicList(request, response, next) {
       try {
         const [rows] = await pool.query(
-          "SELECT id, data, created_at FROM vehicles ORDER BY created_at DESC",
+          `SELECT vehicles.id, vehicles.data, vehicles.created_at,
+             (SELECT COUNT(*) FROM bookings
+              WHERE bookings.vehicle_id = vehicles.id AND bookings.status = 'confirmed') AS booking_count
+           FROM vehicles ORDER BY vehicles.created_at DESC`,
         );
         const vehicles = rows
-          .map(mapVehicle)
+          .map((row) => ({ ...mapVehicle(row), booking_count: row.booking_count }))
           .filter((vehicle) => vehicle.publish_status === "Published" && vehicle.status === "Available")
           .map(mapPublicVehicle);
         return response.json(vehicles);
