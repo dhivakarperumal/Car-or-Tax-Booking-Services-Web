@@ -85,8 +85,51 @@ function mapVehicle(row) {
   };
 }
 
+function mapPublicVehicle(vehicle) {
+  const images = Array.isArray(vehicle.images)
+    ? vehicle.images
+      .filter((image) => typeof image === "string" || (image && typeof image.url === "string"))
+      .map((image) => (
+        typeof image === "string"
+          ? image
+          : { url: image.url, view: image.view, isMain: Boolean(image.isMain) }
+      ))
+    : [];
+
+  return {
+    id: vehicle.id,
+    name: vehicle.name,
+    brand: vehicle.brand,
+    model: vehicle.model,
+    variant: vehicle.variant,
+    category: vehicle.category,
+    fuel_type: vehicle.fuel_type,
+    transmission: vehicle.transmission,
+    seating_capacity: vehicle.seating_capacity,
+    manufacturing_year: vehicle.manufacturing_year,
+    price_per_day: vehicle.price_per_day,
+    vehicle_location: vehicle.vehicle_location,
+    images,
+  };
+}
+
 function createVehicleController(pool) {
   return {
+    async publicList(request, response, next) {
+      try {
+        const [rows] = await pool.query(
+          "SELECT id, data, created_at FROM vehicles ORDER BY created_at DESC",
+        );
+        const vehicles = rows
+          .map(mapVehicle)
+          .filter((vehicle) => vehicle.publish_status === "Published" && vehicle.status === "Available")
+          .map(mapPublicVehicle);
+        return response.json(vehicles);
+      } catch (error) {
+        return next(error);
+      }
+    },
+
     async list(request, response, next) {
       try {
         const [rows] = await pool.query(

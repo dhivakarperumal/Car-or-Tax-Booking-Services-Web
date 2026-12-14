@@ -28,6 +28,7 @@ function requireAdmin(request, response, next) {
 function createVehicleRouter(pool) {
   const router = express.Router();
   const controller = createVehicleController(pool);
+  router.get("/public", controller.publicList);
   router.use(requireAuthentication, requireAdmin);
 
   router.get("/", controller.list);
