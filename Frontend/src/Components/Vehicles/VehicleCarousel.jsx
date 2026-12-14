@@ -47,12 +47,13 @@ function VehicleCarousel({ vehicles, loading, error, emptyMessage, sectionLabel,
     return (
       <div role="status" aria-label={`Loading ${sectionLabel}`} className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
-          <div key={index} className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+          <div key={index} className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xs">
             <div className="aspect-[16/10] animate-pulse bg-slate-200" />
-            <div className="space-y-3 p-4">
-              <div className="h-4 w-3/4 animate-pulse rounded bg-slate-200" />
-              <div className="h-3 w-1/2 animate-pulse rounded bg-slate-100" />
-              <div className="h-9 animate-pulse rounded-lg bg-slate-100" />
+            <div className="space-y-3 p-5">
+              <div className="h-5 w-3/4 animate-pulse rounded bg-slate-200" />
+              <div className="h-3.5 w-1/2 animate-pulse rounded bg-slate-100" />
+              <div className="h-16 animate-pulse rounded-2xl bg-slate-100" />
+              <div className="h-10 animate-pulse rounded-xl bg-slate-100" />
             </div>
           </div>
         ))}
