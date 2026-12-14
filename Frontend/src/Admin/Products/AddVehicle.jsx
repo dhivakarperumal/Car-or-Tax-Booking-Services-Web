@@ -36,7 +36,7 @@ const featureOptions = [
   "Air Conditioning", "GPS Navigation", "Bluetooth", "Touchscreen Display", "Sunroof",
   "Parking Sensors", "Rear Camera", "ABS", "Airbags", "Cruise Control", "Power Steering",
   "Power Windows", "Child Safety Lock", "Central Locking", "USB Charging", "Android Auto",
-  "Apple CarPlay", "Leather Seats",
+  "Apple CarPlay", "Leather Seats", "360 Camera", "Electric Charging",
 ];
 const imageViews = [
   "Main Vehicle Image", "Front View", "Rear View", "Left Side View", "Right Side View",
@@ -56,7 +56,7 @@ const emptyVehicle = {
   discount_percentage: "", tax_percentage: "", status: "Available", vehicle_location: "",
   pickup_location: "", dropoff_location: "", available_from: "", available_until: "",
   minimum_booking_duration: "", maximum_booking_duration: "", operating_hours: "",
-  delivery_available: "", insurance_provider: "", insurance_policy_number: "",
+  delivery_available: "", insurance_provider: "", insurance_policy_number: "", insurance_status: "",
   insurance_start_date: "", insurance_expiry_date: "", puc_expiry_date: "", last_service_date: "",
   next_service_date: "", service_notes: "", maintenance_status: "Up to date", short_description: "",
   description: "", rental_terms: "", cancellation_policy: "", additional_instructions: "",
@@ -116,6 +116,7 @@ const availabilityFields = [
 const insuranceFields = [
   { name: "insurance_provider", label: "Insurance provider" },
   { name: "insurance_policy_number", label: "Policy number" },
+  { name: "insurance_status", label: "Insurance status", type: "select", options: ["Active", "Expired", "Pending"] },
   { name: "insurance_start_date", label: "Insurance start date", type: "date" },
   { name: "insurance_expiry_date", label: "Insurance expiry date", type: "date" },
   { name: "puc_expiry_date", label: "PUC expiry date", type: "date" },

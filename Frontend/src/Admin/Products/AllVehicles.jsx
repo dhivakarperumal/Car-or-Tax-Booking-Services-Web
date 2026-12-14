@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
-import { ArrowRight, CarFront, CirclePlus, MapPin, Pencil, Search, Trash2 } from "lucide-react";
+import { ArrowRight, CarFront, CirclePlus, LoaderCircle, MapPin, Pencil, Search, Trash2, Upload } from "lucide-react";
 import api from "../../api";
 import { resolveMediaUrl } from "../../utils/media";
+import { sampleVehicles } from "./sampleVehicles";
 
 const money = (value) => new Intl.NumberFormat("en-IN", {
   style: "currency", currency: "INR", maximumFractionDigits: 0,
@@ -13,7 +14,10 @@ export default function AllVehicles() {
   const navigate = useNavigate();
   const [vehicles, setVehicles] = useState(null);
   const [search, setSearch] = useState("");
+  const [importingSamples, setImportingSamples] = useState(false);
   const inventory = vehicles || [];
+  const existingRegistrations = new Set(inventory.map((vehicle) => vehicle.registration_number));
+  const missingSampleVehicles = sampleVehicles.filter((vehicle) => !existingRegistrations.has(vehicle.registration_number));
 
   useEffect(() => {
     let active = true;
@@ -50,6 +54,31 @@ export default function AllVehicles() {
     }
   };
 
+  const importSampleVehicles = async () => {
+    if (!missingSampleVehicles.length) return;
+    const confirmed = window.confirm(
+      `Import the ${missingSampleVehicles.length} supplied sample vehicles as Published listings? Their sample registration numbers will be visible, and images will be left empty.`,
+    );
+    if (!confirmed) return;
+
+    setImportingSamples(true);
+    try {
+      const { data } = await api.post("/vehicles/bulk", { vehicles: missingSampleVehicles });
+      toast.success(`${data.created} sample vehicles published.`);
+      try {
+        const { data: refreshedVehicles } = await api.get("/vehicles");
+        if (!Array.isArray(refreshedVehicles)) throw new Error("Vehicle API returned an invalid response.");
+        setVehicles(refreshedVehicles);
+      } catch (error) {
+        toast.error(error.response?.data?.message || error.message || "Imported successfully, but the fleet list could not refresh.");
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Sample vehicles could not be imported.");
+    } finally {
+      setImportingSamples(false);
+    }
+  };
+
   return (
     <div className="mx-auto max-w-[1480px] pb-10">
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -58,9 +87,15 @@ export default function AllVehicles() {
           <h1 className="text-2xl font-extrabold tracking-tight text-[#11161D] sm:text-[28px]">Your fleet</h1>
           <p className="mt-1 text-sm text-slate-500">Manage vehicle details, availability and rental pricing.</p>
         </div>
-        <button onClick={() => navigate("/admin/products/add")} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1AA728] px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_14px_rgba(26,167,40,.2)] transition hover:bg-[#168F23]">
-          <CirclePlus size={17} /> Add vehicle
-        </button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <button onClick={importSampleVehicles} disabled={importingSamples || vehicles === null || missingSampleVehicles.length === 0} className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#1AA728]/25 bg-white px-4 py-2.5 text-xs font-bold text-[#168522] transition hover:bg-[#F0FBF2] disabled:cursor-wait disabled:opacity-60">
+            {importingSamples ? <LoaderCircle size={15} className="animate-spin" /> : <Upload size={15} />}
+            {importingSamples ? `Importing ${missingSampleVehicles.length} cars…` : vehicles === null ? "Checking fleet…" : missingSampleVehicles.length ? `Import ${missingSampleVehicles.length} sample cars` : "25 sample cars added"}
+          </button>
+          <button onClick={() => navigate("/admin/products/add")} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#1AA728] px-4 py-2.5 text-sm font-bold text-white shadow-[0_6px_14px_rgba(26,167,40,.2)] transition hover:bg-[#168F23]">
+            <CirclePlus size={17} /> Add vehicle
+          </button>
+        </div>
       </div>
 
       <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,24,40,.035)] sm:flex-row sm:items-center sm:justify-between sm:px-5">

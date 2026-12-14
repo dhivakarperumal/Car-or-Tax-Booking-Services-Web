@@ -1,5 +1,3 @@
-const { randomUUID } = require("node:crypto");
-
 const publishedRequiredFields = [
   ["name", "Vehicle name"],
   ["brand", "Brand"],
@@ -81,6 +79,7 @@ function mapVehicle(row) {
   return {
     ...data,
     id: row.id,
+    user_id: row.user_id,
     created_at: row.created_at,
     updated_at: row.updated_at,
   };
@@ -91,7 +90,7 @@ function createVehicleController(pool) {
     async list(request, response, next) {
       try {
         const [rows] = await pool.query(
-          "SELECT id, data, created_at, updated_at FROM vehicles ORDER BY created_at DESC",
+          "SELECT id, user_id, data, created_at, updated_at FROM vehicles ORDER BY created_at DESC",
         );
         return response.json(rows.map(mapVehicle));
       } catch (error) {
@@ -102,7 +101,7 @@ function createVehicleController(pool) {
     async get(request, response, next) {
       try {
         const [rows] = await pool.execute(
-          "SELECT id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          "SELECT id, user_id, data, created_at, updated_at FROM vehicles WHERE id = ?",
           [request.params.id],
         );
         if (!rows[0]) return response.status(404).json({ message: "Vehicle not found." });
@@ -117,14 +116,13 @@ function createVehicleController(pool) {
       if (error) return response.status(400).json({ message: error });
 
       try {
-        const id = randomUUID();
-        await pool.execute(
-          "INSERT INTO vehicles (id, registration_number, data) VALUES (?, ?, ?)",
-          [id, vehicle.registration_number || null, JSON.stringify(vehicle)],
+        const [result] = await pool.execute(
+          "INSERT INTO vehicles (registration_number, data) VALUES (?, ?)",
+          [vehicle.registration_number || null, JSON.stringify(vehicle)],
         );
         const [rows] = await pool.execute(
-          "SELECT id, data, created_at, updated_at FROM vehicles WHERE id = ?",
-          [id],
+          "SELECT id, user_id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          [result.insertId],
         );
         return response.status(201).json(mapVehicle(rows[0]));
       } catch (requestError) {
@@ -132,6 +130,53 @@ function createVehicleController(pool) {
           return response.status(409).json({ message: "A vehicle with this registration number already exists." });
         }
         return next(requestError);
+      }
+    },
+
+    async createMany(request, response, next) {
+      const vehicles = request.body?.vehicles;
+      if (!Array.isArray(vehicles) || vehicles.length === 0 || vehicles.length > 100) {
+        return response.status(400).json({ message: "Provide between 1 and 100 vehicles to import." });
+      }
+
+      const normalizedVehicles = [];
+      for (const [index, value] of vehicles.entries()) {
+        const { vehicle, error } = normalizeVehicle(value);
+        if (error) {
+          return response.status(400).json({
+            message: `Vehicle ${index + 1}: ${error}`,
+            index,
+          });
+        }
+        normalizedVehicles.push(vehicle);
+      }
+
+      let connection;
+      try {
+        connection = await pool.getConnection();
+        await connection.beginTransaction();
+        for (const vehicle of normalizedVehicles) {
+          await connection.execute(
+            "INSERT INTO vehicles (registration_number, data) VALUES (?, ?)",
+            [vehicle.registration_number || null, JSON.stringify(vehicle)],
+          );
+        }
+        await connection.commit();
+        return response.status(201).json({ created: normalizedVehicles.length });
+      } catch (error) {
+        if (connection) {
+          try {
+            await connection.rollback();
+          } catch (rollbackError) {
+            return next(rollbackError);
+          }
+        }
+        if (error.code === "ER_DUP_ENTRY") {
+          return response.status(409).json({ message: "One or more registration numbers already exist. No vehicles were imported." });
+        }
+        return next(error);
+      } finally {
+        if (connection) connection.release();
       }
     },
 
@@ -149,7 +194,7 @@ function createVehicleController(pool) {
           if (!existing[0]) return response.status(404).json({ message: "Vehicle not found." });
         }
         const [rows] = await pool.execute(
-          "SELECT id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          "SELECT id, user_id, data, created_at, updated_at FROM vehicles WHERE id = ?",
           [request.params.id],
         );
         return response.json(mapVehicle(rows[0]));

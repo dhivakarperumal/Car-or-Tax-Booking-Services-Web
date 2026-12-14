@@ -1,22 +1,170 @@
 const mysql = require("mysql2/promise");
+const { randomUUID } = require("node:crypto");
 const { getDatabaseConfig } = require("../config/db");
 
 function createPool() {
   return mysql.createPool(getDatabaseConfig());
 }
 
-async function initializeDatabase(pool) {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS vehicles (
-      id CHAR(36) NOT NULL PRIMARY KEY,
-      registration_number VARCHAR(32) NULL,
-      data JSON NOT NULL,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY vehicles_registration_number_unique (registration_number)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
+async function initializeVehiclesTable(pool) {
+  const connection = await pool.getConnection();
+  const lockName = "drivenow_vehicles_schema_migration";
+  let lockAcquired = false;
 
+  try {
+    const [lockRows] = await connection.query("SELECT GET_LOCK(?, 60) AS acquired", [lockName]);
+    if (Number(lockRows[0]?.acquired) !== 1) {
+      throw new Error("Could not acquire the vehicle schema migration lock.");
+    }
+    lockAcquired = true;
+
+    await connection.query(`
+      CREATE TABLE IF NOT EXISTS vehicles (
+        id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        user_id CHAR(36) NOT NULL UNIQUE DEFAULT (UUID()),
+        registration_number VARCHAR(32) NULL,
+        data JSON NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY vehicles_registration_number_unique (registration_number)
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+    `);
+
+    const [vehicleColumns] = await connection.execute(
+      `SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, EXTRA
+       FROM INFORMATION_SCHEMA.COLUMNS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vehicles'`,
+    );
+    const existingVehicleColumns = new Map(vehicleColumns.map((column) => [column.COLUMN_NAME, column]));
+
+    if (!existingVehicleColumns.has("user_id")) {
+      await connection.query("ALTER TABLE vehicles ADD COLUMN user_id CHAR(36) NULL AFTER id");
+    }
+
+    const [foreignKeys] = await connection.execute(
+      `SELECT CONSTRAINT_NAME
+       FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vehicles'
+         AND COLUMN_NAME = 'user_id' AND REFERENCED_TABLE_NAME IS NOT NULL`,
+    );
+    for (const foreignKey of foreignKeys) {
+      await connection.query(`ALTER TABLE vehicles DROP FOREIGN KEY ${connection.escapeId(foreignKey.CONSTRAINT_NAME)}`);
+    }
+
+    const [vehicleIndexes] = await connection.execute(
+      `SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SEQ_IN_INDEX
+       FROM INFORMATION_SCHEMA.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vehicles'`,
+    );
+    const userIndexes = [...new Set(
+      vehicleIndexes
+        .filter((index) => index.COLUMN_NAME === "user_id" && index.NON_UNIQUE === 1)
+        .map((index) => index.INDEX_NAME),
+    )];
+    for (const indexName of userIndexes) {
+      await connection.query(`ALTER TABLE vehicles DROP INDEX ${connection.escapeId(indexName)}`);
+    }
+
+    const [vehicleOwners] = await connection.query("SELECT id, user_id FROM vehicles");
+    const ownerIds = vehicleOwners.map((vehicle) => vehicle.user_id);
+    const ownerIdsAreValid = ownerIds.every(
+      (userId) => typeof userId === "string"
+        && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(userId),
+    );
+    const ownerIdsAreUnique = new Set(ownerIds).size === ownerIds.length;
+    if (!ownerIdsAreValid || !ownerIdsAreUnique) {
+      for (const vehicle of vehicleOwners) {
+        await connection.execute(
+          "UPDATE vehicles SET user_id = ? WHERE id = ?",
+          [randomUUID(), vehicle.id],
+        );
+      }
+    }
+    const hasUniqueUserId = vehicleIndexes.some(
+      (index) => index.COLUMN_NAME === "user_id"
+        && index.SEQ_IN_INDEX === 1
+        && index.NON_UNIQUE === 0,
+    );
+    const userIdColumn = existingVehicleColumns.get("user_id");
+    if (!userIdColumn || userIdColumn.COLUMN_TYPE.toLowerCase() !== "char(36)"
+      || userIdColumn.IS_NULLABLE === "YES"
+      || !String(userIdColumn.COLUMN_DEFAULT || "").toLowerCase().includes("uuid()")
+      || !hasUniqueUserId) {
+      await connection.query("ALTER TABLE vehicles MODIFY COLUMN user_id CHAR(36) NOT NULL DEFAULT (UUID())");
+    }
+
+    const [updatedVehicleIndexes] = await connection.execute(
+      `SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SEQ_IN_INDEX
+       FROM INFORMATION_SCHEMA.STATISTICS
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vehicles'`,
+    );
+    const userIdIsUnique = updatedVehicleIndexes.some(
+      (index) => index.COLUMN_NAME === "user_id"
+        && index.SEQ_IN_INDEX === 1
+        && index.NON_UNIQUE === 0,
+    );
+    if (!userIdIsUnique) {
+      await connection.query("ALTER TABLE vehicles ADD UNIQUE KEY vehicles_user_id_unique (user_id)");
+    }
+
+    const idColumn = existingVehicleColumns.get("id");
+    if (idColumn?.COLUMN_TYPE.startsWith("char(")) {
+      if (!existingVehicleColumns.has("numeric_id")) {
+        await connection.query("ALTER TABLE vehicles ADD COLUMN numeric_id INT NULL");
+      }
+
+      const [legacyVehicles] = await connection.query(
+        `SELECT id, JSON_UNQUOTE(JSON_EXTRACT(data, '$.display_order')) AS display_order
+         FROM vehicles ORDER BY created_at, id`,
+      );
+      const requestedIds = legacyVehicles.map((vehicle) => Number(vehicle.display_order));
+      const preserveDisplayOrderIds = requestedIds.every(
+        (id) => Number.isSafeInteger(id) && id > 0,
+      ) && new Set(requestedIds).size === requestedIds.length;
+
+      for (const [index, vehicle] of legacyVehicles.entries()) {
+        const numericId = preserveDisplayOrderIds ? requestedIds[index] : index + 1;
+        await connection.execute(
+          "UPDATE vehicles SET numeric_id = ? WHERE id = ?",
+          [numericId, vehicle.id],
+        );
+      }
+
+      const [numericIndexes] = await connection.execute(
+        `SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME
+         FROM INFORMATION_SCHEMA.STATISTICS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vehicles'`,
+      );
+      const numericIdHasUniqueIndex = numericIndexes.some(
+        (index) => index.COLUMN_NAME === "numeric_id" && index.NON_UNIQUE === 0,
+      );
+      if (!numericIdHasUniqueIndex) {
+        await connection.query("ALTER TABLE vehicles ADD UNIQUE KEY vehicles_numeric_id_unique (numeric_id)");
+      }
+      await connection.query("ALTER TABLE vehicles MODIFY COLUMN numeric_id INT NOT NULL");
+      await connection.query(`
+        ALTER TABLE vehicles
+        DROP PRIMARY KEY,
+        DROP COLUMN id,
+        CHANGE COLUMN numeric_id id INT NOT NULL AUTO_INCREMENT,
+        ADD PRIMARY KEY (id)
+      `);
+      await connection.query("ALTER TABLE vehicles DROP INDEX vehicles_numeric_id_unique");
+    } else if (idColumn?.COLUMN_TYPE.startsWith("bigint") && idColumn.EXTRA.includes("auto_increment")) {
+      await connection.query("ALTER TABLE vehicles MODIFY COLUMN id INT NOT NULL AUTO_INCREMENT");
+    } else if (!idColumn?.COLUMN_TYPE.startsWith("int") || !idColumn.EXTRA.includes("auto_increment")) {
+      throw new Error("The vehicles.id column must be an auto-increment integer.");
+    }
+  } finally {
+    try {
+      if (lockAcquired) await connection.query("SELECT RELEASE_LOCK(?)", [lockName]);
+    } finally {
+      connection.release();
+    }
+  }
+}
+
+async function initializeDatabase(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -100,6 +248,8 @@ async function initializeDatabase(pool) {
   if (!userIdHasUniqueIndex) {
     await pool.query("ALTER TABLE users ADD UNIQUE KEY users_user_id_unique (user_id)");
   }
+
+  await initializeVehiclesTable(pool);
 }
 
 module.exports = { createPool, initializeDatabase };
