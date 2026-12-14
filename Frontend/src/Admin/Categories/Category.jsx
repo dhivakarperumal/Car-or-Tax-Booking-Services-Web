@@ -16,7 +16,6 @@ import {
     FiCheckCircle,
     FiAlertCircle,
     FiBox,
-    FiLayers,
     FiFilter,
     FiDownload,
     FiChevronDown
@@ -62,12 +61,8 @@ const Category = () => {
         name: "",
         description: "",
         status: "Active",
-        subcategory: "",
         images: []
     });
-
-    const [subcategories, setSubcategories] = useState([]);
-    const [subInput, setSubInput] = useState("");
 
     // ---- Derived Data (Search & Pagination) ----
     const filteredCategories = useMemo(() => {
@@ -94,20 +89,6 @@ const Category = () => {
     const handleSearch = (e) => {
         setSearchQuery(e.target.value);
         setCurrentPage(1);
-    };
-
-    const handleAddSubcategory = (e) => {
-        if (e.key === 'Enter' && subInput.trim()) {
-            e.preventDefault();
-            if (!subcategories.includes(subInput.trim())) {
-                setSubcategories([...subcategories, subInput.trim()]);
-            }
-            setSubInput("");
-        }
-    };
-
-    const removeSubcategory = (subToRemove) => {
-        setSubcategories(subcategories.filter(sub => sub !== subToRemove));
     };
 
     const handleInputChange = (e) => {
@@ -151,7 +132,6 @@ const Category = () => {
 
         const newCatData = {
             ...formData,
-            subcategory: subcategories,
             user_id: user?.user_id || formData.user_id || null,
         };
 
@@ -194,9 +174,7 @@ const Category = () => {
     };
 
     const resetModalForm = () => {
-        setFormData({ catId: "", name: "", description: "", status: "Active", subcategory: "", images: [] });
-        setSubcategories([]);
-        setSubInput("");
+        setFormData({ catId: "", name: "", description: "", status: "Active", images: [] });
         setIsEditing(false);
     };
 
@@ -221,10 +199,8 @@ const Category = () => {
             name: category.name,
             description: category.description,
             status: category.status || "Active",
-            subcategory: "",
             images: Array.isArray(category.images) ? category.images : (category.images ? [category.images] : [])
         });
-        setSubcategories(category.subcategory || []);
         setIsEditing(true);
         setIsModalOpen(true);
     };
@@ -572,37 +548,6 @@ const Category = () => {
 
                                 {/* Right Column: Advanced */}
                                 <div className="space-y-4">
-                                    {/* Multiple Subcategories Input */}
-                                    <div>
-                                        <label className="flex items-center justify-between text-xs font-bold text-gray-700 mb-1.5">
-                                            <span>Subcategories</span>
-                                            <span className="text-[10px] text-gray-400 font-medium">Press enter to add</span>
-                                        </label>
-                                        <div className="bg-white border border-gray-200 rounded-xl p-2 min-h-[100px] focus-within:ring-2 focus-within:ring-purple-500/20 focus-within:border-purple-500 transition-all">
-                                            <div className="flex flex-wrap gap-2 mb-2">
-                                                {subcategories.map((sub, idx) => (
-                                                    <span key={idx} className="flex items-center gap-1.5 bg-purple-50 text-purple-600 px-2 py-1 rounded-lg text-xs font-bold">
-                                                        {sub}
-                                                        <button
-                                                            onClick={() => removeSubcategory(sub)}
-                                                            className="text-purple-400 hover:text-red-500 transition-colors"
-                                                        >
-                                                            <FiX size={12} />
-                                                        </button>
-                                                    </span>
-                                                ))}
-                                            </div>
-                                            <input
-                                                type="text"
-                                                value={subInput}
-                                                onChange={(e) => setSubInput(e.target.value)}
-                                                onKeyDown={handleAddSubcategory}
-                                                placeholder={subcategories.length === 0 ? "Type and press Enter..." : "Add another..."}
-                                                className="w-full bg-transparent border-none outline-none text-slate-800 px-1 py-1 text-sm font-medium placeholder:text-gray-400"
-                                            />
-                                        </div>
-                                    </div>
-
                                     {/* Image Dropzone */}
                                     <div>
                                         <label className="block text-xs font-bold text-gray-700 mb-1.5">Category Images</label>

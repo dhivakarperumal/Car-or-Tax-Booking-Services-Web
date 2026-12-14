@@ -60,7 +60,7 @@ function Hero() {
     <section
       aria-label="Featured travel offers"
       aria-roledescription="carousel"
-      className="relative isolate flex min-h-[860px] flex-col overflow-hidden bg-slate-950 text-white sm:min-h-[760px] lg:min-h-[700px]"
+      className="relative isolate flex min-h-[820px] flex-col overflow-hidden bg-slate-950 text-white sm:min-h-[700px] lg:min-h-[640px]"
     >
       {image ? (
         <picture className="absolute inset-0 z-0">
@@ -81,7 +81,7 @@ function Hero() {
         <div className="absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_75%_35%,_rgba(26,167,40,0.28),_transparent_38%)]" />
       )}
 
-      <PageContainer className="relative z-20 flex min-h-[500px] flex-1 items-center py-12 sm:min-h-[500px] lg:min-h-[520px]">
+      <PageContainer className="relative z-20 flex min-h-[460px] flex-1 items-center py-8 sm:min-h-[470px] lg:min-h-[480px]">
         <div className="max-w-3xl pb-10">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur-md">
             <Sparkles size={16} className="text-emerald-300" />
