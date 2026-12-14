@@ -14,8 +14,6 @@ import {
   FiTrendingDown,
   FiEye,
   FiTag,
-  FiRefreshCw,
-  FiPlus,
   FiArrowRight,
   FiCheckCircle,
 } from "react-icons/fi";
@@ -252,15 +250,10 @@ const Dashboard = () => {
   const { user, profileName } = useContext(AuthContext);
   const { dashboardData, setDashboardCached } = useAdmin();
   const [loading, setLoading] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
   const [salesRange, setSalesRange] = useState("week");
 
   const fetchDashboardData = useCallback(
     async (range = "week", isManualRefresh = false) => {
-      if (isManualRefresh) {
-        setRefreshing(true);
-      }
-
       try {
         const response = await api.get("/dashboard", { params: { range } });
         if (hasLiveDashboardPayload(response.data)) {
@@ -275,7 +268,6 @@ const Dashboard = () => {
         }
       } finally {
         setLoading(false);
-        setRefreshing(false);
       }
     },
     [setDashboardCached]
@@ -541,63 +533,62 @@ const Dashboard = () => {
   ];
 
   const adminDisplayName = profileName || user?.username || user?.name || "Admin";
+  const bookingStat = stats.find((stat) => stat.label === "Total Bookings");
+  const fleetStat = stats.find((stat) => stat.label === "Active Fleet");
 
   return (
     <div className="space-y-6 pb-8">
       {/* HERO SUMMARY BANNER */}
-      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#0a1915] via-[#0d211b] to-[#071210] border border-primary/25 p-5 sm:p-6 text-white shadow-[0_12px_32px_rgba(7,18,16,0.14)]">
-        <div className="pointer-events-none absolute -right-14 -top-14 w-56 h-56 rounded-full bg-primary/20 blur-3xl" />
-        <div className="pointer-events-none absolute right-24 -bottom-16 w-44 h-44 rounded-full bg-primary-light/10 blur-2xl" />
+      <section className="relative overflow-hidden rounded-3xl bg-[#071210] border border-primary/35 min-h-[210px] sm:min-h-[250px] px-6 py-8 sm:px-9 sm:py-10 flex items-center text-white shadow-[0_18px_44px_rgba(7,18,16,0.22)]">
+        {/* Banner Background Image & Scrims */}
+        <img
+          src="/images/loginbanner.png"
+          alt=""
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#071210]/92 via-[#071210]/72 to-[#071210]/35" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#071210]/75 via-transparent to-[#071210]/25" />
 
-        <div className="relative flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div className="space-y-1.5">
+        <div className="relative z-10 w-full flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+          <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary/20 border border-primary-light/30 text-[10px] font-bold uppercase tracking-wider text-primary-light">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/25 backdrop-blur-md border border-primary-light/40 text-[10px] font-bold uppercase tracking-wider text-primary-light">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary-light animate-pulse" />
                 DriveNow Operations Pulse
               </div>
               {isDemo && (
-                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                <span className="inline-flex items-center px-3 py-1 rounded-full bg-amber-500/20 backdrop-blur-md border border-amber-400/40 text-[10px] font-bold uppercase tracking-wider text-amber-200">
                   Demo Data
                 </span>
               )}
             </div>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight">
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight drop-shadow-sm">
               Welcome back, <span className="text-primary-light">{adminDisplayName}</span>
             </h2>
-            <p className="text-xs sm:text-sm text-white/65 max-w-xl">
+            <p className="text-xs sm:text-sm text-white/80 max-w-xl leading-relaxed drop-shadow-sm">
               Monitor live bookings, fleet availability, and revenue performance from one unified console.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => fetchDashboardData(salesRange, true)}
-              disabled={refreshing}
-              className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/15 text-xs font-semibold text-white transition-all cursor-pointer disabled:opacity-60"
-            >
-              <FiRefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-primary-light" : ""}`} />
-              <span>{refreshing ? "Refreshing..." : "Refresh"}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate("/admin/products/add")}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary hover:bg-primary-light hover:text-[#071210] text-white text-xs font-bold shadow-lg shadow-primary/25 transition-all cursor-pointer"
-            >
-              <FiPlus className="w-4 h-4" />
-              <span>Add Vehicle</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => navigate("/admin/orders/all")}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-[#071210] hover:bg-green-light text-xs font-bold transition-all cursor-pointer"
-            >
-              <span>All Bookings</span>
-              <FiArrowRight className="w-3.5 h-3.5" />
-            </button>
+          <div className="grid grid-cols-2 gap-2.5 shrink-0 w-full sm:w-auto">
+            <div className="min-w-[132px] rounded-2xl border border-white/15 bg-[#071210]/55 backdrop-blur-md px-4 py-3.5">
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-white/55">
+                <FiShoppingBag className="text-primary-light" size={13} />
+                Bookings
+              </div>
+              <p className="mt-2 text-xl font-black text-white tabular-nums">
+                {bookingStat?.value || "0"}
+              </p>
+            </div>
+            <div className="min-w-[132px] rounded-2xl border border-white/15 bg-[#071210]/55 backdrop-blur-md px-4 py-3.5">
+              <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-white/55">
+                <FaTruck className="text-primary-light" size={12} />
+                Active fleet
+              </div>
+              <p className="mt-2 text-xl font-black text-white tabular-nums">
+                {fleetStat?.value || "0"}
+              </p>
+            </div>
           </div>
         </div>
       </section>
