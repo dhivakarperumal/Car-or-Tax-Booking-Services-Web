@@ -2,14 +2,16 @@ require("dotenv").config();
 
 const cors = require("cors");
 const express = require("express");
-const path = require("node:path");
 const { createPool, initializeDatabase } = require("./src/modules/db");
 const { createAuthService } = require("./src/modules/authService");
 const { createAuthController } = require("./src/controllers/authController");
 const createAuthRouter = require("./src/routers/authRouter");
 const createUserRouter = require("./src/routers/userRouter");
-const { createUploadRouter } = require("./src/routers/uploadRouter");
+const { createUploadRouter, uploadsDirectory } = require("./src/routers/uploadRouter");
 const createVehicleRouter = require("./src/routers/vehicleRouter");
+const createCategoryRouter = require("./src/routers/categoryRouter");
+const createBannerRouter = require("./src/routers/bannerRouter");
+const createVideoRouter = require("./src/routers/videoRouter");
 
 const port = Number(process.env.PORT || 5000);
 
@@ -24,7 +26,7 @@ const authController = createAuthController(authService);
 
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
-app.use("/uploads", express.static(path.join(__dirname, "uploads"), { dotfiles: "deny", index: false }));
+app.use("/uploads", express.static(uploadsDirectory, { dotfiles: "deny", index: false }));
 app.get("/api/health", async (request, response) => {
   try {
     await pool.query("SELECT 1");
@@ -38,7 +40,10 @@ app.use("/api/auth", createAuthRouter(authController));
 app.use("/api/users", createUserRouter(authService));
 app.use("/api/auth/users", createUserRouter(authService));
 app.use("/api/vehicles", createVehicleRouter(pool));
+app.use("/api/categories", createCategoryRouter(pool));
 app.use("/api", createUploadRouter(authService));
+app.use("/api/banners", createBannerRouter(pool));
+app.use("/api/videos", createVideoRouter(pool));
 
 app.use((error, request, response, next) => {
   console.error("Backend request failed:", error);

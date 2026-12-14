@@ -327,7 +327,7 @@ export default function AddVehicle() {
     const formData = new FormData();
     accepted.forEach((file) => formData.append("images", file));
     try {
-      const { data } = await api.post("/uploads/images", formData, {
+      const { data } = await api.post("/uploads/vehicle-images", formData, {
         headers: { "Content-Type": "multipart/form-data" },
         onUploadProgress: (event) => {
           if (event.total) setUploadProgress(Math.round((event.loaded / event.total) * 100));

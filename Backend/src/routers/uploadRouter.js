@@ -93,6 +93,51 @@ function createUploadHandler({ field, maxCount, category, allowPdf = false, onUp
   };
 }
 
+function createVideoUploadHandler() {
+  const allowedTypes = new Set(["video/mp4", "video/quicktime", "video/webm"]);
+  const parseFile = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 50 * 1024 * 1024, files: 1 },
+    fileFilter(request, file, callback) {
+      if (!allowedTypes.has(file.mimetype)) {
+        return callback(new Error("Choose an MP4, MOV, or WEBM video."));
+      }
+      return callback(null, true);
+    },
+  }).single("video");
+
+  return (request, response, next) => {
+    parseFile(request, response, async (parseError) => {
+      if (parseError) {
+        const status = parseError instanceof multer.MulterError
+          ? (parseError.code === "LIMIT_FILE_SIZE" || parseError.code === "LIMIT_FILE_COUNT" ? 413 : 400)
+          : 400;
+        return response.status(status).json({ message: parseError.message });
+      }
+      if (!request.file) return response.status(400).json({ message: "Select a video to upload." });
+
+      const buffer = request.file.buffer;
+      const isWebm = buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+      const hasFtyp = buffer.subarray(4, 8).toString("ascii") === "ftyp";
+      if (!isWebm && !hasFtyp) {
+        return response.status(400).json({ message: "The uploaded file is not a valid MP4, MOV, or WEBM video." });
+      }
+
+      const brand = hasFtyp ? buffer.subarray(8, 12).toString("ascii") : "";
+      const extension = isWebm ? "webm" : brand === "qt  " ? "mov" : "mp4";
+      const filename = `${randomUUID()}.${extension}`;
+      const directory = path.join(uploadsDirectory, "videos");
+      try {
+        await fs.mkdir(directory, { recursive: true });
+        await fs.writeFile(path.join(directory, filename), buffer, { flag: "wx" });
+        return response.status(201).json({ url: `/uploads/videos/${filename}` });
+      } catch (error) {
+        return next(error);
+      }
+    });
+  };
+}
+
 function requireAuthentication(request, response, next) {
   const authorization = request.get("authorization") || "";
   const [scheme, token] = authorization.split(" ");
@@ -120,6 +165,8 @@ function createUploadRouter(authService) {
 
   router.post("/products/upload", requireAuthentication, requireAdmin, createUploadHandler({ field: "images", maxCount: 5, category: "products" }));
   router.post("/reviews/upload", requireAuthentication, createUploadHandler({ field: "image", maxCount: 1, category: "reviews" }));
+  router.post("/videos/upload", requireAuthentication, requireAdmin, createVideoUploadHandler());
+  router.post("/videos/upload-thumbnail", requireAuthentication, requireAdmin, createUploadHandler({ field: "image", maxCount: 1, category: "video-thumbnails" }));
   router.post(
     "/uploads/profile-image",
     requireAuthentication,
@@ -138,6 +185,9 @@ function createUploadRouter(authService) {
       },
     }),
   );
+  router.post("/uploads/vehicle-images", requireAuthentication, requireAdmin, createUploadHandler({ field: "images", maxCount: 8, category: "vehicles" }));
+  router.post("/banners/upload", requireAuthentication, requireAdmin, createUploadHandler({ field: "image", maxCount: 1, category: "banners" }));
+  router.post("/uploads/banner-image", requireAuthentication, requireAdmin, createUploadHandler({ field: "image", maxCount: 1, category: "banners" }));
   router.post("/uploads/images", requireAuthentication, requireAdmin, createUploadHandler({ field: "images", maxCount: 10, category: "general" }));
   router.post("/uploads/image", requireAuthentication, requireAdmin, createUploadHandler({ field: "image", maxCount: 1, category: "general" }));
   router.post("/uploads/document", requireAuthentication, requireAdmin, createUploadHandler({ field: "document", maxCount: 1, category: "documents", allowPdf: true }));

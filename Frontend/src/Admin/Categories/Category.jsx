@@ -31,21 +31,21 @@ const Category = () => {
     const [categories, setCategories] = useState([]);
     const [loading, setLoading] = useState(true);
 
-    useEffect(() => {
-        fetchCategories();
-    }, []);
-
-    const fetchCategories = async () => {
+    const fetchCategories = useCallback(async () => {
         try {
-            setLoading(true);
             const response = await api.get("/categories");
-            setCategories(response.data);
+            setCategories(Array.isArray(response.data) ? response.data : []);
         } catch (error) {
             console.error("Failed to fetch categories:", error);
+            toast.error(error.response?.data?.message || "Could not load categories.");
         } finally {
             setLoading(false);
         }
-    };
+    }, []);
+
+    useEffect(() => {
+        fetchCategories();
+    }, [fetchCategories]);
 
     // ---- View & Pagination State ----
     const [viewMode, setViewMode] = useState("table"); 
@@ -61,6 +61,7 @@ const Category = () => {
         catId: "",
         name: "",
         description: "",
+        status: "Active",
         subcategory: "",
         images: []
     });
@@ -71,8 +72,8 @@ const Category = () => {
     // ---- Derived Data (Search & Pagination) ----
     const filteredCategories = useMemo(() => {
         return categories.filter(cat => {
-            const matchesSearch = cat.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                                  cat.catId.toLowerCase().includes(searchQuery.toLowerCase());
+            const matchesSearch = String(cat.name || "").toLowerCase().includes(searchQuery.toLowerCase()) ||
+                                  String(cat.catId || "").toLowerCase().includes(searchQuery.toLowerCase());
             const catStatus = cat.status || 'Active';
             const matchesStatus = statusFilter === 'All' || catStatus === statusFilter;
             return matchesSearch && matchesStatus;
@@ -157,12 +158,15 @@ const Category = () => {
         try {
             if (isEditing) {
                 await api.put(`/categories/${formData.catId}`, newCatData);
-                setCategories(categories.map(cat =>
-                    cat.catId === formData.catId ? { ...newCatData, id: cat.id } : cat
-                ));
+                setCategories((current) => current.map((cat) => (
+                    cat.catId === formData.catId
+                        ? { ...newCatData, id: cat.id, totalProducts: cat.totalProducts }
+                        : cat
+                )));
+                toast.success("Category updated successfully!");
             } else {
                 const response = await api.post("/categories", newCatData);
-                setCategories([{ ...newCatData, id: response.data.id }, ...categories]);
+                setCategories((current) => [{ ...newCatData, id: response.data.id, totalProducts: 0 }, ...current]);
                 toast.success("Category created successfully!");
             }
             setIsModalOpen(false);
@@ -190,8 +194,9 @@ const Category = () => {
     };
 
     const resetModalForm = () => {
-        setFormData({ catId: "", name: "", description: "", subcategory: "", images: [] });
+        setFormData({ catId: "", name: "", description: "", status: "Active", subcategory: "", images: [] });
         setSubcategories([]);
+        setSubInput("");
         setIsEditing(false);
     };
 
@@ -199,7 +204,7 @@ const Category = () => {
         let nextId = "CAT001";
         if (categories.length > 0) {
             const existingIds = categories.map(c => {
-                const match = c.catId.match(/\d+/);
+                const match = String(c.catId || "").match(/\d+/);
                 return match ? parseInt(match[0], 10) : 0;
             });
             const maxId = Math.max(...existingIds);
@@ -215,6 +220,7 @@ const Category = () => {
             catId: category.catId,
             name: category.name,
             description: category.description,
+            status: category.status || "Active",
             subcategory: "",
             images: Array.isArray(category.images) ? category.images : (category.images ? [category.images] : [])
         });
@@ -352,10 +358,10 @@ const Category = () => {
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-50">
-                                {currentCategories.map((cat, ind) => {
+                                {currentCategories.map((cat) => {
                                     const sNo = (currentPage - 1) * itemsPerPage + ind + 1;
-                                    const status = cat.status || (ind % 4 === 3 ? 'Inactive' : 'Active');
-                                    const totalProds = cat.totalProducts || Math.floor(Math.random() * 20 + 2);
+                                    const status = cat.status || "Active";
+                                    const totalProds = Number(cat.totalProducts) || 0;
 
                                     return (
                                         <tr key={cat.catId} className="hover:bg-gray-50/50 transition-colors group">
@@ -365,7 +371,7 @@ const Category = () => {
                                                 <div className="flex items-center gap-4">
                                                     <div className="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 shrink-0 border border-gray-200">
                                                         {cat.images && cat.images.length > 0 ? (
-                                                            <img src={Array.isArray(cat.images) ? cat.images[0] : cat.images} alt={cat.name} className="w-full h-full object-cover" />
+                                                            <img src={resolveMediaUrl(Array.isArray(cat.images) ? cat.images[0] : cat.images)} alt={cat.name} className="w-full h-full object-cover" />
                                                         ) : (
                                                             <div className="w-full h-full flex items-center justify-center"><FiImage className="text-gray-400" /></div>
                                                         )}
@@ -412,16 +418,16 @@ const Category = () => {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6 mb-6">
-                    {currentCategories.map((cat, ind) => {
-                        const status = cat.status || (ind % 4 === 3 ? 'Inactive' : 'Active');
-                        const totalProds = cat.totalProducts || Math.floor(Math.random() * 20 + 2);
+                    {currentCategories.map((cat) => {
+                        const status = cat.status || "Active";
+                        const totalProds = Number(cat.totalProducts) || 0;
 
                         return (
                             <div key={cat.catId} className="bg-white rounded-2xl p-5 border border-gray-200 shadow-sm hover:shadow-md transition-all flex flex-col h-full">
                                 <div className="flex items-start justify-between mb-4">
                                     <div className="w-14 h-14 rounded-xl overflow-hidden border border-gray-100 bg-gray-50 flex items-center justify-center shrink-0">
                                         {cat.images && cat.images.length > 0 ? (
-                                            <img src={Array.isArray(cat.images) ? cat.images[0] : cat.images} alt={cat.name} className="w-full h-full object-cover" />
+                                            <img src={resolveMediaUrl(Array.isArray(cat.images) ? cat.images[0] : cat.images)} alt={cat.name} className="w-full h-full object-cover" />
                                         ) : (
                                             <FiImage className="text-gray-400 text-xl" />
                                         )}
@@ -549,6 +555,18 @@ const Category = () => {
                                             rows="4"
                                             className="w-full bg-white border border-gray-200 text-slate-800 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all resize-none font-medium text-sm"
                                         ></textarea>
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-gray-700 mb-1.5">Status</label>
+                                        <select
+                                            name="status"
+                                            value={formData.status}
+                                            onChange={handleInputChange}
+                                            className="w-full bg-white border border-gray-200 text-slate-800 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all font-medium text-sm"
+                                        >
+                                            <option value="Active">Active</option>
+                                            <option value="Inactive">Inactive</option>
+                                        </select>
                                     </div>
                                 </div>
 

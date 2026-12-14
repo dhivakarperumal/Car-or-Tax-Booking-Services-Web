@@ -164,6 +164,78 @@ async function initializeVehiclesTable(pool) {
   }
 }
 
+async function initializeCategoriesTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS categories (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      catId VARCHAR(32) NOT NULL,
+      name VARCHAR(191) NOT NULL,
+      description TEXT NULL,
+      subcategory JSON NOT NULL,
+      images JSON NOT NULL,
+      status VARCHAR(16) NOT NULL DEFAULT 'Active',
+      user_id VARCHAR(255) NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY categories_cat_id_unique (catId),
+      KEY categories_name_index (name)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+}
+
+async function initializeBannersTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS banners (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(191) NOT NULL,
+      subtitle VARCHAR(255) NOT NULL DEFAULT '',
+      description TEXT NULL,
+      image_url VARCHAR(2048) NOT NULL,
+      mobile_image VARCHAR(2048) NULL,
+      link_url VARCHAR(2048) NULL,
+      type VARCHAR(16) NOT NULL DEFAULT 'hero',
+      status VARCHAR(16) NOT NULL DEFAULT 'Active',
+      display_order INT NOT NULL DEFAULT 0,
+      user_id VARCHAR(255) NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY banners_status_order_index (status, display_order, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  const [columns] = await pool.execute(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'banners'`,
+  );
+  const existingColumns = new Set(columns.map((column) => column.COLUMN_NAME));
+  const migrations = [
+    ["subtitle", "ALTER TABLE banners ADD COLUMN subtitle VARCHAR(255) NOT NULL DEFAULT '' AFTER title"],
+    ["mobile_image", "ALTER TABLE banners ADD COLUMN mobile_image VARCHAR(2048) NULL AFTER image_url"],
+    ["type", "ALTER TABLE banners ADD COLUMN type VARCHAR(16) NOT NULL DEFAULT 'hero' AFTER link_url"],
+    ["user_id", "ALTER TABLE banners ADD COLUMN user_id VARCHAR(255) NULL AFTER display_order"],
+  ];
+  for (const [column, statement] of migrations) {
+    if (!existingColumns.has(column)) await pool.query(statement);
+  }
+}
+
+async function initializeVideosTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS videos (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      title VARCHAR(191) NOT NULL,
+      video_id VARCHAR(2048) NOT NULL,
+      thumbnail VARCHAR(2048) NULL,
+      type VARCHAR(16) NOT NULL DEFAULT 'youtube',
+      active TINYINT(1) NOT NULL DEFAULT 1,
+      user_id VARCHAR(255) NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY videos_active_created_index (active, created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+}
+
 async function initializeDatabase(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
@@ -250,6 +322,9 @@ async function initializeDatabase(pool) {
   }
 
   await initializeVehiclesTable(pool);
+  await initializeCategoriesTable(pool);
+  await initializeBannersTable(pool);
+  await initializeVideosTable(pool);
 }
 
 module.exports = { createPool, initializeDatabase };

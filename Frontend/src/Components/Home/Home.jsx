@@ -1,5 +1,6 @@
 import { ArrowRight, CarFront, Check, Clock3, MapPin, ShieldCheck } from "lucide-react";
 import { Link } from "react-router-dom";
+import Hero from "./Hero";
 
 const services = [
   {
@@ -28,54 +29,7 @@ const benefits = [
 const Home = () => {
   return (
     <main className="bg-background text-heading">
-      <section className="relative overflow-hidden bg-dark text-white">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary/25 via-dark to-dark" />
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-6 py-20 sm:px-10 lg:grid-cols-2 lg:py-28">
-          <div>
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-semibold text-primary-light">
-              <CarFront size={17} />
-              Taxi rides and car rentals, all in one place
-            </p>
-            <h1 className="max-w-2xl text-4xl font-black leading-tight tracking-tight sm:text-5xl lg:text-6xl">
-              Your next journey
-              <span className="block text-primary-light">starts with the right car.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-lg leading-8 text-slate-300">
-              Book a taxi for the ride ahead or rent a car for the freedom to explore.
-              Choose the way you travel and get moving with confidence.
-            </p>
-            <div className="mt-9 flex flex-wrap gap-4">
-              <Link
-                to="/register"
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 font-bold text-white transition hover:bg-primary-light"
-              >
-                Get started <ArrowRight size={18} />
-              </Link>
-              <Link
-                to="/login"
-                className="rounded-xl border border-white/20 px-6 py-3.5 font-semibold text-white transition hover:bg-white/10"
-              >
-                Sign in
-              </Link>
-            </div>
-          </div>
-
-          <div className="relative mx-auto flex aspect-[4/3] w-full max-w-xl items-center justify-center rounded-[2rem] border border-white/10 bg-gradient-to-br from-dark-secondary to-dark p-8 shadow-2xl shadow-black/30">
-            <div className="absolute inset-4 rounded-[1.5rem] border border-dashed border-primary/30" />
-            <div className="relative flex h-36 w-36 items-center justify-center rounded-full bg-primary text-white shadow-xl shadow-primary/20">
-              <CarFront size={76} strokeWidth={1.4} />
-            </div>
-            <div className="absolute bottom-6 left-6 rounded-xl border border-white/10 bg-slate-950/80 px-4 py-3 backdrop-blur">
-              <p className="text-sm font-bold">Ride or rent</p>
-              <p className="mt-1 text-xs text-slate-400">Choose what works for you</p>
-            </div>
-            <div className="absolute right-6 top-6 flex items-center gap-2 rounded-full bg-white px-3 py-2 text-xs font-bold text-slate-900">
-              <span className="h-2 w-2 rounded-full bg-emerald-500" />
-              Your journey, your choice
-            </div>
-          </div>
-        </div>
-      </section>
+      <Hero />
 
       <section className="mx-auto max-w-7xl px-6 py-20 sm:px-10">
         <div className="mx-auto mb-12 max-w-2xl text-center">

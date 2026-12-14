@@ -22,6 +22,9 @@ const AdminPanel = React.lazy(() => import("./Admin/AdminPanel.jsx"));
 const Dashboard = React.lazy(() => import("./Admin/Dashboard.jsx"));
 const AddVehicle = React.lazy(() => import("./Admin/Products/AddVehicle.jsx"));
 const AllVehicles = React.lazy(() => import("./Admin/Products/AllVehicles.jsx"));
+const Category = React.lazy(() => import("./Admin/Categories/Category.jsx"));
+const BannerManagement = React.lazy(() => import("./Admin/Banners/BannerManagement.jsx"));
+const VideoManagement = React.lazy(() => import("./Admin/Banners/VideoManagement.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
 
@@ -52,6 +55,9 @@ const router = createBrowserRouter([
       { index: true, element: <Dashboard /> },
       { path: "products/all", element: <AllVehicles /> },
       { path: "products/add/:id?", element: <AddVehicle /> },
+      { path: "products/category", element: <Category /> },
+      { path: "banners", element: <BannerManagement /> },
+      { path: "videos", element: <VideoManagement /> },
      
     ],
   },
