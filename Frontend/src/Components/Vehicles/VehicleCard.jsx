@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BadgeCheck, CarFront, Fuel, MapPin, Star, UsersRound, X } from "lucide-react";
+import { BadgeCheck, CarFront, Fuel, MapPin, Star, UsersRound } from "lucide-react";
 import { resolveMediaUrl } from "../../utils/media";
 
 const money = (value) => new Intl.NumberFormat("en-IN", {
@@ -11,7 +10,6 @@ const money = (value) => new Intl.NumberFormat("en-IN", {
 
 function VehicleCard({ vehicle, className = "", badgeLabel }) {
   const navigate = useNavigate();
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const mainImage = vehicle.images?.find((image) => image.isMain) || vehicle.images?.[0];
   const imageUrl = typeof mainImage === "string" ? mainImage : mainImage?.url;
   const name = vehicle.name || [vehicle.brand, vehicle.model, vehicle.variant].filter(Boolean).join(" ");
@@ -19,18 +17,8 @@ function VehicleCard({ vehicle, className = "", badgeLabel }) {
   const hasRating = Number.isFinite(numericRating) && numericRating > 0;
   const booking = () => navigate(`/booking?vehicle=${encodeURIComponent(vehicle.id)}`);
 
-  useEffect(() => {
-    if (!detailsOpen) return undefined;
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") setDetailsOpen(false);
-    };
-    document.addEventListener("keydown", closeOnEscape);
-    return () => document.removeEventListener("keydown", closeOnEscape);
-  }, [detailsOpen]);
-
   return (
-    <>
-      <article className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-primary/10 motion-reduce:transition-none ${className}`}>
+    <article className={`group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/30 hover:shadow-xl hover:shadow-primary/10 motion-reduce:transition-none ${className}`}>
         <div className="relative aspect-[16/10] overflow-hidden bg-gradient-to-br from-green-light to-slate-100">
           {imageUrl ? (
             <img src={resolveMediaUrl(imageUrl)} alt={name || "Rental vehicle"} loading="lazy" className="h-full w-full object-cover transition duration-500 group-hover:scale-105 motion-reduce:transition-none" />
@@ -77,45 +65,11 @@ function VehicleCard({ vehicle, className = "", badgeLabel }) {
           </div>
 
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setDetailsOpen(true)} className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">View details</button>
+            <button type="button" onClick={() => navigate(`/vehicles/${encodeURIComponent(vehicle.id)}`)} className="rounded-lg border border-slate-200 px-3 py-2.5 text-xs font-bold text-slate-700 transition hover:border-primary hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">View details</button>
             <button type="button" onClick={booking} className="rounded-lg bg-primary px-3 py-2.5 text-xs font-bold text-white transition hover:bg-primary-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Book now</button>
           </div>
         </div>
       </article>
-
-      {detailsOpen && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setDetailsOpen(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby={`vehicle-title-${vehicle.id}`} className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl">
-            <button type="button" onClick={() => setDetailsOpen(false)} aria-label="Close vehicle details" className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-slate-700 shadow transition hover:bg-white"><X size={18} /></button>
-            <div className="aspect-[16/9] bg-slate-100">
-              {imageUrl ? <img src={resolveMediaUrl(imageUrl)} alt={name} className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center text-slate-300"><CarFront size={64} /></div>}
-            </div>
-            <div className="p-5 sm:p-7">
-              <p className="text-xs font-bold uppercase tracking-widest text-primary">{vehicle.category || "Rental vehicle"}</p>
-              <h2 id={`vehicle-title-${vehicle.id}`} className="mt-1 text-2xl font-black text-heading">{name}</h2>
-              <p className="mt-1 text-sm text-slate-500">{[vehicle.brand, vehicle.model, vehicle.variant].filter(Boolean).join(" · ")}</p>
-              <p className="mt-4 text-sm leading-6 text-slate-600">{vehicle.description || vehicle.short_description || "A comfortable, well-maintained vehicle for your next journey."}</p>
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {[
-                  ["Fuel", vehicle.fuel_type],
-                  ["Transmission", vehicle.transmission],
-                  ["Seats", vehicle.seating_capacity],
-                  ["Year", vehicle.manufacturing_year],
-                  ["Rating", hasRating ? `${numericRating.toFixed(1)} / 5` : "Not yet rated"],
-                  ["Availability", "Available for booking"],
-                ].filter(([, value]) => value).map(([label, value]) => (
-                  <div key={label} className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{label}</p><p className="mt-1 text-sm font-semibold text-slate-700">{value}</p></div>
-                ))}
-              </div>
-              <div className="mt-6 flex flex-col gap-3 border-t border-slate-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-lg font-black text-primary-dark">{money(vehicle.price_per_day)}<span className="text-xs font-medium text-slate-400"> / day</span></p>
-                <button type="button" onClick={booking} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-primary-dark">Book this vehicle</button>
-              </div>
-            </div>
-          </section>
-        </div>
-      )}
-    </>
   );
 }
 

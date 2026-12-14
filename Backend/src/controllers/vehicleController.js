@@ -107,8 +107,15 @@ function mapPublicVehicle(vehicle) {
     fuel_type: vehicle.fuel_type,
     transmission: vehicle.transmission,
     seating_capacity: vehicle.seating_capacity,
+    number_of_doors: vehicle.number_of_doors,
+    engine_capacity: vehicle.engine_capacity,
+    mileage: vehicle.mileage,
+    color: vehicle.color,
     manufacturing_year: vehicle.manufacturing_year,
     price_per_day: vehicle.price_per_day,
+    security_deposit: vehicle.security_deposit,
+    included_daily_km: vehicle.included_daily_km,
+    extra_km_charge: vehicle.extra_km_charge,
     vehicle_location: vehicle.vehicle_location,
     status: vehicle.status,
     featured: vehicle.featured === true || vehicle.featured === "Yes",
@@ -117,6 +124,11 @@ function mapPublicVehicle(vehicle) {
     rating: Number.isFinite(Number(vehicle.rating)) && vehicle.rating !== "" ? Number(vehicle.rating) : null,
     short_description: vehicle.short_description || "",
     description: vehicle.description || vehicle.short_description || "",
+    features: Array.isArray(vehicle.features)
+      ? vehicle.features.filter((feature) => typeof feature === "string")
+      : [],
+    available_from: vehicle.available_from,
+    available_until: vehicle.available_until,
     discount_percentage: vehicle.discount_percentage,
     images,
   };
@@ -137,6 +149,29 @@ function createVehicleController(pool) {
           .filter((vehicle) => vehicle.publish_status === "Published" && vehicle.status === "Available")
           .map(mapPublicVehicle);
         return response.json(vehicles);
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async publicGet(request, response, next) {
+      const id = Number(request.params.id);
+      if (!Number.isSafeInteger(id) || id < 1) {
+        return response.status(400).json({ message: "Enter a valid vehicle ID." });
+      }
+
+      try {
+        const [rows] = await pool.execute(
+          "SELECT id, data FROM vehicles WHERE id = ?",
+          [id],
+        );
+        if (!rows[0]) return response.status(404).json({ message: "Vehicle not found." });
+
+        const vehicle = mapVehicle(rows[0]);
+        if (vehicle.publish_status !== "Published" || vehicle.status !== "Available") {
+          return response.status(404).json({ message: "This vehicle is not currently available." });
+        }
+        return response.json(mapPublicVehicle(vehicle));
       } catch (error) {
         return next(error);
       }

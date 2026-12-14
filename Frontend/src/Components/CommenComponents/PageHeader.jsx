@@ -1,10 +1,9 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import defaultBg from "/assets/purpleph.jpg";
 
 const PageHeader = ({ title, background }) => {
 
-  const bgImage = background || defaultBg;
+  const bgImage = background || "/images/loginbanner.png";
 
   return (
     <div
@@ -17,7 +16,7 @@ const PageHeader = ({ title, background }) => {
       }}
     >
       {/* Overlay */}
-      <div className="absolute inset-0"></div>
+      <div className="absolute inset-0 bg-slate-950/45"></div>
 
       {/* Content */}
       <div className="relative text-center px-4">
