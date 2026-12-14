@@ -20,6 +20,8 @@ const Register = React.lazy(() => import("./Components/Auth/Register.jsx"));
 // Lazy Load Admin Components
 const AdminPanel = React.lazy(() => import("./Admin/AdminPanel.jsx"));
 const Dashboard = React.lazy(() => import("./Admin/Dashboard.jsx"));
+const AddVehicle = React.lazy(() => import("./Admin/Products/AddVehicle.jsx"));
+const AllVehicles = React.lazy(() => import("./Admin/Products/AllVehicles.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
 
@@ -48,6 +50,8 @@ const router = createBrowserRouter([
     errorElement: <ErrorPage />,
     children: [
       { index: true, element: <Dashboard /> },
+      { path: "products/all", element: <AllVehicles /> },
+      { path: "products/add/:id?", element: <AddVehicle /> },
      
     ],
   },

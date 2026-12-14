@@ -7,6 +7,17 @@ function createPool() {
 
 async function initializeDatabase(pool) {
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS vehicles (
+      id CHAR(36) NOT NULL PRIMARY KEY,
+      registration_number VARCHAR(32) NULL,
+      data JSON NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY vehicles_registration_number_unique (registration_number)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       user_id VARCHAR(255) NOT NULL UNIQUE,

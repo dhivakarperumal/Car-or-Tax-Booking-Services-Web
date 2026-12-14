@@ -9,6 +9,7 @@ const { createAuthController } = require("./src/controllers/authController");
 const createAuthRouter = require("./src/routers/authRouter");
 const createUserRouter = require("./src/routers/userRouter");
 const { createUploadRouter } = require("./src/routers/uploadRouter");
+const createVehicleRouter = require("./src/routers/vehicleRouter");
 
 const port = Number(process.env.PORT || 5000);
 
@@ -36,6 +37,7 @@ app.get("/api/health", async (request, response) => {
 app.use("/api/auth", createAuthRouter(authController));
 app.use("/api/users", createUserRouter(authService));
 app.use("/api/auth/users", createUserRouter(authService));
+app.use("/api/vehicles", createVehicleRouter(pool));
 app.use("/api", createUploadRouter(authService));
 
 app.use((error, request, response, next) => {

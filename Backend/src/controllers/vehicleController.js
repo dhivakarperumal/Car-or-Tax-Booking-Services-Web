@@ -1,0 +1,176 @@
+const { randomUUID } = require("node:crypto");
+
+const publishedRequiredFields = [
+  ["name", "Vehicle name"],
+  ["brand", "Brand"],
+  ["model", "Model"],
+  ["registration_number", "Registration number"],
+  ["manufacturing_year", "Manufacturing year"],
+  ["category", "Vehicle category"],
+  ["fuel_type", "Fuel type"],
+  ["transmission", "Transmission"],
+  ["seating_capacity", "Seating capacity"],
+  ["color", "Color"],
+  ["price_per_day", "Price per day"],
+];
+
+function normalizeVehicle(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { error: "Vehicle details must be an object." };
+  }
+
+  const vehicle = { ...value };
+  vehicle.registration_number = typeof vehicle.registration_number === "string"
+    ? vehicle.registration_number.trim().toUpperCase()
+    : "";
+  vehicle.vin = typeof vehicle.vin === "string" ? vehicle.vin.trim().toUpperCase() : "";
+
+  if (vehicle.vin && !/^[A-HJ-NPR-Z0-9]{17}$/.test(vehicle.vin)) {
+    return { error: "VIN must contain 17 letters or numbers and cannot include I, O, or Q." };
+  }
+  if (vehicle.registration_number && !/^[A-Z0-9 -]{4,16}$/.test(vehicle.registration_number)) {
+    return { error: "Enter a valid registration number." };
+  }
+
+  if (vehicle.publish_status === "Published") {
+    const missing = publishedRequiredFields.find(([field]) => {
+      const current = vehicle[field];
+      return current === undefined || current === null || String(current).trim() === "";
+    });
+    if (missing) return { error: `${missing[1]} is required to publish a vehicle.` };
+  }
+
+  const numericFields = [
+    "manufacturing_year", "seating_capacity", "number_of_doors", "engine_capacity", "mileage",
+    "maximum_speed", "boot_space", "price_per_hour", "price_per_day", "price_per_week",
+    "price_per_month", "security_deposit", "extra_km_charge", "included_daily_km",
+    "late_return_charge", "discount_percentage", "tax_percentage", "minimum_booking_duration",
+    "maximum_booking_duration", "display_order",
+  ];
+  for (const field of numericFields) {
+    if (vehicle[field] === undefined || vehicle[field] === null || vehicle[field] === "") continue;
+    const number = Number(vehicle[field]);
+    if (!Number.isFinite(number) || number < 0) {
+      return { error: `${field.replace(/_/g, " ")} must be a non-negative number.` };
+    }
+    if (["seating_capacity", "number_of_doors"].includes(field) && number > 0 && !Number.isInteger(number)) {
+      return { error: `${field.replace(/_/g, " ")} must be a whole number.` };
+    }
+    if (["discount_percentage", "tax_percentage"].includes(field) && number > 100) {
+      return { error: `${field.replace(/_/g, " ")} cannot exceed 100%.` };
+    }
+  }
+  if (vehicle.manufacturing_year) {
+    const year = Number(vehicle.manufacturing_year);
+    if (!Number.isInteger(year) || year < 1886 || year > new Date().getFullYear() + 1) {
+      return { error: "Enter a valid manufacturing year." };
+    }
+  }
+  if (vehicle.publish_status === "Published" && Number(vehicle.price_per_day) <= 0) {
+    return { error: "Price per day must be greater than zero to publish a vehicle." };
+  }
+  if (vehicle.available_from && vehicle.available_until && vehicle.available_until < vehicle.available_from) {
+    return { error: "Available until date must be after the available from date." };
+  }
+
+  return { vehicle };
+}
+
+function mapVehicle(row) {
+  const data = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
+  return {
+    ...data,
+    id: row.id,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  };
+}
+
+function createVehicleController(pool) {
+  return {
+    async list(request, response, next) {
+      try {
+        const [rows] = await pool.query(
+          "SELECT id, data, created_at, updated_at FROM vehicles ORDER BY created_at DESC",
+        );
+        return response.json(rows.map(mapVehicle));
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async get(request, response, next) {
+      try {
+        const [rows] = await pool.execute(
+          "SELECT id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          [request.params.id],
+        );
+        if (!rows[0]) return response.status(404).json({ message: "Vehicle not found." });
+        return response.json(mapVehicle(rows[0]));
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async create(request, response, next) {
+      const { vehicle, error } = normalizeVehicle(request.body);
+      if (error) return response.status(400).json({ message: error });
+
+      try {
+        const id = randomUUID();
+        await pool.execute(
+          "INSERT INTO vehicles (id, registration_number, data) VALUES (?, ?, ?)",
+          [id, vehicle.registration_number || null, JSON.stringify(vehicle)],
+        );
+        const [rows] = await pool.execute(
+          "SELECT id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          [id],
+        );
+        return response.status(201).json(mapVehicle(rows[0]));
+      } catch (requestError) {
+        if (requestError.code === "ER_DUP_ENTRY") {
+          return response.status(409).json({ message: "A vehicle with this registration number already exists." });
+        }
+        return next(requestError);
+      }
+    },
+
+    async update(request, response, next) {
+      const { vehicle, error } = normalizeVehicle(request.body);
+      if (error) return response.status(400).json({ message: error });
+
+      try {
+        const [result] = await pool.execute(
+          "UPDATE vehicles SET registration_number = ?, data = ? WHERE id = ?",
+          [vehicle.registration_number || null, JSON.stringify(vehicle), request.params.id],
+        );
+        if (result.affectedRows === 0) {
+          const [existing] = await pool.execute("SELECT id FROM vehicles WHERE id = ?", [request.params.id]);
+          if (!existing[0]) return response.status(404).json({ message: "Vehicle not found." });
+        }
+        const [rows] = await pool.execute(
+          "SELECT id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          [request.params.id],
+        );
+        return response.json(mapVehicle(rows[0]));
+      } catch (requestError) {
+        if (requestError.code === "ER_DUP_ENTRY") {
+          return response.status(409).json({ message: "A vehicle with this registration number already exists." });
+        }
+        return next(requestError);
+      }
+    },
+
+    async remove(request, response, next) {
+      try {
+        const [result] = await pool.execute("DELETE FROM vehicles WHERE id = ?", [request.params.id]);
+        if (result.affectedRows === 0) return response.status(404).json({ message: "Vehicle not found." });
+        return response.status(204).end();
+      } catch (error) {
+        return next(error);
+      }
+    },
+  };
+}
+
+module.exports = createVehicleController;
