@@ -605,7 +605,7 @@ function AccountPage() {
                           <div className="flex shrink-0 items-center justify-between gap-2 sm:flex-col sm:items-end">
                             <span className="text-base font-black text-[#101b36]">{money(booking.pricing?.total)}</span>
                             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-700">
-                              {booking.status || "confirmed"}
+                              {booking.bookingStatus || booking.status || "confirmed"}
                             </span>
                           </div>
                         </article>
@@ -928,7 +928,7 @@ function AccountPage() {
                               {booking.bookingId}
                             </span>
                             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-700">
-                              {booking.status || "confirmed"}
+                              {booking.bookingStatus || booking.status || "confirmed"}
                             </span>
                           </div>
                           <h4 className="mt-1 truncate text-lg font-black text-[#101b36]">

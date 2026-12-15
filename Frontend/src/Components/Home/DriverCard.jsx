@@ -1,12 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
 import {
-  ArrowRight,
   Award,
   BadgeCheck,
   CarFront,
   CheckCircle2,
-  Eye,
   Languages,
   MapPin,
   ShieldCheck,
@@ -16,9 +13,6 @@ import {
 function DriverCard({ driver, onViewProfile, className = "" }) {
   const [imageFailed, setImageFailed] = useState(false);
   const isAvailable = driver.availability === "Available";
-  const bookingUrl = `/booking?driverId=${encodeURIComponent(
-    driver.driverCode,
-  )}&driverName=${encodeURIComponent(driver.name)}`;
 
   const initials = driver.name
     .split(" ")
@@ -113,8 +107,15 @@ function DriverCard({ driver, onViewProfile, className = "" }) {
         <div>
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h3 className="text-xl font-extrabold tracking-tight text-[#002F28] transition-colors group-hover:text-[#004D40]">
-                {driver.name}
+              <h3>
+                <button
+                  type="button"
+                  onClick={() => onViewProfile(driver)}
+                  aria-label={`View ${driver.name}'s profile`}
+                  className="text-left text-xl font-extrabold tracking-tight text-[#002F28] transition-colors hover:text-[#004D40] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#004D40]"
+                >
+                  {driver.name}
+                </button>
               </h3>
               <p className="mt-0.5 text-sm font-bold text-[#0F766E]">
                 {driver.designation}
@@ -159,25 +160,6 @@ function DriverCard({ driver, onViewProfile, className = "" }) {
           </div>
         </div>
 
-        {/* Actions */}
-        <div className="mt-5 grid grid-cols-2 gap-2 border-t border-[#E2E8E5] pt-4">
-          <button
-            type="button"
-            onClick={() => onViewProfile(driver)}
-            className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-xl border border-[#E2E8E5] bg-[#F8FAF9] px-2.5 py-2.5 text-[11px] font-extrabold text-[#002F28] transition hover:border-[#004D40]/40 hover:bg-white"
-          >
-            <Eye size={13} className="shrink-0 text-[#004D40]" aria-hidden="true" />
-            View Profile
-          </button>
-
-          <Link
-            to={bookingUrl}
-            className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-xl bg-[#004D40] px-2 py-2.5 text-[11px] font-extrabold text-white shadow-sm transition hover:bg-[#002F28]"
-          >
-            Book This Driver
-            <ArrowRight size={12} className="shrink-0" aria-hidden="true" />
-          </Link>
-        </div>
       </div>
     </article>
   );

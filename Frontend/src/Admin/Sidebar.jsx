@@ -16,7 +16,6 @@ import {
   Truck,
   XCircle,
   Archive,
-  Handshake,
   Video,
   Image,
   CreditCard,
@@ -71,19 +70,6 @@ const navSections = [
     items: [
       { path: "/admin/reports", label: "Reports", icon: BarChart3 },
       { path: "/admin/expenses", label: "Expenses", icon: Receipt },
-    ],
-  },
-  {
-    title: "Partners & Media",
-    items: [
-      {
-        label: "Fleet Partners",
-        icon: Handshake,
-        children: [
-          { path: "/admin/dealers", label: "Partner List", icon: List },
-          { path: "/admin/invoices/add", label: "Partner Invoice", icon: PlusCircle },
-        ],
-      },
     ],
   },
   {

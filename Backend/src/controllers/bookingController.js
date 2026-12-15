@@ -453,6 +453,9 @@ function createBookingController(pool) {
             bookingId: row.booking_id,
             ...publicBooking,
             status: row.status || "confirmed",
+            bookingStatus: row.status === "cancelled"
+              ? "Cancelled"
+              : (publicBooking.adminStatus || "Order Placed"),
           };
         });
 
@@ -471,7 +474,7 @@ function createBookingController(pool) {
 
       try {
         const [rows] = await pool.execute(
-          "SELECT data, access_token_hash FROM bookings WHERE booking_id = ?",
+          "SELECT status, data, access_token_hash FROM bookings WHERE booking_id = ?",
           [bookingId],
         );
         if (!rows[0]?.access_token_hash) return response.status(404).json({ message: "Booking not found." });
@@ -486,7 +489,14 @@ function createBookingController(pool) {
           documents: _documents,
           ...publicBooking
         } = data;
-        return response.json({ bookingId, ...publicBooking, status: "confirmed" });
+        return response.json({
+          bookingId,
+          ...publicBooking,
+          status: rows[0].status || "confirmed",
+          bookingStatus: rows[0].status === "cancelled"
+            ? "Cancelled"
+            : (publicBooking.adminStatus || "Order Placed"),
+        });
       } catch (error) {
         return next(error);
       }
