@@ -64,11 +64,29 @@ function createAuthService(pool) {
         return null;
       }
 
+      return this.getUserById(userId);
+    },
+
+    async changePassword(userId, { currentPassword, newPassword }) {
       const [users] = await pool.execute(
-        `SELECT ${USER_COLUMNS} FROM users WHERE id = ? LIMIT 1`,
+        "SELECT id, password_hash FROM users WHERE id = ? LIMIT 1",
         [userId],
       );
-      return users[0] ? toPublicUser(users[0]) : null;
+      if (!users[0]) {
+        return null;
+      }
+
+      const matches = await bcrypt.compare(currentPassword, users[0].password_hash);
+      if (!matches) {
+        return { invalidCurrent: true };
+      }
+
+      const nextHash = await bcrypt.hash(newPassword, 12);
+      await pool.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        [nextHash, userId],
+      );
+      return { updated: true };
     },
 
     async register({ username, email, phone, password }) {
@@ -119,11 +137,7 @@ function createAuthService(pool) {
         return null;
       }
 
-      const [users] = await pool.execute(
-        `SELECT ${USER_COLUMNS} FROM users WHERE id = ? LIMIT 1`,
-        [userId],
-      );
-      return users[0] ? toPublicUser(users[0]) : null;
+      return this.getUserById(userId);
     },
 
     async googleLogin(credential) {

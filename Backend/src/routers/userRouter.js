@@ -74,6 +74,42 @@ function createUserRouter(authService) {
     }
   });
 
+  router.put("/me/password", requireAuthentication, async (request, response, next) => {
+    const body = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return response.status(400).json({ message: "Password details must be an object." });
+    }
+
+    const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+    const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+
+    if (!currentPassword) {
+      return response.status(400).json({ message: "Enter your current password." });
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      return response.status(400).json({ message: "New password must be between 8 and 72 characters." });
+    }
+    if (currentPassword === newPassword) {
+      return response.status(400).json({ message: "Choose a new password that differs from your current password." });
+    }
+
+    try {
+      const result = await authService.changePassword(request.auth.id, {
+        currentPassword,
+        newPassword,
+      });
+      if (!result) {
+        return response.status(404).json({ message: "Account not found." });
+      }
+      if (result.invalidCurrent) {
+        return response.status(400).json({ message: "Current password is incorrect." });
+      }
+      return response.json({ message: "Password updated successfully." });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.get("/", requireAuthentication, requireAdmin, async (request, response, next) => {
     try {
       return response.json(await authService.listUsers());

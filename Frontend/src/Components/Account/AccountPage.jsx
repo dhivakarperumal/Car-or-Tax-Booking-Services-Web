@@ -7,10 +7,14 @@ import {
   Camera,
   CarFront,
   Check,
+  Eye,
+  EyeOff,
   FileText,
   Headset,
+  KeyRound,
   LayoutDashboard,
   LoaderCircle,
+  Lock,
   LogOut,
   Mail,
   MapPin,
@@ -38,6 +42,7 @@ const money = (amount) =>
 const accountTabs = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
   { id: "profile", label: "Profile Settings", icon: UserRound },
+  { id: "password", label: "Change Password", icon: Lock },
   { id: "bookings", label: "My Bookings", icon: CalendarDays },
   { id: "support", label: "Support & Help", icon: Headset },
 ];
@@ -64,6 +69,12 @@ function AccountPage() {
   const [phone, setPhone] = useState(user?.phone || "");
   const [saving, setSaving] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPasswords, setShowPasswords] = useState({ current: false, next: false, confirm: false });
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
   const [bookings, setBookings] = useState([]);
   const [bookingsLoading, setBookingsLoading] = useState(Boolean(user));
   const [bookingFilter, setBookingFilter] = useState("all");
@@ -194,6 +205,47 @@ function AccountPage() {
     navigate("/login", { replace: true });
   };
 
+  const handleChangePassword = async (event) => {
+    event.preventDefault();
+    setPasswordError("");
+
+    if (!currentPassword) {
+      setPasswordError("Enter your current password.");
+      return;
+    }
+    if (newPassword.length < 8 || newPassword.length > 72) {
+      setPasswordError("New password must be between 8 and 72 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New password and confirmation do not match.");
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordError("New password must be different from your current password.");
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      const { data } = await api.put("/users/me/password", {
+        currentPassword,
+        newPassword,
+      });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      toast.success(data?.message || "Password updated successfully.");
+    } catch (requestError) {
+      const message =
+        requestError.response?.data?.message || "Could not change your password right now.";
+      setPasswordError(message);
+      toast.error(message);
+    } finally {
+      setChangingPassword(false);
+    }
+  };
+
   if (!user) {
     return (
       <main className="min-h-screen bg-[#f7f9fb] pb-16">
@@ -205,9 +257,9 @@ function AccountPage() {
             { label: "Home", to: "/" },
             { label: "My Account" },
           ]}
-          className="!min-h-[240px] sm:!min-h-[270px] pb-16 sm:pb-20"
+          className="pb-16 sm:pb-20 lg:pb-24"
         />
-        <PageContainer className="relative z-20 -mt-10">
+        <PageContainer className="relative z-20 -mt-8 sm:-mt-10">
           <section className="mx-auto max-w-xl rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-xl shadow-slate-900/5 sm:p-10">
             <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-light text-primary">
               <UserRound size={30} aria-hidden="true" />
@@ -253,17 +305,21 @@ function AccountPage() {
   return (
     <main className="min-h-screen bg-[#f7f9fb] pb-16">
       <PageHeader
-        title="My Account"
+        title={`Welcome, ${displayName}`}
         badge={user.role === "admin" ? "Administrator Account" : "DriveNow Member"}
-        subtitle="Manage your profile details, track your bookings, and reach support anytime."
+        subtitle="Manage your profile details, change your password, track bookings, and reach support anytime."
         breadcrumbs={[
           { label: "Home", to: "/" },
           { label: "My Account" },
         ]}
-        className="!min-h-[240px] sm:!min-h-[270px] md:!min-h-[290px] lg:!min-h-[300px] pb-16 sm:pb-20"
+        meta={[
+          { label: user.email || "Verified Email", icon: Mail },
+          { label: `Member ${memberSince}`, icon: ShieldCheck },
+        ]}
+        className="pb-16 sm:pb-20 lg:pb-24"
       />
 
-      <PageContainer className="relative z-20 -mt-12 sm:-mt-14">
+      <PageContainer className="relative z-20 -mt-8 sm:-mt-10">
         <div className="mx-auto max-w-6xl space-y-6">
           {/* Unified Profile Header + Single Tab Bar Card */}
           <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl shadow-slate-900/5">
@@ -456,13 +512,22 @@ function AccountPage() {
                       </p>
                       <h3 className="mt-1 text-xl font-black text-[#101b36]">Account Snapshot</h3>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => selectTab("profile")}
-                      className="rounded-xl border border-primary/25 bg-green-light/60 px-3.5 py-2 text-xs font-extrabold text-primary-dark transition hover:bg-primary hover:text-white"
-                    >
-                      Edit Profile
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => selectTab("profile")}
+                        className="rounded-xl border border-primary/25 bg-green-light/60 px-3.5 py-2 text-xs font-extrabold text-primary-dark transition hover:bg-primary hover:text-white"
+                      >
+                        Edit Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => selectTab("password")}
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:border-primary/40 hover:text-primary"
+                      >
+                        Change Password
+                      </button>
+                    </div>
                   </div>
 
                   <dl className="mt-5 space-y-3">
@@ -640,7 +705,156 @@ function AccountPage() {
             </section>
           )}
 
-          {/* TAB 3: MY BOOKINGS */}
+          {/* TAB 3: CHANGE PASSWORD */}
+          {activeTab === "password" && (
+            <section
+              role="tabpanel"
+              id="panel-password"
+              aria-labelledby="tab-password"
+              className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
+            >
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                    <KeyRound size={14} aria-hidden="true" />
+                    Account Security
+                  </p>
+                  <h3 className="mt-1 text-2xl font-black text-[#101b36]">Change Password</h3>
+                  <p className="mt-1 text-sm text-slate-500">
+                    Keep your DriveNow account secure with a strong password (8–72 characters).
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-green-light px-3.5 py-1.5 text-xs font-bold text-primary-dark">
+                  <ShieldCheck size={14} className="text-primary" aria-hidden="true" />
+                  Encrypted
+                </span>
+              </div>
+
+              <form onSubmit={handleChangePassword} className="mt-6 max-w-2xl space-y-5">
+                {passwordError && (
+                  <div
+                    role="alert"
+                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-700"
+                  >
+                    {passwordError}
+                  </div>
+                )}
+
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Current Password
+                  <div className="relative mt-2">
+                    <input
+                      type={showPasswords.current ? "text" : "password"}
+                      required
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(event) => {
+                        setCurrentPassword(event.target.value);
+                        if (passwordError) setPasswordError("");
+                      }}
+                      placeholder="Enter your current password"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 pr-11 text-sm font-semibold text-slate-800 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswords((s) => ({ ...s, current: !s.current }))}
+                      aria-label={showPasswords.current ? "Hide current password" : "Show current password"}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-primary"
+                    >
+                      {showPasswords.current ? <EyeOff size={17} /> : <Eye size={17} />}
+                    </button>
+                  </div>
+                </label>
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                    New Password
+                    <div className="relative mt-2">
+                      <input
+                        type={showPasswords.next ? "text" : "password"}
+                        required
+                        minLength={8}
+                        maxLength={72}
+                        autoComplete="new-password"
+                        value={newPassword}
+                        onChange={(event) => {
+                          setNewPassword(event.target.value);
+                          if (passwordError) setPasswordError("");
+                        }}
+                        placeholder="At least 8 characters"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 pr-11 text-sm font-semibold text-slate-800 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPasswords((s) => ({ ...s, next: !s.next }))}
+                        aria-label={showPasswords.next ? "Hide new password" : "Show new password"}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-primary"
+                      >
+                        {showPasswords.next ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                  </label>
+
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                    Confirm New Password
+                    <div className="relative mt-2">
+                      <input
+                        type={showPasswords.confirm ? "text" : "password"}
+                        required
+                        minLength={8}
+                        maxLength={72}
+                        autoComplete="new-password"
+                        value={confirmPassword}
+                        onChange={(event) => {
+                          setConfirmPassword(event.target.value);
+                          if (passwordError) setPasswordError("");
+                        }}
+                        placeholder="Re-enter new password"
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 pr-11 text-sm font-semibold text-slate-800 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPasswords((s) => ({ ...s, confirm: !s.confirm }))}
+                        aria-label={showPasswords.confirm ? "Hide confirmation password" : "Show confirmation password"}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1 text-slate-400 hover:text-primary"
+                      >
+                        {showPasswords.confirm ? <EyeOff size={17} /> : <Eye size={17} />}
+                      </button>
+                    </div>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                  <p className="text-xs text-slate-500">
+                    {newPassword && newPassword.length < 8
+                      ? `${8 - newPassword.length} more character(s) required`
+                      : confirmPassword && newPassword !== confirmPassword
+                        ? "Passwords do not match yet"
+                        : "Use letters, numbers, or symbols for stronger security."}
+                  </p>
+                  <button
+                    type="submit"
+                    disabled={changingPassword}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-extrabold text-white shadow-md shadow-primary/20 transition hover:bg-primary-dark disabled:cursor-wait disabled:opacity-70"
+                  >
+                    {changingPassword ? (
+                      <>
+                        <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+                        Updating…
+                      </>
+                    ) : (
+                      <>
+                        <Check size={16} aria-hidden="true" />
+                        Update Password
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {/* TAB 4: MY BOOKINGS */}
           {activeTab === "bookings" && (
             <section
               role="tabpanel"
