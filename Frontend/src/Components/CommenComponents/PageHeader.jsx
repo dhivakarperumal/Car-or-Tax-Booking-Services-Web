@@ -10,6 +10,8 @@ const PageHeader = ({
   subtitle,
   breadcrumbs,
   meta = [],
+  className = "",
+  children,
 }) => {
   const bgImage = background || "/images/pagehead.png";
   const trail = Array.isArray(breadcrumbs) && breadcrumbs.length > 0
@@ -20,7 +22,7 @@ const PageHeader = ({
       ];
 
   return (
-    <header className="relative isolate flex min-h-[280px] w-full items-center overflow-hidden bg-slate-950 py-12 text-white sm:min-h-[320px] sm:py-14 md:min-h-[360px] lg:min-h-[400px] lg:py-16">
+    <header className={`relative isolate flex min-h-[280px] w-full items-center overflow-hidden bg-slate-950 py-12 text-white sm:min-h-[320px] sm:py-14 md:min-h-[360px] lg:min-h-[400px] lg:py-16 ${className}`}>
       {/* Background image */}
       <img
         src={bgImage}
@@ -111,6 +113,7 @@ const PageHeader = ({
             </div>
           )}
         </div>
+        {children}
       </PageContainer>
 
       {/* Subtle bottom accent divider */}

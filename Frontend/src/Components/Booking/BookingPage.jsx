@@ -8,7 +8,7 @@ import {
 import toast from "react-hot-toast";
 import api from "../../api";
 import { resolveMediaUrl } from "../../utils/media";
-import PageContainer from "../CommenComponents/PageContainer";
+import PageHeader from "../CommenComponents/PageHeader";
 
 const steps = ["Trip details", "Your details", "Options & payment", "Review"];
 const accessoryOptions = [
@@ -305,33 +305,55 @@ function BookingPage() {
 
   return (
     <main className="min-h-screen bg-[#f7f8fb] pb-16">
-      <section
-        className="bg-[#101b36] bg-cover bg-center pb-14 pt-10 text-white sm:pb-16"
-        style={{
-          backgroundImage: "linear-gradient(rgba(16, 27, 54, 0.38), rgba(16, 27, 54, 0.48)), url('/images/pagehead.png')",
-        }}
+      <PageHeader
+        title="Your next journey, booked beautifully."
+        badge="DriveNow reservations"
+        subtitle={
+          vehicle
+            ? `Reserving ${getVehicleName(vehicle)} — a few quick details and your car will be ready when you are.`
+            : "A few quick details and your car will be ready when you are."
+        }
+        breadcrumbs={[
+          { label: "Home", to: "/" },
+          ...(vehicle ? [{ label: getVehicleName(vehicle), to: `/vehicles/${encodeURIComponent(vehicle.id)}` }] : []),
+          { label: "Booking" },
+        ]}
+        className="pb-16 sm:pb-20 lg:pb-24"
       >
-        <PageContainer>
-          <div className="mt-8 max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-[0.24em] text-amber-400">DriveNow reservations</p>
-            <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">Your next journey, booked beautifully.</h1>
-            <p className="mt-3 text-sm leading-6 text-white/65 sm:text-base">A few quick details and your car will be ready when you are.</p>
-          </div>
-          <ol className="mt-9 grid grid-cols-4 gap-2 sm:max-w-3xl sm:gap-4">
-            {steps.map((label, index) => (
-              <li key={label} className="min-w-0">
-                <div className={`mb-2 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${step >= index ? "bg-amber-400 text-[#101b36]" : "bg-white/10 text-white/60"}`}>
-                  {step > index ? <Check size={17} /> : index + 1}
-                </div>
-                <span className={`block truncate text-[10px] font-semibold sm:text-xs ${step >= index ? "text-white" : "text-white/45"}`}>{label}</span>
-                <span className="mt-2 block h-1 rounded-full bg-white/10"><span className={`block h-full rounded-full bg-amber-400 transition-all ${step >= index ? "w-full" : "w-0"}`} /></span>
-              </li>
-            ))}
-          </ol>
-        </PageContainer>
-      </section>
+        <ol className="mt-8 grid max-w-3xl grid-cols-2 gap-3 rounded-2xl border border-white/15 bg-slate-950/50 p-3.5 backdrop-blur-md sm:grid-cols-4 sm:gap-4 sm:p-4">
+          {steps.map((label, index) => (
+            <li key={label} className="min-w-0">
+              <div className="flex items-center gap-2.5">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-extrabold transition ${
+                    step >= index
+                      ? "bg-amber-400 text-[#101b36] shadow-sm shadow-amber-400/30"
+                      : "border border-white/20 bg-white/10 text-white/75"
+                  }`}
+                >
+                  {step > index ? <Check size={15} /> : index + 1}
+                </span>
+                <span
+                  className={`truncate text-xs font-bold sm:text-[13px] ${
+                    step >= index ? "text-white" : "text-slate-300/75"
+                  }`}
+                >
+                  {label}
+                </span>
+              </div>
+              <span className="mt-2.5 block h-1 overflow-hidden rounded-full bg-white/15">
+                <span
+                  className={`block h-full rounded-full bg-amber-400 transition-all duration-300 ${
+                    step >= index ? "w-full" : "w-0"
+                  }`}
+                />
+              </span>
+            </li>
+          ))}
+        </ol>
+      </PageHeader>
 
-      <div className="mx-auto -mt-7 grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_350px]">
+      <div className="relative z-20 mx-auto -mt-8 grid max-w-7xl gap-6 px-4 sm:-mt-10 sm:px-6 lg:grid-cols-[minmax(0,1fr)_350px]">
         <section className="min-w-0 rounded-3xl border border-slate-100 bg-white p-5 shadow-xl shadow-slate-900/5 sm:p-8">
           {error && <div role="alert" className="mb-6 flex items-start gap-2 rounded-xl border border-rose-100 bg-rose-50 p-4 text-sm font-medium text-rose-700"><X size={17} className="mt-0.5 shrink-0" />{error}</div>}
 
