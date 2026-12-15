@@ -35,17 +35,10 @@ function HomeVehicleShowcase({ offerBanners = [], bannersLoading = false }) {
       <OfferBanner
         banners={offerBanners.slice(0, 1)}
         loading={bannersLoading}
-        fallbackWhenEmpty
         sectionLabel="Featured rental offer"
         className="bg-gradient-to-b from-white to-slate-50 py-6 sm:py-10"
       />
       <LuxuryCars vehicles={vehicles} loading={loading} error={error} />
-      <OfferBanner
-        banners={offerBanners.slice(1, 2)}
-        loading={bannersLoading}
-        sectionLabel="Luxury and value rental offer"
-        className="bg-gradient-to-b from-slate-50 to-white py-6 sm:py-10"
-      />
       <BudgetCars vehicles={vehicles} loading={loading} error={error} />
     </>
   );

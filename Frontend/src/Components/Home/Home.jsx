@@ -44,13 +44,21 @@ const Home = () => {
     <main className="bg-background text-heading">
       <Hero />
       <HomeCategoriesSection />
-      <HomeVehicleShowcase offerBanners={offerBanners} bannersLoading={bannersLoading} />
+      <OfferBanner
+        banners={offerBanners.slice(0, 2)}
+        loading={bannersLoading}
+        fallbackWhenEmpty
+        layout="grid"
+        sectionLabel="Featured rental offers"
+        className="bg-white py-6 sm:py-10"
+      />
+      <HomeVehicleShowcase offerBanners={offerBanners.slice(2)} bannersLoading={bannersLoading} />
       <PopularDestinations />
       <WhyChooseUsSection />
       <HowItWorksSection />
       <ServicesSection />
       <OfferBanner
-        banners={offerBanners.slice(2)}
+        banners={offerBanners.slice(3)}
         loading={bannersLoading}
         sectionLabel="More DriveNow offers"
         className="bg-[#F8FAF9] pb-14 pt-2 sm:pb-16 sm:pt-4"
