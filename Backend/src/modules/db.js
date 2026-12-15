@@ -427,16 +427,40 @@ async function initializeDriversTable(pool) {
       license_number VARCHAR(64) NULL,
       license_verified TINYINT(1) NOT NULL DEFAULT 1,
       license_badge VARCHAR(120) NOT NULL DEFAULT 'Verified Commercial Licence',
-      availability ENUM('Available', 'On Trip', 'Off Duty') NOT NULL DEFAULT 'Available',
+      availability ENUM('Available', 'On Trip', 'Off Duty', 'Busy', 'On Leave') NOT NULL DEFAULT 'Available',
+      verification_status ENUM('Pending', 'Verified', 'Rejected') NOT NULL DEFAULT 'Verified',
       city VARCHAR(120) NOT NULL DEFAULT 'Chennai & South India',
       phone VARCHAR(32) NULL,
       portrait VARCHAR(2048) NULL,
       bio TEXT NULL,
+      profile_data JSON NULL,
       status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+
+  const [columns] = await pool.execute(
+    `SELECT COLUMN_NAME, COLUMN_TYPE
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'drivers'`,
+  );
+  const existingColumns = new Map(columns.map((column) => [column.COLUMN_NAME, column.COLUMN_TYPE]));
+
+  if (!existingColumns.has("verification_status")) {
+    await pool.query(
+      "ALTER TABLE drivers ADD COLUMN verification_status ENUM('Pending', 'Verified', 'Rejected') NOT NULL DEFAULT 'Verified' AFTER availability",
+    );
+  }
+  if (!existingColumns.has("profile_data")) {
+    await pool.query("ALTER TABLE drivers ADD COLUMN profile_data JSON NULL AFTER bio");
+  }
+  const availabilityType = String(existingColumns.get("availability") || "").toLowerCase();
+  if (!availabilityType.includes("busy") || !availabilityType.includes("on leave")) {
+    await pool.query(
+      "ALTER TABLE drivers MODIFY COLUMN availability ENUM('Available', 'On Trip', 'Off Duty', 'Busy', 'On Leave') NOT NULL DEFAULT 'Available'",
+    );
+  }
 }
 
 module.exports = { createPool, initializeDatabase };

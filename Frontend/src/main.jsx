@@ -40,6 +40,7 @@ const BannerManagement = React.lazy(() => import("./Admin/Banners/BannerManageme
 const VideoManagement = React.lazy(() => import("./Admin/Banners/VideoManagement.jsx"));
 const Reviews = React.lazy(() => import("./Admin/Reviews/Reviews.jsx"));
 const DriversAdmin = React.lazy(() => import("./Admin/Drivers/DriversAdmin.jsx"));
+const AddDriver = React.lazy(() => import("./Admin/Drivers/AddDriver.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
 
@@ -100,6 +101,7 @@ const router = createBrowserRouter([
       { path: "videos", element: <VideoManagement /> },
       { path: "reviews", element: <Reviews /> },
       { path: "drivers", element: <DriversAdmin /> },
+      { path: "drivers/add/:id?", element: <AddDriver /> },
     ],
   },
 ]);

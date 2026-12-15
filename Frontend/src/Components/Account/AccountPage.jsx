@@ -917,17 +917,20 @@ function AccountPage() {
               ) : (
                 <div className="mt-6 grid gap-4 md:grid-cols-2">
                   {filteredBookings.map((booking) => (
-                    <article
-                      key={booking.bookingId}
-                      className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-5 transition hover:border-primary/35 hover:bg-white"
-                    >
+                    (() => {
+                      const isCancelled = booking.status === "cancelled" || booking.bookingStatus === "Cancelled";
+                      return (
+                        <article
+                          key={booking.bookingId}
+                          className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-5 transition hover:border-primary/35 hover:bg-white"
+                        >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-xs font-bold text-primary">
                               {booking.bookingId}
                             </span>
-                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-700">
+                            <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${isCancelled ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
                               {booking.bookingStatus || booking.status || "confirmed"}
                             </span>
                           </div>
@@ -953,6 +956,14 @@ function AccountPage() {
                             </span>
                           </p>
                         )}
+                        {isCancelled && (
+                          <div className="rounded-xl border border-rose-100 bg-rose-50 px-3 py-2.5 text-rose-800">
+                            <p className="text-[10px] font-extrabold uppercase tracking-wide">Cancellation reason</p>
+                            <p className="mt-1 whitespace-pre-line text-xs leading-5">
+                              {booking.cancellationReason || "No cancellation reason was provided."}
+                            </p>
+                          </div>
+                        )}
                       </div>
 
                       <div className="mt-4 flex justify-end">
@@ -965,7 +976,9 @@ function AccountPage() {
                           Print Invoice
                         </button>
                       </div>
-                    </article>
+                        </article>
+                      );
+                    })()
                   ))}
                 </div>
               )}

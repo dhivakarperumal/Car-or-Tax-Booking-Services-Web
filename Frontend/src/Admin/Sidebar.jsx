@@ -61,7 +61,14 @@ const navSections = [
         ],
       },
       { path: "/admin/orders/billing", label: "Booking Payments", icon: CreditCard },
-      { path: "/admin/drivers", label: "Drivers & Employees", icon: Users },
+      {
+        label: "Drivers & Employees",
+        icon: Users,
+        children: [
+          { path: "/admin/drivers", label: "All Drivers", icon: List },
+          { path: "/admin/drivers/add", label: "Add New Driver", icon: PlusCircle },
+        ],
+      },
       { path: "/admin/users/all", label: "Riders & Customers", icon: Users },
     ],
   },
