@@ -15,6 +15,7 @@ const fallbackBanner = {
 function Hero() {
   const [banners, setBanners] = useState([]);
   const [activeIndex, setActiveIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
   const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
@@ -41,25 +42,30 @@ function Hero() {
   }, []);
 
   useEffect(() => {
-    if (banners.length < 2) return undefined;
+    if (banners.length < 2 || paused) return undefined;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
 
     const timer = window.setInterval(() => {
       setActiveIndex((index) => (index + 1) % banners.length);
     }, 6500);
 
     return () => window.clearInterval(timer);
-  }, [banners.length]);
+  }, [banners.length, paused]);
 
-  const banner = banners[activeIndex] || fallbackBanner;
+  const currentIndex = banners.length > 0 ? activeIndex % banners.length : 0;
+  const banner = banners[currentIndex] || fallbackBanner;
   const image = banner.image ? resolveMediaUrl(banner.image) : "";
   const mobileImage = banner.mobile_image ? resolveMediaUrl(banner.mobile_image) : "";
-  const bannerLink = banner.link || "/register";
+  const rawLink = typeof banner.link === "string" ? banner.link.trim() : "";
+  const bannerLink = !rawLink || rawLink === "/offers" ? "/rental-offers" : rawLink;
   const externalLink = /^https?:\/\//i.test(bannerLink);
 
   return (
     <section
       aria-label="Featured travel offers"
       aria-roledescription="carousel"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
       className="relative z-30 isolate flex min-h-[820px] flex-col bg-slate-950 text-white sm:min-h-[700px] lg:min-h-[640px]"
     >
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -95,28 +101,33 @@ function Hero() {
           <p className="mt-6 max-w-2xl text-base leading-7 text-slate-200 sm:text-lg sm:leading-8">
             {banner.description || fallbackBanner.description}
           </p>
-          <div className="mt-9 flex flex-wrap items-center gap-4">
+          <div className="mt-9 flex flex-wrap items-center gap-3.5">
             {externalLink ? (
               <a
                 href={bannerLink}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 font-bold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 hover:bg-primary-light"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-primary/30 transition hover:-translate-y-0.5 hover:bg-primary-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-light"
               >
-                Explore this offer <ArrowRight size={18} />
+                Explore this offer
+                <ArrowRight size={18} aria-hidden="true" />
               </a>
             ) : (
               <Link
                 to={bannerLink}
-                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 font-bold text-white shadow-lg shadow-primary/25 transition hover:-translate-y-0.5 hover:bg-primary-light"
+                className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-primary/30 transition hover:-translate-y-0.5 hover:bg-primary-light focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-light"
               >
-                Explore this offer <ArrowRight size={18} />
+                Explore this offer
+                <ArrowRight size={18} aria-hidden="true" />
               </Link>
             )}
-            <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-200">
-              <MapPin size={17} className="text-emerald-300" />
-              Taxi rides and car rentals
-            </span>
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-bold text-white shadow-sm backdrop-blur-md transition hover:-translate-y-0.5 hover:border-primary-light/60 hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+            >
+              <MapPin size={17} className="text-primary-light" aria-hidden="true" />
+              <span>Browse Cars &amp; Taxis</span>
+            </Link>
           </div>
           {loadError && (
             <p role="status" className="mt-5 text-sm text-slate-300">

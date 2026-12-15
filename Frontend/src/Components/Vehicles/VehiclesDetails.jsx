@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, CarFront, Fuel,
-  Gauge, MapPin, ShieldCheck, Star, UsersRound,
+  ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, CarFront, CheckCircle2,
+  ClipboardList, Clock3, CreditCard, Fuel, Gauge, MapPin, ShieldCheck,
+  Sparkles, Star, UsersRound, Wrench,
 } from "lucide-react";
 import api from "../../api";
 import PageContainer from "../CommenComponents/PageContainer";
@@ -16,11 +17,20 @@ const money = (value) => new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
 }).format(Number(value) || 0);
 
+const detailTabs = [
+  { id: "specs", label: "Specifications", icon: CarFront },
+  { id: "features", label: "Features", icon: Sparkles },
+  { id: "pricing", label: "Pricing & Limits", icon: CreditCard },
+  { id: "availability", label: "Pickup & Hours", icon: MapPin },
+  { id: "policies", label: "Terms & Safety", icon: ShieldCheck },
+];
+
 function VehiclesDetails() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [vehicle, setVehicle] = useState(null);
   const [activeImage, setActiveImage] = useState(0);
+  const [activeTab, setActiveTab] = useState("specs");
   const [loadedId, setLoadedId] = useState(null);
   const [error, setError] = useState("");
   const loading = String(loadedId) !== String(id);
@@ -36,6 +46,7 @@ function VehiclesDetails() {
         if (active) {
           setVehicle(data);
           setActiveImage(0);
+          setActiveTab("specs");
           setError("");
           setLoadedId(id);
         }
@@ -131,6 +142,58 @@ function VehiclesDetails() {
     { label: "Pickup area", value: vehicle.vehicle_location, icon: MapPin },
   ].filter((item) => item.value);
 
+  const fullSpecifications = [
+    { label: "Brand", value: vehicle.brand },
+    { label: "Model", value: vehicle.model },
+    { label: "Variant", value: vehicle.variant },
+    { label: "Category", value: vehicle.category },
+    { label: "Ride type", value: vehicle.vehicle_type },
+    { label: "Model year", value: vehicle.manufacturing_year },
+    { label: "Color", value: vehicle.color },
+    { label: "Fuel type", value: vehicle.fuel_type },
+    { label: "Transmission", value: vehicle.transmission },
+    { label: "Drive type", value: vehicle.drive_type },
+    { label: "Seating capacity", value: vehicle.seating_capacity ? `${vehicle.seating_capacity} seats` : "" },
+    { label: "Doors", value: vehicle.number_of_doors ? `${vehicle.number_of_doors} doors` : "" },
+    { label: "Engine capacity", value: vehicle.engine_capacity ? `${vehicle.engine_capacity} CC` : "" },
+    { label: "Mileage", value: vehicle.mileage ? `${vehicle.mileage} km/l` : "" },
+    { label: "Top speed", value: vehicle.maximum_speed ? `${vehicle.maximum_speed} km/h` : "" },
+    { label: "Boot space", value: vehicle.boot_space ? `${vehicle.boot_space} L` : "" },
+    { label: "Air conditioning", value: vehicle.air_conditioning },
+  ].filter((item) => item.value !== undefined && item.value !== null && String(item.value).trim() !== "");
+
+  const pricingItems = [
+    Number(vehicle.price_per_hour) > 0 ? { label: "Hourly rate", value: `${money(vehicle.price_per_hour)} / hr` } : null,
+    { label: "Daily rate", value: `${money(vehicle.price_per_day)} / day`, highlight: true },
+    Number(vehicle.price_per_week) > 0 ? { label: "Weekly rate", value: `${money(vehicle.price_per_week)} / week` } : null,
+    Number(vehicle.price_per_month) > 0 ? { label: "Monthly rate", value: `${money(vehicle.price_per_month)} / month` } : null,
+    Number(vehicle.security_deposit) > 0 ? { label: "Security deposit (refundable)", value: money(vehicle.security_deposit) } : null,
+    Number(vehicle.included_daily_km) > 0 ? { label: "Included daily distance", value: `${vehicle.included_daily_km} km / day` } : null,
+    Number(vehicle.extra_km_charge) > 0 ? { label: "Extra distance charge", value: `${money(vehicle.extra_km_charge)} / km` } : null,
+    Number(vehicle.late_return_charge) > 0 ? { label: "Late return charge", value: `${money(vehicle.late_return_charge)} / hr` } : null,
+    Number(vehicle.discount_percentage) > 0 ? { label: "Active discount", value: `${vehicle.discount_percentage}% off` } : null,
+    Number(vehicle.tax_percentage) > 0 ? { label: "Applicable tax", value: `${vehicle.tax_percentage}%` } : null,
+  ].filter(Boolean);
+
+  const availabilityItems = [
+    { label: "Availability status", value: vehicle.status || "Available" },
+    { label: "Primary branch", value: vehicle.vehicle_location },
+    { label: "Pickup location", value: vehicle.pickup_location || vehicle.vehicle_location },
+    { label: "Drop-off location", value: vehicle.dropoff_location || vehicle.pickup_location || vehicle.vehicle_location },
+    { label: "Operating hours", value: vehicle.operating_hours || "24 Hours / Flexible" },
+    { label: "Delivery available", value: vehicle.delivery_available },
+    {
+      label: "Minimum booking",
+      value: Number(vehicle.minimum_booking_duration) > 0 ? `${vehicle.minimum_booking_duration} hours` : "",
+    },
+    {
+      label: "Maximum booking",
+      value: Number(vehicle.maximum_booking_duration) > 0 ? `${vehicle.maximum_booking_duration} days` : "",
+    },
+    { label: "Available from", value: vehicle.available_from },
+    { label: "Available until", value: vehicle.available_until },
+  ].filter((item) => item.value !== undefined && item.value !== null && String(item.value).trim() !== "");
+
   return (
     <>
       <PageHeader
@@ -208,15 +271,284 @@ function VehiclesDetails() {
           </section>
         </div>
 
-        {vehicle.features?.length > 0 && (
-          <section className="mt-12 rounded-3xl border border-slate-100 bg-white p-6 sm:p-8">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Included with your ride</p>
-            <h2 className="mt-2 text-2xl font-black text-[#101b36]">Features & amenities</h2>
-            <ul className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {vehicle.features.map((feature) => <li key={feature} className="flex items-center gap-2 rounded-xl bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700"><BadgeCheck size={16} className="shrink-0 text-emerald-600" />{feature}</li>)}
-            </ul>
-          </section>
-        )}
+        {/* Tab-Based Full Vehicle Details */}
+        <section
+          aria-labelledby="vehicle-full-details-heading"
+          className="mt-12 overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-sm"
+        >
+          <div className="border-b border-slate-100 bg-slate-50/70 px-5 pt-6 sm:px-8 sm:pt-7">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                  Complete Vehicle Sheet
+                </p>
+                <h2 id="vehicle-full-details-heading" className="mt-1 text-2xl font-black text-[#101b36]">
+                  Full Vehicle Details
+                </h2>
+              </div>
+              <p className="text-xs font-semibold text-slate-500">
+                Switch tabs to explore specifications, features, pricing, pickup info, and policies
+              </p>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Vehicle details tabs"
+              className="mt-5 flex flex-wrap gap-1.5 pb-4"
+            >
+              {detailTabs.map(({ id: tabId, label, icon: Icon }) => {
+                const selected = activeTab === tabId;
+                return (
+                  <button
+                    key={tabId}
+                    type="button"
+                    role="tab"
+                    id={`vehicle-tab-${tabId}`}
+                    aria-selected={selected}
+                    aria-controls={`vehicle-panel-${tabId}`}
+                    onClick={() => setActiveTab(tabId)}
+                    className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition sm:text-sm ${
+                      selected
+                        ? "bg-primary text-white shadow-sm shadow-primary/25"
+                        : "border border-slate-200 bg-white text-slate-600 hover:border-primary/40 hover:text-primary"
+                    }`}
+                  >
+                    <Icon size={15} aria-hidden="true" />
+                    <span>{label}</span>
+                    {tabId === "features" && vehicle.features?.length > 0 && (
+                      <span
+                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none ${
+                          selected ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {vehicle.features.length}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="p-6 sm:p-8">
+            {/* TAB 1: SPECIFICATIONS */}
+            {activeTab === "specs" && (
+              <div
+                role="tabpanel"
+                id="vehicle-panel-specs"
+                aria-labelledby="vehicle-tab-specs"
+                className="space-y-6"
+              >
+                <div>
+                  <h3 className="text-base font-extrabold text-[#101b36]">About {name}</h3>
+                  <p className="mt-2 text-sm leading-7 text-slate-600">
+                    {vehicle.description || vehicle.short_description || `${name} is inspected, clean, and ready for city rides or outstation travel.`}
+                  </p>
+                </div>
+
+                <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {fullSpecifications.map((item) => (
+                    <div
+                      key={item.label}
+                      className="rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3.5"
+                    >
+                      <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        {item.label}
+                      </dt>
+                      <dd className="mt-1 truncate text-sm font-extrabold text-[#101b36]">
+                        {item.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            {/* TAB 2: FEATURES & AMENITIES */}
+            {activeTab === "features" && (
+              <div
+                role="tabpanel"
+                id="vehicle-panel-features"
+                aria-labelledby="vehicle-tab-features"
+              >
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#101b36]">Included Features &amp; Amenities</h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Comfort, safety, and tech conveniences available on this vehicle.
+                    </p>
+                  </div>
+                </div>
+
+                {vehicle.features?.length > 0 ? (
+                  <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {vehicle.features.map((feature) => (
+                      <li
+                        key={feature}
+                        className="flex items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-3.5 text-sm font-bold text-slate-700"
+                      >
+                        <CheckCircle2 size={17} className="shrink-0 text-primary" aria-hidden="true" />
+                        <span>{feature}</span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50/60 p-8 text-center">
+                    <Sparkles size={28} className="mx-auto text-slate-300" aria-hidden="true" />
+                    <p className="mt-2.5 text-sm font-bold text-slate-700">Standard comfort &amp; safety package included</p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Includes air conditioning, inspected safety gear, and 24/7 roadside assistance.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* TAB 3: PRICING & LIMITS */}
+            {activeTab === "pricing" && (
+              <div
+                role="tabpanel"
+                id="vehicle-panel-pricing"
+                aria-labelledby="vehicle-tab-pricing"
+                className="space-y-6"
+              >
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {pricingItems.map((item) => (
+                    <div
+                      key={item.label}
+                      className={`rounded-2xl border px-4 py-4 ${
+                        item.highlight
+                          ? "border-primary/30 bg-green-light/60"
+                          : "border-slate-100 bg-slate-50/70"
+                      }`}
+                    >
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                        {item.label}
+                      </p>
+                      <p className="mt-1.5 text-lg font-black text-[#101b36]">
+                        {item.value}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-100 bg-slate-50 p-4 sm:p-5">
+                  <p className="text-xs leading-5 text-slate-600 sm:text-sm">
+                    Final trip total including optional driver, insurance, and GST is calculated transparently on the booking page.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={booking}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-primary-dark sm:text-sm"
+                  >
+                    Reserve at {money(vehicle.price_per_day)}/day
+                    <ArrowRight size={15} aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* TAB 4: PICKUP & AVAILABILITY */}
+            {activeTab === "availability" && (
+              <div
+                role="tabpanel"
+                id="vehicle-panel-availability"
+                aria-labelledby="vehicle-tab-availability"
+              >
+                <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {availabilityItems.map((item) => (
+                    <div
+                      key={item.label}
+                      className="flex items-start gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 px-4 py-4"
+                    >
+                      <Clock3 size={17} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                      <div className="min-w-0">
+                        <dt className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          {item.label}
+                        </dt>
+                        <dd className="mt-1 text-sm font-extrabold text-[#101b36]">
+                          {item.value}
+                        </dd>
+                      </div>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            {/* TAB 5: TERMS & SAFETY */}
+            {activeTab === "policies" && (
+              <div
+                role="tabpanel"
+                id="vehicle-panel-policies"
+                aria-labelledby="vehicle-tab-policies"
+                className="space-y-6"
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-600 shadow-xs">
+                      <ShieldCheck size={20} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                        Insurance Status
+                      </p>
+                      <p className="mt-0.5 text-sm font-extrabold text-[#101b36]">
+                        {vehicle.insurance_status || "Active & Verified"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-primary shadow-xs">
+                      <Wrench size={20} aria-hidden="true" />
+                    </span>
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                        Maintenance Status
+                      </p>
+                      <p className="mt-0.5 text-sm font-extrabold text-[#101b36]">
+                        {vehicle.maintenance_status || "Up to date"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-3">
+                  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-5">
+                    <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#101b36]">
+                      <ClipboardList size={16} className="text-primary" aria-hidden="true" />
+                      Rental Terms
+                    </h3>
+                    <p className="mt-2 text-xs leading-6 text-slate-600 sm:text-sm">
+                      {vehicle.rental_terms || "Valid original driving licence and government ID are required at pickup. Fuel should match handover level upon return."}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-5">
+                    <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#101b36]">
+                      <CalendarDays size={16} className="text-primary" aria-hidden="true" />
+                      Cancellation Policy
+                    </h3>
+                    <p className="mt-2 text-xs leading-6 text-slate-600 sm:text-sm">
+                      {vehicle.cancellation_policy || "Contact our 24/7 support desk ahead of your pickup time to reschedule or cancel your reservation."}
+                    </p>
+                  </div>
+
+                  <div className="rounded-2xl border border-slate-100 bg-slate-50/70 p-5">
+                    <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#101b36]">
+                      <BadgeCheck size={16} className="text-primary" aria-hidden="true" />
+                      Driver &amp; Pickup Notes
+                    </h3>
+                    <p className="mt-2 text-xs leading-6 text-slate-600 sm:text-sm">
+                      {vehicle.additional_instructions || "Inspect the vehicle with our representative at handover. Refundable security deposits settle at vehicle return."}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
 
         <RelatedVehicles currentVehicle={vehicle} />
       </PageContainer>

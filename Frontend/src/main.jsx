@@ -58,6 +58,7 @@ const router = createBrowserRouter([
       { path: "/category/:category", element: <CarsAndRides /> },
       { path: "/category/*", element: <CarsAndRides /> },
       { path: "/rental-offers", element: <RentalOffers /> },
+      { path: "/offers", element: <RentalOffers /> },
       { path: "/combo", element: <RentalOffers /> },
       { path: "/reviews", element: <CustomerReviews fullPage /> },
       { path: "/about", element: <AboutUs /> },
