@@ -437,47 +437,7 @@ async function initializeDatabase(pool) {
   await initializeReviewsTable(pool);
   await initializeContactMessagesTable(pool);
   await initializeDriversTable(pool);
-  await initializeStoreTables(pool);
   await initializeExpenseTables(pool);
-}
-
-async function initializeStoreTables(pool) {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS cart_items (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-      user_id VARCHAR(255) NOT NULL,
-      product_id INT NOT NULL,
-      variant_color VARCHAR(120) NULL,
-      variant_size VARCHAR(120) NULL,
-      image VARCHAR(2048) NULL,
-      email VARCHAR(191) NULL,
-      price DECIMAL(12,2) NOT NULL DEFAULT 0,
-      total_price DECIMAL(12,2) NOT NULL DEFAULT 0,
-      quantity INT NOT NULL DEFAULT 1,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY cart_user_product_variant_unique (user_id, product_id, variant_color, variant_size),
-      KEY cart_user_index (user_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS wishlist_items (
-      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-      user_id VARCHAR(255) NOT NULL,
-      product_id INT NOT NULL,
-      variant_color VARCHAR(120) NULL,
-      variant_size VARCHAR(120) NULL,
-      image VARCHAR(2048) NULL,
-      email VARCHAR(191) NULL,
-      price DECIMAL(12,2) NOT NULL DEFAULT 0,
-      total_price DECIMAL(12,2) NOT NULL DEFAULT 0,
-      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-      UNIQUE KEY wishlist_user_product_variant_unique (user_id, product_id, variant_color, variant_size),
-      KEY wishlist_user_index (user_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
 }
 
 async function initializeDriversTable(pool) {
