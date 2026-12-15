@@ -39,6 +39,7 @@ function getVehicleName(vehicle) {
 
 function BookingPage() {
   const [searchParams] = useSearchParams();
+  const [carTypeFilter, setCarTypeFilter] = useState(() => searchParams.get("carType") || "");
   const [vehicles, setVehicles] = useState([]);
   const [loadingVehicles, setLoadingVehicles] = useState(true);
   const [step, setStep] = useState(0);
@@ -95,6 +96,17 @@ function BookingPage() {
   useEffect(() => () => {
     Object.values(previewUrls.current).forEach((url) => URL.revokeObjectURL(url));
   }, []);
+
+  const filteredVehicles = useMemo(() => {
+    const needle = carTypeFilter.trim().toLowerCase();
+    if (!needle) return vehicles;
+    const matches = vehicles.filter((item) => {
+      const cat = String(item.category || "").toLowerCase();
+      const type = String(item.vehicle_type || "").toLowerCase();
+      return cat === needle || type === needle || cat.includes(needle) || type.includes(needle);
+    });
+    return matches.length > 0 ? matches : vehicles;
+  }, [vehicles, carTypeFilter]);
 
   const vehicle = vehicles.find((item) => String(item.id) === String(form.vehicleId));
   const rentalDays = useMemo(() => {
@@ -360,10 +372,18 @@ function BookingPage() {
           {step === 0 && (
             <div className="space-y-6">
               <div><p className="text-xs font-bold uppercase tracking-widest text-amber-600">Step 1 of 4</p><h2 className="mt-1 text-2xl font-black text-[#101b36]">Choose your ride & trip</h2></div>
+              {carTypeFilter && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
+                  <span>Showing vehicles matching <strong className="font-extrabold">{carTypeFilter}</strong></span>
+                  <button type="button" onClick={() => setCarTypeFilter("")} className="font-bold text-primary-dark underline hover:text-primary">
+                    Show all vehicles
+                  </button>
+                </div>
+              )}
               <label className={labelClass}>Select vehicle
                 <select className={fieldClass} value={form.vehicleId} onChange={(event) => update("vehicleId", event.target.value)} disabled={loadingVehicles} required>
                   <option value="">{loadingVehicles ? "Loading available vehicles…" : "Choose a vehicle"}</option>
-                  {vehicles.map((item) => <option key={item.id} value={item.id}>{getVehicleName(item)} · {money(item.price_per_day)}/day</option>)}
+                  {filteredVehicles.map((item) => <option key={item.id} value={item.id}>{getVehicleName(item)} · {money(item.price_per_day)}/day</option>)}
                 </select>
               </label>
               {vehicle && (

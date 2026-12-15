@@ -60,26 +60,28 @@ function Hero() {
     <section
       aria-label="Featured travel offers"
       aria-roledescription="carousel"
-      className="relative isolate flex min-h-[820px] flex-col overflow-hidden bg-slate-950 text-white sm:min-h-[700px] lg:min-h-[640px]"
+      className="relative z-30 isolate flex min-h-[820px] flex-col bg-slate-950 text-white sm:min-h-[700px] lg:min-h-[640px]"
     >
-      {image ? (
-        <picture className="absolute inset-0 z-0">
-          {mobileImage && <source media="(max-width: 767px)" srcSet={mobileImage} />}
-          <img
-            src={image}
-            alt=""
-            className="h-full w-full object-cover"
-            onError={(event) => {
-              event.currentTarget.style.display = "none";
-            }}
-          />
-        </picture>
-      ) : null}
-      <div className="absolute inset-0 z-10 bg-gradient-to-r from-slate-950 via-slate-950/80 to-slate-950/25" />
-      <div className="absolute inset-0 z-10 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/10" />
-      {!image && (
-        <div className="absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_75%_35%,_rgba(26,167,40,0.28),_transparent_38%)]" />
-      )}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {image ? (
+          <picture className="absolute inset-0 z-0">
+            {mobileImage && <source media="(max-width: 767px)" srcSet={mobileImage} />}
+            <img
+              src={image}
+              alt=""
+              className="h-full w-full object-cover"
+              onError={(event) => {
+                event.currentTarget.style.display = "none";
+              }}
+            />
+          </picture>
+        ) : null}
+        <div className="absolute inset-0 z-10 bg-gradient-to-r from-slate-950 via-slate-950/80 to-slate-950/25" />
+        <div className="absolute inset-0 z-10 bg-gradient-to-t from-slate-950/70 via-transparent to-slate-950/10" />
+        {!image && (
+          <div className="absolute inset-0 z-10 bg-[radial-gradient(ellipse_at_75%_35%,_rgba(26,167,40,0.28),_transparent_38%)]" />
+        )}
+      </div>
 
       <PageContainer className="relative z-20 flex min-h-[460px] flex-1 items-center py-8 sm:min-h-[470px] lg:min-h-[480px]">
         <div className="max-w-3xl pb-10">

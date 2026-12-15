@@ -16,6 +16,7 @@ const exploreLinks = [
   { label: "Book a Ride", to: "/booking" },
   { label: "My Bookings", to: "/my-bookings" },
   { label: "Customer Reviews", to: "/reviews" },
+  { label: "Contact Us", to: "/contactus" },
   { label: "Terms & Conditions", to: "/terms" },
 ];
 

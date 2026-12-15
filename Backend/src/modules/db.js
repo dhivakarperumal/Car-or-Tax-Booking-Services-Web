@@ -299,6 +299,23 @@ async function initializeReviewsTable(pool) {
   `);
 }
 
+async function initializeContactMessagesTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS contact_messages (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      name VARCHAR(120) NOT NULL,
+      email VARCHAR(191) NOT NULL,
+      phone VARCHAR(32) NULL,
+      topic VARCHAR(64) NOT NULL DEFAULT 'General Inquiry',
+      booking_id VARCHAR(64) NULL,
+      subject VARCHAR(191) NOT NULL,
+      message TEXT NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY contact_messages_created_index (created_at)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+}
+
 async function initializeDatabase(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
@@ -390,6 +407,7 @@ async function initializeDatabase(pool) {
   await initializeVideosTable(pool);
   await initializeBookingsTable(pool);
   await initializeReviewsTable(pool);
+  await initializeContactMessagesTable(pool);
 }
 
 module.exports = { createPool, initializeDatabase };

@@ -1,6 +1,7 @@
-import { useRef, useState } from "react";
-import { CalendarDays, CarFront, ChevronDown, LoaderCircle, LocateFixed, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { CalendarDays, CarFront, Check, ChevronDown, LoaderCircle, LocateFixed, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import api from "../../api";
 
 function getToday() {
   const date = new Date();
@@ -77,13 +78,98 @@ function BookingSearchBar() {
   const navigate = useNavigate();
   const pickupDateRef = useRef(null);
   const returnDateRef = useRef(null);
+  const carTypeRef = useRef(null);
   const [pickupDate, setPickupDate] = useState("");
   const [returnDate, setReturnDate] = useState("");
   const [location, setLocation] = useState("");
   const [carType, setCarType] = useState("");
+  const [carTypeOpen, setCarTypeOpen] = useState(false);
+  const [carTypes, setCarTypes] = useState([]);
+  const [totalVehicles, setTotalVehicles] = useState(0);
+  const [typesLoading, setTypesLoading] = useState(true);
   const [pickupCoordinates, setPickupCoordinates] = useState(null);
   const [isLocating, setIsLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    Promise.allSettled([api.get("/categories"), api.get("/vehicles/public")])
+      .then(([categoriesResult, vehiclesResult]) => {
+        if (!active) return;
+
+        const categories = categoriesResult.status === "fulfilled" && Array.isArray(categoriesResult.value?.data)
+          ? categoriesResult.value.data
+          : [];
+        const vehicles = vehiclesResult.status === "fulfilled" && Array.isArray(vehiclesResult.value?.data)
+          ? vehiclesResult.value.data
+          : [];
+
+        const counts = new Map();
+        for (const vehicle of vehicles) {
+          const seenForVehicle = new Set();
+          for (const raw of [vehicle?.category, vehicle?.vehicle_type]) {
+            const label = typeof raw === "string" ? raw.trim() : "";
+            if (!label) continue;
+            const key = label.toLowerCase();
+            if (seenForVehicle.has(key)) continue;
+            seenForVehicle.add(key);
+            counts.set(key, {
+              label: counts.get(key)?.label || label,
+              count: (counts.get(key)?.count || 0) + 1,
+            });
+          }
+        }
+
+        const merged = new Map();
+        for (const category of categories) {
+          if (category?.status === "Inactive") continue;
+          const label = typeof category?.name === "string" ? category.name.trim() : "";
+          if (!label) continue;
+          const key = label.toLowerCase();
+          merged.set(key, {
+            label,
+            count: counts.get(key)?.count ?? null,
+          });
+        }
+
+        for (const [key, entry] of counts.entries()) {
+          if (!merged.has(key)) {
+            merged.set(key, entry);
+          }
+        }
+
+        setCarTypes([...merged.values()]);
+        setTotalVehicles(vehicles.length);
+      })
+      .finally(() => {
+        if (active) setTypesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!carTypeOpen) return undefined;
+
+    const handleClickOutside = (event) => {
+      if (carTypeRef.current && !carTypeRef.current.contains(event.target)) {
+        setCarTypeOpen(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setCarTypeOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [carTypeOpen]);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -264,36 +350,110 @@ function BookingSearchBar() {
           </label>
         </div>
 
-        {/* Car Type */}
-        <label className={`${fieldCardClass} cursor-pointer sm:col-span-2 lg:col-span-1`}>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-light text-primary">
-            <CarFront size={18} aria-hidden="true" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Car Type
+        {/* Car Type (API-driven custom dropdown) */}
+        <div ref={carTypeRef} className="relative sm:col-span-2 lg:col-span-1">
+          <button
+            type="button"
+            onClick={() => setCarTypeOpen((open) => !open)}
+            aria-haspopup="listbox"
+            aria-expanded={carTypeOpen}
+            className={`${fieldCardClass} w-full cursor-pointer text-left ${
+              carTypeOpen ? "border-primary bg-white ring-4 ring-primary/10" : ""
+            }`}
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-green-light text-primary">
+              <CarFront size={18} aria-hidden="true" />
             </span>
-            <span className="relative mt-0.5 flex items-center">
-              <select
-                name="carType"
-                value={carType}
-                onChange={(event) => setCarType(event.target.value)}
-                className="w-full min-w-0 appearance-none bg-transparent pr-6 text-sm font-bold text-slate-800 outline-none cursor-pointer"
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                Car Type
+              </span>
+              <span className="mt-0.5 block truncate text-sm font-bold text-slate-800">
+                {carType || (typesLoading ? "Loading types…" : "All Types")}
+              </span>
+            </span>
+            <ChevronDown
+              size={17}
+              aria-hidden="true"
+              className={`shrink-0 text-slate-400 transition-transform duration-200 group-hover:text-primary ${
+                carTypeOpen ? "rotate-180 text-primary" : ""
+              }`}
+            />
+          </button>
+
+          {carTypeOpen && (
+            <div
+              role="listbox"
+              aria-label="Car types"
+              className="absolute left-0 right-0 top-full z-50 mt-2 max-h-64 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-[0_20px_50px_rgba(15,23,42,0.18)] ring-1 ring-slate-950/5"
+            >
+              <button
+                type="button"
+                role="option"
+                aria-selected={carType === ""}
+                onClick={() => {
+                  setCarType("");
+                  setCarTypeOpen(false);
+                }}
+                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm transition ${
+                  carType === ""
+                    ? "bg-green-light font-bold text-primary-dark"
+                    : "font-semibold text-slate-700 hover:bg-slate-50 hover:text-primary"
+                }`}
               >
-                <option value="">All Types</option>
-                <option value="Hatchback">Hatchback</option>
-                <option value="Sedan">Sedan</option>
-                <option value="SUV">SUV</option>
-                <option value="Luxury">Luxury</option>
-              </select>
-              <ChevronDown
-                size={16}
-                aria-hidden="true"
-                className="pointer-events-none absolute right-0 text-slate-400 transition group-hover:text-primary"
-              />
-            </span>
-          </span>
-        </label>
+                <span className="truncate">All Types</span>
+                <span className="flex shrink-0 items-center gap-2">
+                  {totalVehicles > 0 && (
+                    <span className="rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-bold text-slate-500">
+                      {totalVehicles}
+                    </span>
+                  )}
+                  {carType === "" && <Check size={15} className="text-primary" aria-hidden="true" />}
+                </span>
+              </button>
+
+              {typesLoading ? (
+                <div className="flex items-center gap-2 px-3 py-3 text-xs font-medium text-slate-400">
+                  <LoaderCircle size={14} className="animate-spin text-primary" aria-hidden="true" />
+                  Loading car types…
+                </div>
+              ) : carTypes.length === 0 ? (
+                <p className="px-3 py-2.5 text-xs text-slate-400">No extra categories found</p>
+              ) : (
+                carTypes.map((item) => {
+                  const isSelected = carType.toLowerCase() === item.label.toLowerCase();
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        setCarType(item.label);
+                        setCarTypeOpen(false);
+                      }}
+                      className={`mt-0.5 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm transition ${
+                        isSelected
+                          ? "bg-green-light font-bold text-primary-dark"
+                          : "font-semibold text-slate-700 hover:bg-slate-50 hover:text-primary"
+                      }`}
+                    >
+                      <span className="truncate">{item.label}</span>
+                      <span className="flex shrink-0 items-center gap-2">
+                        {item.count !== null && (
+                          <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">
+                            {item.count}
+                          </span>
+                        )}
+                        {isSelected && <Check size={15} className="text-primary" aria-hidden="true" />}
+                      </span>
+                    </button>
+                  );
+                })
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Submit CTA */}
         <button
