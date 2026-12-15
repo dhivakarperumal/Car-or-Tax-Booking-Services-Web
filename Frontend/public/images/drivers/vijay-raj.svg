@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Vijay Raj - Luxury Car Driver">
+  <defs>
+    <linearGradient id="bg-vr" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071915"/>
+      <stop offset="55%" stop-color="#003B31"/>
+      <stop offset="100%" stop-color="#0F5A4E"/>
+    </linearGradient>
+    <radialGradient id="glow-vr" cx="50%" cy="32%" r="55%">
+      <stop offset="0%" stop-color="#D4A017" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#002F28" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="suit-vr" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#0B1120"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg-vr)"/>
+  <rect width="600" height="600" fill="url(#glow-vr)"/>
+  <!-- Subtle Luxury SUV Silhouette -->
+  <path d="M55 430 L125 360 L345 352 L440 392 L545 408 L555 470 L45 470 Z" fill="#04120F" opacity="0.55"/>
+  <circle cx="165" cy="465" r="36" fill="#0B1916" opacity="0.65"/>
+  <circle cx="435" cy="465" r="36" fill="#0B1916" opacity="0.65"/>
+  <!-- Shoulders & Executive Suit -->
+  <path d="M120 600 C130 455 185 405 300 405 C415 405 470 455 480 600 Z" fill="url(#suit-vr)"/>
+  <!-- Shirt & Tie -->
+  <polygon points="255,405 345,405 300,520" fill="#F8FAFC"/>
+  <polygon points="289,418 311,418 306,515 300,530 294,515" fill="#D4A017"/>
+  <!-- Lapels -->
+  <polygon points="255,405 220,455 272,540" fill="#0F172A"/>
+  <polygon points="345,405 380,455 328,540" fill="#0F172A"/>
+  <!-- Neck -->
+  <rect x="268" y="342" width="64" height="72" rx="22" fill="#B87D56"/>
+  <ellipse cx="300" cy="368" rx="34" ry="18" fill="#9E6541" opacity="0.45"/>
+  <!-- Ears -->
+  <ellipse cx="226" cy="268" rx="14" ry="24" fill="#B87D56"/>
+  <ellipse cx="374" cy="268" rx="14" ry="24" fill="#B87D56"/>
+  <!-- Head -->
+  <rect x="228" y="168" width="144" height="192" rx="68" fill="#C68B63"/>
+  <!-- Hair -->
+  <path d="M225 250 C222 172 260 142 302 142 C348 142 378 175 375 248 C365 208 338 190 300 192 C264 194 236 208 225 250 Z" fill="#171717"/>
+  <!-- Eyebrows -->
+  <path d="M252 242 Q268 234 284 241" stroke="#1E1B18" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+  <path d="M316 241 Q332 234 348 242" stroke="#1E1B18" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+  <!-- Eyes -->
+  <circle cx="268" cy="260" r="7" fill="#1E1B18"/>
+  <circle cx="332" cy="260" r="7" fill="#1E1B18"/>
+  <circle cx="270" cy="258" r="2" fill="#FFFFFF"/>
+  <circle cx="334" cy="258" r="2" fill="#FFFFFF"/>
+  <!-- Nose -->
+  <path d="M300 256 L295 292 Q300 298 308 293" stroke="#9C6442" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <!-- Beard & Smile -->
+  <path d="M236 294 C242 346 270 364 300 364 C330 364 358 346 364 294 C350 315 330 326 300 326 C270 326 250 315 236 294 Z" fill="#1F2421" opacity="0.88"/>
+  <path d="M276 314 Q300 330 324 314" stroke="#F8FAFC" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+</svg>

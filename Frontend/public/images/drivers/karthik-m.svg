@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Karthik M - City Travel Driver">
+  <defs>
+    <linearGradient id="bg-km" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06211B"/>
+      <stop offset="55%" stop-color="#004D40"/>
+      <stop offset="100%" stop-color="#0F766E"/>
+    </linearGradient>
+    <radialGradient id="glow-km" cx="50%" cy="30%" r="52%">
+      <stop offset="0%" stop-color="#2ADB79" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#002F28" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="shirt-km" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0F3D34"/>
+      <stop offset="100%" stop-color="#07251F"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg-km)"/>
+  <rect width="600" height="600" fill="url(#glow-km)"/>
+  <!-- City Sedan Silhouette -->
+  <path d="M70 438 L155 376 L355 372 L455 408 L540 422 L548 475 L58 475 Z" fill="#031712" opacity="0.5"/>
+  <!-- Smart Uniform Collar Shirt -->
+  <path d="M122 600 C134 456 192 408 300 408 C408 408 466 456 478 600 Z" fill="url(#shirt-km)"/>
+  <polygon points="244,408 300,452 268,472" fill="#1AA728"/>
+  <polygon points="356,408 300,452 332,472" fill="#1AA728"/>
+  <rect x="294" y="452" width="12" height="148" fill="#041914" opacity="0.65"/>
+  <circle cx="300" cy="488" r="3.5" fill="#F5C45E"/>
+  <circle cx="300" cy="526" r="3.5" fill="#F5C45E"/>
+  <!-- Neck -->
+  <rect x="268" y="344" width="64" height="72" rx="22" fill="#BF825A"/>
+  <!-- Ears -->
+  <ellipse cx="226" cy="268" rx="14" ry="23" fill="#BF825A"/>
+  <ellipse cx="374" cy="268" rx="14" ry="23" fill="#BF825A"/>
+  <!-- Head -->
+  <rect x="228" y="168" width="144" height="190" rx="68" fill="#CC9068"/>
+  <!-- Hair -->
+  <path d="M226 244 C224 166 265 138 302 140 C346 142 376 172 374 244 C358 202 334 186 298 188 C262 190 240 206 226 244 Z" fill="#161616"/>
+  <!-- Eyebrows -->
+  <path d="M252 242 Q268 235 284 242" stroke="#18181B" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M316 242 Q332 235 348 242" stroke="#18181B" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <!-- Eyes -->
+  <circle cx="268" cy="260" r="6.8" fill="#18181B"/>
+  <circle cx="332" cy="260" r="6.8" fill="#18181B"/>
+  <circle cx="270" cy="258" r="2" fill="#FFFFFF"/>
+  <circle cx="334" cy="258" r="2" fill="#FFFFFF"/>
+  <!-- Nose -->
+  <path d="M300 256 L295 291 Q300 297 308 292" stroke="#A36946" stroke-width="3.5" stroke-linecap="round" fill="none"/>
+  <!-- Mustache & Smile -->
+  <path d="M276 306 Q300 298 324 306" stroke="#1C1917" stroke-width="6.5" stroke-linecap="round" fill="none"/>
+  <path d="M274 318 Q300 335 326 318" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" fill="none"/>
+</svg>

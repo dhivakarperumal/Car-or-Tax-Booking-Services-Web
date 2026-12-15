@@ -39,6 +39,8 @@ function getVehicleName(vehicle) {
 
 function BookingPage() {
   const [searchParams] = useSearchParams();
+  const requestedDriverId = searchParams.get("driverId") || "";
+  const requestedDriverName = searchParams.get("driverName") || "";
   const [carTypeFilter, setCarTypeFilter] = useState(
     () => searchParams.get("carType") || searchParams.get("category") || "",
   );
@@ -69,11 +71,13 @@ function BookingPage() {
     city: "",
     state: "",
     pinCode: "",
-    driveMode: "self_drive",
+    driveMode: requestedDriverName ? "with_driver" : "self_drive",
     additionalDriver: false,
     insurance: true,
     accessories: [],
-    specialRequirements: "",
+    specialRequirements: requestedDriverName
+      ? `Requested Chauffeur: ${requestedDriverName}${requestedDriverId ? ` (${requestedDriverId})` : ""}`
+      : "",
     notes: "",
     paymentMethod: "pay_at_pickup",
   });
@@ -374,6 +378,20 @@ function BookingPage() {
           {step === 0 && (
             <div className="space-y-6">
               <div><p className="text-xs font-bold uppercase tracking-widest text-amber-600">Step 1 of 4</p><h2 className="mt-1 text-2xl font-black text-[#101b36]">Choose your ride & trip</h2></div>
+              {requestedDriverName && (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-900">
+                  <span>
+                    Preselected Chauffeur:{" "}
+                    <strong className="font-extrabold">
+                      {requestedDriverName}{requestedDriverId ? ` (${requestedDriverId})` : ""}
+                    </strong>
+                    {" · "}Chauffeur mode enabled
+                  </span>
+                  <Link to="/drivers" className="font-bold text-primary-dark underline hover:text-primary">
+                    Change driver
+                  </Link>
+                </div>
+              )}
               {carTypeFilter && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800">
                   <span>Showing vehicles matching <strong className="font-extrabold">{carTypeFilter}</strong></span>

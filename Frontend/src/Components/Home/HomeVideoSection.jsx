@@ -75,11 +75,31 @@ function HomeVideoSection() {
 
   useEffect(() => {
     mountedRef.current = true;
-    void loadVideos();
+    api.get("/videos/public")
+      .then(({ data }) => {
+        if (!Array.isArray(data)) {
+          throw new Error("The video API returned an invalid response.");
+        }
+        if (mountedRef.current) {
+          setVideos(data);
+          setActiveIndex(0);
+          setIsPlaying(false);
+          setFailedThumbnails({});
+          setLoadError(false);
+        }
+      })
+      .catch((error) => {
+        console.error("Could not load home page videos:", error);
+        if (mountedRef.current) setLoadError(true);
+      })
+      .finally(() => {
+        if (mountedRef.current) setLoading(false);
+      });
+
     return () => {
       mountedRef.current = false;
     };
-  }, [loadVideos]);
+  }, []);
 
   const handleRetry = () => {
     setLoading(true);
