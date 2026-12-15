@@ -39,7 +39,9 @@ function getVehicleName(vehicle) {
 
 function BookingPage() {
   const [searchParams] = useSearchParams();
-  const [carTypeFilter, setCarTypeFilter] = useState(() => searchParams.get("carType") || "");
+  const [carTypeFilter, setCarTypeFilter] = useState(
+    () => searchParams.get("carType") || searchParams.get("category") || "",
+  );
   const [vehicles, setVehicles] = useState([]);
   const [loadingVehicles, setLoadingVehicles] = useState(true);
   const [step, setStep] = useState(0);

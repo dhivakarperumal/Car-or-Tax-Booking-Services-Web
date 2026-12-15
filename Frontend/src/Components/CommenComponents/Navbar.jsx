@@ -69,7 +69,12 @@ const Navbar = () => {
     const fetchCategories = async () => {
       try {
         const res = await api.get("/categories");
-        setCategories(res.data);
+        const list = Array.isArray(res.data)
+          ? res.data.filter(
+              (cat) => cat?.status !== "Inactive" && typeof cat?.name === "string" && cat.name.trim(),
+            )
+          : [];
+        setCategories(list);
       } catch (error) {
         console.error(error);
       }
@@ -156,8 +161,8 @@ const Navbar = () => {
                 <div className="absolute left-0 top-full z-50 mt-2 max-h-80 w-56 overflow-y-auto rounded-xl border border-green-soft bg-white py-2 shadow-xl">
                   {categories.map((cat) => (
                     <NavLink
-                      key={cat.id}
-                      to={`/category/${cat.slug || cat.name}`}
+                      key={cat.id || cat.catId || cat.name}
+                      to={`/category/${encodeURIComponent(cat.slug || cat.name)}`}
                       onClick={() => setCategoryMenu(false)}
                       className={({ isActive }) =>
                         `block px-4 py-2.5 text-sm transition-colors ${
@@ -450,8 +455,8 @@ const Navbar = () => {
                   {categories.map((cat) => (
 
                     <NavLink
-                      key={cat.id}
-                      to={`/category/${cat.slug || cat.name}`}
+                      key={cat.id || cat.catId || cat.name}
+                      to={`/category/${encodeURIComponent(cat.slug || cat.name)}`}
                       onClick={() => setMobileMenu(false)}
                       className={({ isActive }) =>
                         `flex items-center justify-between px-4 py-3 rounded-lg text-sm transition

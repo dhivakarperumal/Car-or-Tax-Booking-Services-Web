@@ -15,9 +15,19 @@ import PageHeader from "../CommenComponents/PageHeader";
 import VehicleCard from "./VehicleCard";
 
 const normalize = (value) => String(value || "").trim().toLowerCase();
+const slugify = (value) => normalize(value).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+function safeDecode(value) {
+  if (!value) return "";
+  try {
+    return decodeURIComponent(value).trim();
+  } catch {
+    return String(value).trim();
+  }
+}
 
 function CarsAndRides() {
-  const { category: routeCategory } = useParams();
+  const { category: routeCategory, "*": wildcardCategory } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -32,7 +42,9 @@ function CarsAndRides() {
   const [sortBy, setSortBy] = useState("featured");
 
   const searchQuery = searchParams.get("search") || "";
-  const decodedRouteCategory = routeCategory ? decodeURIComponent(routeCategory).trim() : "";
+  const categoryQueryParam = searchParams.get("category") || "";
+  const rawRouteCategory = routeCategory || wildcardCategory || categoryQueryParam;
+  const decodedRouteCategory = safeDecode(rawRouteCategory);
 
   useEffect(() => {
     let active = true;
@@ -76,18 +88,25 @@ function CarsAndRides() {
     for (const cat of apiCategories) {
       const label = cat.name.trim();
       const key = label.toLowerCase();
-      map.set(key, { label, slug: cat.slug || label, count: 0 });
+      map.set(key, {
+        label,
+        slug: cat.slug || label,
+        catId: cat.catId || "",
+        description: typeof cat.description === "string" ? cat.description.trim() : "",
+        count: 0,
+      });
     }
 
     for (const vehicle of vehicles) {
       const label = typeof vehicle?.category === "string" ? vehicle.category.trim() : "";
       if (!label) continue;
       const key = label.toLowerCase();
-      const existing = map.get(key);
+      const slugKey = slugify(label);
+      const existing = map.get(key) || [...map.values()].find((item) => slugify(item.label) === slugKey || normalize(item.catId) === key);
       if (existing) {
         existing.count += 1;
       } else {
-        map.set(key, { label, slug: label, count: 1 });
+        map.set(key, { label, slug: label, catId: "", description: "", count: 1 });
       }
     }
 
@@ -97,10 +116,15 @@ function CarsAndRides() {
   const activeCategoryObj = useMemo(() => {
     if (!decodedRouteCategory) return null;
     const needle = decodedRouteCategory.toLowerCase();
+    const needleSlug = slugify(decodedRouteCategory);
     return (
       categoryOptions.find(
-        (cat) => cat.label.toLowerCase() === needle || String(cat.slug || "").toLowerCase() === needle,
-      ) || { label: decodedRouteCategory, slug: decodedRouteCategory, count: 0 }
+        (cat) =>
+          cat.label.toLowerCase() === needle
+          || String(cat.slug || "").toLowerCase() === needle
+          || String(cat.catId || "").toLowerCase() === needle
+          || (needleSlug && slugify(cat.label) === needleSlug),
+      ) || { label: decodedRouteCategory, slug: decodedRouteCategory, catId: "", description: "", count: 0 }
     );
   }, [decodedRouteCategory, categoryOptions]);
 
@@ -124,18 +148,25 @@ function CarsAndRides() {
 
   const filteredVehicles = useMemo(() => {
     const query = normalize(searchQuery);
-    const activeCatLabel = normalize(activeCategoryObj?.label);
-    const activeCatSlug = normalize(activeCategoryObj?.slug);
 
     const matched = vehicles.filter((vehicle) => {
       if (activeCategoryObj) {
+        const activeKeys = new Set(
+          [
+            normalize(activeCategoryObj.label),
+            normalize(activeCategoryObj.slug),
+            normalize(activeCategoryObj.catId),
+            slugify(activeCategoryObj.label),
+            slugify(activeCategoryObj.slug),
+          ].filter(Boolean),
+        );
         const vehicleCat = normalize(vehicle.category);
         const vehicleType = normalize(vehicle.vehicle_type);
         const matchesCat =
-          vehicleCat === activeCatLabel
-          || vehicleCat === activeCatSlug
-          || vehicleType === activeCatLabel
-          || vehicleType === activeCatSlug;
+          activeKeys.has(vehicleCat)
+          || activeKeys.has(vehicleType)
+          || activeKeys.has(slugify(vehicle.category))
+          || activeKeys.has(slugify(vehicle.vehicle_type));
         if (!matchesCat) return false;
       }
 
@@ -248,7 +279,8 @@ function CarsAndRides() {
         badge={activeCategoryObj ? "Category Fleet" : "Complete DriveNow Fleet"}
         subtitle={
           activeCategoryObj
-            ? `Explore all available ${activeCategoryObj.label} vehicles with transparent daily rates and instant booking.`
+            ? activeCategoryObj.description
+              || `Explore all available ${activeCategoryObj.label} vehicles with transparent daily rates and instant booking.`
             : "Browse every available car, SUV, luxury sedan, and city ride—filter by category, fuel type, or transmission."
         }
         breadcrumbs={breadcrumbs}
