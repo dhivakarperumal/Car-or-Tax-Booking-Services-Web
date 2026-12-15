@@ -42,6 +42,7 @@ function CarsAndRides() {
   const [sortBy, setSortBy] = useState("featured");
 
   const searchQuery = searchParams.get("search") || "";
+  const destinationQuery = searchParams.get("destination") || "";
   const categoryQueryParam = searchParams.get("category") || "";
   const rawRouteCategory = routeCategory || wildcardCategory || categoryQueryParam;
   const decodedRouteCategory = safeDecode(rawRouteCategory);
@@ -182,6 +183,19 @@ function CarsAndRides() {
         return false;
       }
 
+      if (destinationQuery.trim()) {
+        const destNeedle = normalize(destinationQuery);
+        const locationFields = [
+          vehicle.vehicle_location,
+          vehicle.pickup_location,
+          vehicle.dropoff_location,
+        ]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!locationFields.includes(destNeedle)) return false;
+      }
+
       if (query) {
         const haystack = [
           vehicle.name,
@@ -193,6 +207,8 @@ function CarsAndRides() {
           vehicle.fuel_type,
           vehicle.transmission,
           vehicle.vehicle_location,
+          vehicle.pickup_location,
+          vehicle.dropoff_location,
         ]
           .filter(Boolean)
           .join(" ")
@@ -222,10 +238,11 @@ function CarsAndRides() {
         || Number(b.booking_count || 0) - Number(a.booking_count || 0)
       );
     });
-  }, [vehicles, activeCategoryObj, fuelFilter, transmissionFilter, offersOnly, searchQuery, sortBy]);
+  }, [vehicles, activeCategoryObj, fuelFilter, transmissionFilter, offersOnly, destinationQuery, searchQuery, sortBy]);
 
   const hasActiveFilters = Boolean(
     activeCategoryObj
+    || destinationQuery.trim()
     || searchQuery.trim()
     || fuelFilter !== "All"
     || transmissionFilter !== "All"
@@ -260,13 +277,23 @@ function CarsAndRides() {
     navigate("/shop");
   };
 
-  const pageTitle = activeCategoryObj ? activeCategoryObj.label : "Cars & Rides";
+  const pageTitle = activeCategoryObj
+    ? activeCategoryObj.label
+    : destinationQuery.trim()
+      ? `Cars in ${destinationQuery.trim()}`
+      : "Cars & Rides";
   const breadcrumbs = activeCategoryObj
     ? [
         { label: "Home", to: "/" },
         { label: "Cars & Rides", to: "/shop" },
         { label: activeCategoryObj.label },
       ]
+    : destinationQuery.trim()
+      ? [
+          { label: "Home", to: "/" },
+          { label: "Cars & Rides", to: "/shop" },
+          { label: destinationQuery.trim() },
+        ]
     : [
         { label: "Home", to: "/" },
         { label: "Cars & Rides" },
@@ -276,12 +303,20 @@ function CarsAndRides() {
     <main className="min-h-screen bg-[#f7f9fb] pb-16">
       <PageHeader
         title={pageTitle}
-        badge={activeCategoryObj ? "Category Fleet" : "Complete DriveNow Fleet"}
+        badge={
+          activeCategoryObj
+            ? "Category Fleet"
+            : destinationQuery.trim()
+              ? "Destination Fleet"
+              : "Complete DriveNow Fleet"
+        }
         subtitle={
           activeCategoryObj
             ? activeCategoryObj.description
               || `Explore all available ${activeCategoryObj.label} vehicles with transparent daily rates and instant booking.`
-            : "Browse every available car, SUV, luxury sedan, and city ride—filter by category, fuel type, or transmission."
+            : destinationQuery.trim()
+              ? `Explore verified cars and taxi rides available around ${destinationQuery.trim()}.`
+              : "Browse every available car, SUV, luxury sedan, and city ride—filter by category, fuel type, or transmission."
         }
         breadcrumbs={breadcrumbs}
         meta={[
@@ -412,6 +447,21 @@ function CarsAndRides() {
                   </button>
                 );
               })}
+
+              {destinationQuery.trim() && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = new URLSearchParams(searchParams);
+                    next.delete("destination");
+                    setSearchParams(next, { replace: true });
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-green-light px-3 py-1.5 text-xs font-bold text-primary-dark transition hover:bg-primary hover:text-white"
+                >
+                  <span>Destination: {destinationQuery.trim()}</span>
+                  <X size={13} aria-hidden="true" />
+                </button>
+              )}
 
               <button
                 type="button"

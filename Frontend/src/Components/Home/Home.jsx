@@ -7,6 +7,7 @@ import HomeVehicleShowcase from "./HomeVehicleShowcase";
 import HomeCategoriesSection from "./HomeCategoriesSection";
 import HomeVideoSection from "./HomeVideoSection";
 import OfferBanner from "./OfferBanner";
+import PopularDestinations from "./PopularDestinations";
 import ServicesSection from "./ServicesSection";
 import HowItWorksSection from "./HowItWorksSection";
 import CustomerReviews from "../Reviews/CustomerReviews";
@@ -50,6 +51,7 @@ const Home = () => {
       <Hero />
       <HomeCategoriesSection />
       <HomeVehicleShowcase offerBanners={offerBanners} bannersLoading={bannersLoading} />
+      <PopularDestinations />
       <HowItWorksSection />
       <ServicesSection />
       <OfferBanner

@@ -4,7 +4,7 @@ function AuthHero() {
   return (
     <section className="relative h-[250px] shrink-0 overflow-hidden bg-dark sm:h-[290px] lg:h-screen lg:w-[64%]">
       <img
-        src="/images/loginbanner.png"
+        src="/images/pagehead.png"
         alt=""
         className="absolute inset-0 h-full w-full object-cover object-[18%_center] lg:object-[18%_center]"
       />
