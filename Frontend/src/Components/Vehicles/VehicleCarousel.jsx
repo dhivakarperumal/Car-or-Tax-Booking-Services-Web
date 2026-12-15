@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import VehicleCard from "./VehicleCard";
 
-function VehicleCarousel({ vehicles, loading, error, emptyMessage, sectionLabel, expanded, badgeLabel }) {
+function VehicleCarousel({ vehicles, loading, error, emptyMessage, sectionLabel, expanded, badgeLabel, limit = 8 }) {
   const carouselRef = useRef(null);
   const [paused, setPaused] = useState(false);
-  const shownVehicles = expanded ? vehicles : vehicles.slice(0, 8);
+  const shownVehicles = expanded || !limit ? vehicles : vehicles.slice(0, limit);
 
   const scroll = (direction) => {
     const carousel = carouselRef.current;

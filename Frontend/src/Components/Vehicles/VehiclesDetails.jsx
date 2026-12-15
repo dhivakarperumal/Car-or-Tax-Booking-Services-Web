@@ -7,6 +7,7 @@ import {
 import api from "../../api";
 import PageContainer from "../CommenComponents/PageContainer";
 import PageHeader from "../CommenComponents/PageHeader";
+import RelatedVehicles from "./RelatedVehicles";
 import { resolveMediaUrl } from "../../utils/media";
 
 const money = (value) => new Intl.NumberFormat("en-IN", {
@@ -66,7 +67,11 @@ function VehiclesDetails() {
   if (loading) {
     return (
       <>
-        <PageHeader title="Vehicle Details" />
+        <PageHeader
+          title="Vehicle Details"
+          badge="Loading"
+          subtitle="Fetching vehicle specifications and availability."
+        />
         <main className="min-h-[65vh] bg-background py-12">
           <PageContainer>
             <div role="status" className="grid gap-8 lg:grid-cols-2">
@@ -87,7 +92,11 @@ function VehiclesDetails() {
   if (error || !vehicle) {
     return (
       <>
-        <PageHeader title="Vehicle Details" />
+        <PageHeader
+          title="Vehicle Details"
+          badge="Unavailable"
+          subtitle="This vehicle could not be loaded right now."
+        />
         <main className="min-h-[65vh] bg-background py-16">
           <PageContainer>
             <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
@@ -103,6 +112,16 @@ function VehiclesDetails() {
   }
 
   const currentImage = images[activeImage]?.src || images[0]?.src;
+  const vehicleSubtitle = [vehicle.brand, vehicle.model, vehicle.variant].filter(Boolean).join(" · ");
+  const headerSubtitle = vehicle.short_description
+    || (vehicle.name && vehicleSubtitle && vehicle.name !== vehicleSubtitle ? vehicleSubtitle : "")
+    || "Explore full specifications, rental pricing, and instant booking options.";
+  const headerMeta = [
+    vehicle.fuel_type ? { label: vehicle.fuel_type, icon: Fuel } : null,
+    vehicle.transmission ? { label: vehicle.transmission, icon: CarFront } : null,
+    vehicle.seating_capacity ? { label: `${vehicle.seating_capacity} seats`, icon: UsersRound } : null,
+    vehicle.vehicle_location ? { label: vehicle.vehicle_location, icon: MapPin } : null,
+  ].filter(Boolean);
   const specifications = [
     { label: "Fuel type", value: vehicle.fuel_type, icon: Fuel },
     { label: "Transmission", value: vehicle.transmission, icon: CarFront },
@@ -114,7 +133,17 @@ function VehiclesDetails() {
 
   return (
     <>
-      <PageHeader title={name} />
+      <PageHeader
+        title={name}
+        badge={vehicle.category || "Rental vehicle"}
+        subtitle={headerSubtitle}
+        breadcrumbs={[
+          { label: "Home", to: "/" },
+          { label: "Vehicles" },
+          { label: name },
+        ]}
+        meta={headerMeta}
+      />
       <main className="min-h-screen bg-[#f7f9fb] pb-16">
       <PageContainer className="pt-6 sm:pt-10">
         <div className="grid gap-7 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] lg:gap-10">
@@ -144,7 +173,7 @@ function VehiclesDetails() {
               {vehicle.featured && <span className="rounded-full bg-amber-100 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-800">Featured vehicle</span>}
               <span className="rounded-full bg-emerald-50 px-3 py-1 text-[10px] font-extrabold uppercase tracking-wide text-emerald-700">Ready to book</span>
             </div>
-            <h1 className="mt-4 text-3xl font-black tracking-tight text-[#101b36] sm:text-4xl">{name}</h1>
+            <h2 className="mt-4 text-3xl font-black tracking-tight text-[#101b36] sm:text-4xl">{name}</h2>
             <p className="mt-2 text-sm font-medium text-slate-500">{[vehicle.brand, vehicle.model, vehicle.variant].filter(Boolean).join(" · ")}</p>
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600">
               <span className="inline-flex items-center gap-1.5"><Star size={16} className={hasRating ? "fill-amber-400 text-amber-400" : "text-slate-300"} />{hasRating ? `${rating.toFixed(1)} rating` : "Not yet rated"}</span>
@@ -188,6 +217,8 @@ function VehiclesDetails() {
             </ul>
           </section>
         )}
+
+        <RelatedVehicles currentVehicle={vehicle} />
       </PageContainer>
       </main>
     </>
