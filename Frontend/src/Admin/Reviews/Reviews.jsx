@@ -23,11 +23,22 @@ function Reviews() {
   const [activeReply, setActiveReply] = useState(null);
   const [reply, setReply] = useState("");
   const [addReviewOpen, setAddReviewOpen] = useState(false);
+  const [reviewMode, setReviewMode] = useState("manual");
   const [eligibleBookings, setEligibleBookings] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
   const [loadingEligibleBookings, setLoadingEligibleBookings] = useState(false);
-  const [addReviewError, setAddReviewError] = useState("");
   const [submittingReview, setSubmittingReview] = useState(false);
-  const [newReview, setNewReview] = useState({ booking_id: "", rating: 5, title: "", content: "" });
+  const [newReview, setNewReview] = useState({
+    booking_id: "",
+    customer_name: "",
+    customer_email: "",
+    customer_location: "",
+    vehicle_name: "",
+    rating: 5,
+    status: "Published",
+    title: "",
+    content: "",
+  });
 
   const fetchReviews = useCallback(async (requestedPage) => {
     setLoading(true);
@@ -97,17 +108,43 @@ function Reviews() {
   const openAddReview = async () => {
     setAddReviewOpen(true);
     setLoadingEligibleBookings(true);
-    setAddReviewError("");
     try {
-      const { data } = await api.get("/reviews/admin/eligible-bookings");
-      if (!Array.isArray(data)) {
-        throw new Error("The eligible bookings API returned an invalid response.");
-      }
-      setEligibleBookings(data);
-      setNewReview({ booking_id: data[0]?.booking_id || "", rating: 5, title: "", content: "" });
+      const [bookingsRes, vehiclesRes] = await Promise.allSettled([
+        api.get("/reviews/admin/eligible-bookings"),
+        api.get("/vehicles/public"),
+      ]);
+
+      const loadedBookings =
+        bookingsRes.status === "fulfilled" && Array.isArray(bookingsRes.value.data)
+          ? bookingsRes.value.data
+          : [];
+      const loadedVehicles =
+        vehiclesRes.status === "fulfilled" && Array.isArray(vehiclesRes.value.data)
+          ? vehiclesRes.value.data
+          : [];
+
+      const firstVehicle = loadedVehicles[0]
+        ? loadedVehicles[0].name ||
+          [loadedVehicles[0].brand, loadedVehicles[0].model].filter(Boolean).join(" ")
+        : "";
+
+      setEligibleBookings(loadedBookings);
+      setVehicles(loadedVehicles);
+      setReviewMode(loadedBookings.length > 0 ? "booking" : "manual");
+      setNewReview({
+        booking_id: loadedBookings[0]?.booking_id || "",
+        customer_name: "",
+        customer_email: "",
+        customer_location: "",
+        vehicle_name: firstVehicle,
+        rating: 5,
+        status: "Published",
+        title: "",
+        content: "",
+      });
     } catch (error) {
-      console.error("Could not load eligible bookings for a new review:", error);
-      setAddReviewError(error.response?.data?.message || "Could not load completed bookings.");
+      console.error("Could not initialize add review modal:", error);
+      setReviewMode("manual");
     } finally {
       setLoadingEligibleBookings(false);
     }
@@ -115,14 +152,45 @@ function Reviews() {
 
   const submitNewReview = async (event) => {
     event.preventDefault();
+    if (reviewMode === "booking" && !newReview.booking_id) {
+      toast.error("Choose a booking or switch to Direct Customer Review.");
+      return;
+    }
+    if (reviewMode === "manual") {
+      if (newReview.customer_name.trim().length < 2) {
+        toast.error("Enter the customer name (at least 2 characters).");
+        return;
+      }
+      if (!newReview.vehicle_name.trim()) {
+        toast.error("Select or enter the vehicle name.");
+        return;
+      }
+    }
+
     setSubmittingReview(true);
     try {
-      await api.post("/reviews/admin", {
-        ...newReview,
-        title: newReview.title.trim(),
-        content: newReview.content.trim(),
-      });
-      toast.success("Review added for moderation.");
+      const payload =
+        reviewMode === "booking"
+          ? {
+              booking_id: newReview.booking_id,
+              rating: newReview.rating,
+              status: newReview.status,
+              title: newReview.title.trim(),
+              content: newReview.content.trim(),
+            }
+          : {
+              customer_name: newReview.customer_name.trim(),
+              customer_email: newReview.customer_email.trim(),
+              customer_location: newReview.customer_location.trim(),
+              vehicle_name: newReview.vehicle_name.trim(),
+              rating: newReview.rating,
+              status: newReview.status,
+              title: newReview.title.trim(),
+              content: newReview.content.trim(),
+            };
+
+      await api.post("/reviews/admin", payload);
+      toast.success("Customer review added successfully.");
       setAddReviewOpen(false);
       setReviewsCache({});
       const hasFilters = status !== "All" || Boolean(rating) || Boolean(search.trim());
@@ -151,73 +219,287 @@ function Reviews() {
       </header>
 
       {addReviewOpen && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" onMouseDown={(event) => event.target === event.currentTarget && setAddReviewOpen(false)}>
-          <section role="dialog" aria-modal="true" aria-labelledby="add-review-heading" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-            <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-7">
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+          onMouseDown={(event) => event.target === event.currentTarget && setAddReviewOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-review-heading"
+            className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl bg-white shadow-2xl"
+          >
+            <header className="flex items-start justify-between gap-4 bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] px-6 py-5 text-white sm:px-7">
               <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Completed bookings only</p>
-                <h2 id="add-review-heading" className="mt-1 text-xl font-black text-slate-900">Add customer review</h2>
-                <p className="mt-1 text-xs text-slate-500">The review will be added as pending moderation.</p>
+                <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#F5C45E]">
+                  Customer Feedback
+                </p>
+                <h2 id="add-review-heading" className="mt-1 text-xl font-black">
+                  Add Customer Review
+                </h2>
+                <p className="mt-0.5 text-xs text-emerald-100/85">
+                  Create a direct ride review or attach feedback to an existing booking.
+                </p>
               </div>
-              <button type="button" onClick={() => setAddReviewOpen(false)} aria-label="Close add review form" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"><X size={20} /></button>
+              <button
+                type="button"
+                onClick={() => setAddReviewOpen(false)}
+                aria-label="Close add review form"
+                className="rounded-xl p-2 text-white/80 transition hover:bg-white/15 hover:text-white"
+              >
+                <X size={20} />
+              </button>
             </header>
 
             {loadingEligibleBookings ? (
-              <div role="status" className="flex min-h-48 items-center justify-center gap-2 text-sm font-medium text-slate-500"><LoaderCircle size={18} className="animate-spin text-emerald-700" />Loading completed bookings…</div>
-            ) : addReviewError ? (
-              <p role="alert" className="p-7 text-center text-sm font-medium text-rose-700">{addReviewError}</p>
-            ) : eligibleBookings.length === 0 ? (
-              <div className="p-7 text-center">
-                <BadgeCheck size={32} className="mx-auto text-emerald-700" />
-                <p className="mt-3 font-bold text-slate-800">No eligible bookings</p>
-                <p className="mt-1 text-sm leading-6 text-slate-500">Only completed bookings without an existing review can be selected.</p>
+              <div role="status" className="flex min-h-56 items-center justify-center gap-2 text-sm font-semibold text-slate-500">
+                <LoaderCircle size={18} className="animate-spin text-[#004D40]" />
+                Preparing review form…
               </div>
             ) : (
-              <form onSubmit={submitNewReview} className="space-y-5 p-5 sm:p-7">
-                <label className="block text-sm font-bold text-slate-800">
-                  Completed booking
-                  <select
-                    required
-                    value={newReview.booking_id}
-                    onChange={(event) => setNewReview((current) => ({ ...current, booking_id: event.target.value }))}
-                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+              <form onSubmit={submitNewReview} className="space-y-5 p-6 sm:p-7">
+                {/* Mode Switcher */}
+                <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200 bg-slate-50 p-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setReviewMode("manual")}
+                    className={`rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+                      reviewMode === "manual"
+                        ? "bg-[#004D40] text-white shadow-xs"
+                        : "text-slate-600 hover:text-[#004D40]"
+                    }`}
                   >
-                    {eligibleBookings.map((booking) => (
-                      <option key={booking.booking_id} value={booking.booking_id}>
-                        {booking.customer_name} · {booking.vehicle_name} · {booking.booking_id}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+                    Direct Customer Review
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReviewMode("booking")}
+                    className={`rounded-xl px-3 py-2.5 text-xs font-extrabold transition ${
+                      reviewMode === "booking"
+                        ? "bg-[#004D40] text-white shadow-xs"
+                        : "text-slate-600 hover:text-[#004D40]"
+                    }`}
+                  >
+                    From Booking ({eligibleBookings.length})
+                  </button>
+                </div>
 
-                <fieldset>
-                  <legend className="text-sm font-bold text-slate-800">Rating</legend>
-                  <div className="mt-2 flex items-center gap-1">
-                    {[1, 2, 3, 4, 5].map((value) => (
-                      <button key={value} type="button" onClick={() => setNewReview((current) => ({ ...current, rating: value }))} aria-label={`${value} star${value === 1 ? "" : "s"}`} aria-pressed={newReview.rating === value} className="rounded-md p-1 transition hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
-                        <Star size={26} className={value <= newReview.rating ? "fill-amber-400 text-amber-400" : "text-slate-200"} />
-                      </button>
-                    ))}
-                    <span className="ml-2 text-sm font-semibold text-slate-500">{newReview.rating} / 5</span>
+                {reviewMode === "booking" ? (
+                  eligibleBookings.length === 0 ? (
+                    <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
+                      <p className="font-bold">No unreviewed bookings found right now.</p>
+                      <p className="mt-1 text-amber-800">
+                        You can switch to{" "}
+                        <button
+                          type="button"
+                          onClick={() => setReviewMode("manual")}
+                          className="font-extrabold underline"
+                        >
+                          Direct Customer Review
+                        </button>{" "}
+                        to add a review anytime.
+                      </p>
+                    </div>
+                  ) : (
+                    <label className="block text-xs font-bold text-slate-700">
+                      Select Booking <span className="text-rose-500">*</span>
+                      <select
+                        required
+                        value={newReview.booking_id}
+                        onChange={(event) =>
+                          setNewReview((current) => ({ ...current, booking_id: event.target.value }))
+                        }
+                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#004D40]"
+                      >
+                        {eligibleBookings.map((booking) => (
+                          <option key={booking.booking_id} value={booking.booking_id}>
+                            {booking.customer_name} · {booking.vehicle_name} · {booking.booking_id}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )
+                ) : (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Customer Name <span className="text-rose-500">*</span>
+                      <input
+                        type="text"
+                        required
+                        value={newReview.customer_name}
+                        onChange={(event) =>
+                          setNewReview((current) => ({ ...current, customer_name: event.target.value }))
+                        }
+                        placeholder="e.g. Rajesh Kannan"
+                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                      />
+                    </label>
+
+                    <label className="block text-xs font-bold text-slate-700">
+                      Customer Email
+                      <input
+                        type="email"
+                        value={newReview.customer_email}
+                        onChange={(event) =>
+                          setNewReview((current) => ({ ...current, customer_email: event.target.value }))
+                        }
+                        placeholder="rider@example.com (optional)"
+                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                      />
+                    </label>
+
+                    <label className="block text-xs font-bold text-slate-700">
+                      City / Location
+                      <input
+                        type="text"
+                        value={newReview.customer_location}
+                        onChange={(event) =>
+                          setNewReview((current) => ({
+                            ...current,
+                            customer_location: event.target.value,
+                          }))
+                        }
+                        placeholder="e.g. Chennai, Tamil Nadu"
+                        className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                      />
+                    </label>
+
+                    <label className="block text-xs font-bold text-slate-700">
+                      Vehicle Reviewed <span className="text-rose-500">*</span>
+                      {vehicles.length > 0 ? (
+                        <select
+                          required
+                          value={newReview.vehicle_name}
+                          onChange={(event) =>
+                            setNewReview((current) => ({ ...current, vehicle_name: event.target.value }))
+                          }
+                          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                        >
+                          {vehicles.map((vehicle) => {
+                            const label =
+                              vehicle.name ||
+                              [vehicle.brand, vehicle.model, vehicle.variant]
+                                .filter(Boolean)
+                                .join(" ");
+                            return (
+                              <option key={vehicle.id} value={label}>
+                                {label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      ) : (
+                        <input
+                          type="text"
+                          required
+                          value={newReview.vehicle_name}
+                          onChange={(event) =>
+                            setNewReview((current) => ({ ...current, vehicle_name: event.target.value }))
+                          }
+                          placeholder="e.g. Toyota Innova Crysta"
+                          className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                        />
+                      )}
+                    </label>
                   </div>
-                </fieldset>
+                )}
 
-                <label className="block text-sm font-bold text-slate-800">
-                  Review title
-                  <input value={newReview.title} onChange={(event) => setNewReview((current) => ({ ...current, title: event.target.value }))} minLength={3} maxLength={120} required placeholder="What stood out about the trip?" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10" />
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <fieldset>
+                    <legend className="text-xs font-bold text-slate-700">Rating</legend>
+                    <div className="mt-1.5 flex items-center gap-1">
+                      {[1, 2, 3, 4, 5].map((value) => (
+                        <button
+                          key={value}
+                          type="button"
+                          onClick={() => setNewReview((current) => ({ ...current, rating: value }))}
+                          aria-label={`${value} star${value === 1 ? "" : "s"}`}
+                          aria-pressed={newReview.rating === value}
+                          className="rounded-md p-1 transition hover:scale-110"
+                        >
+                          <Star
+                            size={24}
+                            className={
+                              value <= newReview.rating
+                                ? "fill-[#D4A017] text-[#D4A017]"
+                                : "text-slate-200"
+                            }
+                          />
+                        </button>
+                      ))}
+                      <span className="ml-2 text-xs font-bold text-slate-600">
+                        {newReview.rating} / 5
+                      </span>
+                    </div>
+                  </fieldset>
+
+                  <label className="block text-xs font-bold text-slate-700">
+                    Initial Status
+                    <select
+                      value={newReview.status}
+                      onChange={(event) =>
+                        setNewReview((current) => ({ ...current, status: event.target.value }))
+                      }
+                      className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                    >
+                      <option value="Published">Published (Show Immediately)</option>
+                      <option value="Pending">Pending Moderation</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label className="block text-xs font-bold text-slate-700">
+                  Review Title <span className="text-rose-500">*</span>
+                  <input
+                    value={newReview.title}
+                    onChange={(event) =>
+                      setNewReview((current) => ({ ...current, title: event.target.value }))
+                    }
+                    minLength={3}
+                    maxLength={120}
+                    required
+                    placeholder="What stood out about the car and ride?"
+                    className="mt-1.5 w-full rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-2.5 text-sm font-semibold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                  />
                 </label>
 
-                <label className="block text-sm font-bold text-slate-800">
-                  Review
-                  <textarea value={newReview.content} onChange={(event) => setNewReview((current) => ({ ...current, content: event.target.value }))} minLength={20} maxLength={2000} required rows={5} placeholder="Share details about the booking and ride…" className="mt-2 w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium leading-6 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10" />
-                  <span className="mt-1 block text-right text-xs font-normal text-slate-400">{newReview.content.length}/2000</span>
+                <label className="block text-xs font-bold text-slate-700">
+                  Review Details <span className="text-rose-500">*</span>
+                  <textarea
+                    value={newReview.content}
+                    onChange={(event) =>
+                      setNewReview((current) => ({ ...current, content: event.target.value }))
+                    }
+                    minLength={20}
+                    maxLength={2000}
+                    required
+                    rows={4}
+                    placeholder="Share details about the vehicle condition, chauffeur punctuality, and journey experience (min 20 characters)…"
+                    className="mt-1.5 w-full resize-y rounded-xl border border-slate-200 bg-slate-50/60 px-4 py-3 text-sm font-medium leading-6 text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                  />
+                  <span className="mt-1 block text-right text-[11px] font-normal text-slate-400">
+                    {newReview.content.length}/2000 (min 20 chars)
+                  </span>
                 </label>
 
                 <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
-                  <button type="button" onClick={() => setAddReviewOpen(false)} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50">Cancel</button>
-                  <button type="submit" disabled={submittingReview} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-60">
-                    {submittingReview && <LoaderCircle size={16} className="animate-spin" />}
-                    Add review
+                  <button
+                    type="button"
+                    onClick={() => setAddReviewOpen(false)}
+                    className="rounded-xl border border-slate-200 px-5 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={
+                      submittingReview ||
+                      (reviewMode === "booking" && eligibleBookings.length === 0)
+                    }
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#004D40] px-6 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#002F28] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {submittingReview && <LoaderCircle size={15} className="animate-spin" />}
+                    Save Review
                   </button>
                 </div>
               </form>
@@ -297,9 +579,15 @@ function Reviews() {
 
               <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
                 <span className="truncate font-semibold text-emerald-800">{item.product_name}</span>
-                <span className="inline-flex items-center gap-1"><BadgeCheck size={14} className="text-emerald-700" /> Verified</span>
+                <span className="inline-flex items-center gap-1">
+                  <BadgeCheck size={14} className="text-emerald-700" />{" "}
+                  {item.verified_booking ? "Verified booking" : "Direct review"}
+                </span>
               </div>
-              <p className="mt-2 text-[11px] text-slate-400">{item.booking_id} · {new Date(item.created_at).toLocaleDateString()}</p>
+              <p className="mt-2 text-[11px] text-slate-400">
+                {item.booking_id ? `${item.booking_id} · ` : ""}
+                {new Date(item.created_at).toLocaleDateString()}
+              </p>
 
               {item.admin_reply && <div className="mt-3 rounded-xl bg-emerald-50 p-3 text-xs leading-5 text-emerald-900"><strong>Official reply:</strong> {item.admin_reply}</div>}
 

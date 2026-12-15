@@ -65,7 +65,7 @@ const navSections = [
         label: "Drivers & Employees",
         icon: Users,
         children: [
-          { path: "/admin/drivers", label: "All Drivers", icon: List },
+          { path: "/admin/drivers", label: "All Drivers", icon: List, exact: true },
           { path: "/admin/drivers/add", label: "Add New Driver", icon: PlusCircle },
         ],
       },
@@ -342,8 +342,6 @@ const Sidebar = ({ isOpen, onClose, collapsed, onToggleCollapse }) => {
                   /* ===== DROPDOWN ITEM ===== */
                   if (item.children) {
                     const isMenuOpen = !collapsed && openMenu === item.label;
-                    const isAnyChildActive = isActiveRoute(item);
-                    const isHighlighted = isMenuOpen || isAnyChildActive;
 
                     return (
                       <div key={item.label} className="space-y-1">
@@ -355,21 +353,15 @@ const Sidebar = ({ isOpen, onClose, collapsed, onToggleCollapse }) => {
                             group relative w-full flex items-center rounded-xl transition-all duration-200 cursor-pointer
                             ${collapsed ? "lg:justify-center lg:px-0 lg:py-2.5 px-3 py-2.5 gap-3" : "px-3 py-2.5 gap-3"}
                             ${
-                              isAnyChildActive
-                                ? "bg-gradient-to-r from-primary/20 via-primary/10 to-transparent text-white border border-primary/30 shadow-sm shadow-primary/10"
-                                : isMenuOpen
+                              isMenuOpen
                                 ? "bg-white/[0.06] text-white border border-white/[0.08]"
                                 : "text-white/60 hover:bg-white/[0.05] hover:text-white border border-transparent"
                             }
                           `}
                         >
-                          {isAnyChildActive && (
-                            <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-5 rounded-r-full bg-primary-light shadow-[0_0_10px_#2ADB79]" />
-                          )}
-
                           <span
                             className={`relative flex items-center justify-center w-8 h-8 rounded-lg shrink-0 transition-colors ${
-                              isHighlighted
+                              isMenuOpen
                                 ? "bg-primary/20 text-primary-light"
                                 : "bg-white/[0.04] text-white/60 group-hover:text-white group-hover:bg-white/[0.08]"
                             }`}
@@ -418,7 +410,8 @@ const Sidebar = ({ isOpen, onClose, collapsed, onToggleCollapse }) => {
                                   const SubIcon = sub.icon;
                                   const subActive =
                                     location.pathname === sub.path ||
-                                    (sub.path !== "/admin" &&
+                                    (!sub.exact &&
+                                      sub.path !== "/admin" &&
                                       location.pathname.startsWith(sub.path + "/"));
                                   const { count: badgeCount, tone } = getSubBadge(
                                     sub.label
