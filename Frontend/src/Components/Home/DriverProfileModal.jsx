@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
+import { resolveMediaUrl } from "../../utils/media";
 import {
   ArrowRight,
   Award,
@@ -49,7 +50,7 @@ function DriverProfileModal({ driver, onClose }) {
             <div className="h-18 w-18 shrink-0 overflow-hidden rounded-2xl border-2 border-[#D4A017]/60 bg-[#002F28]">
               {!imageFailed && driver.portrait ? (
                 <img
-                  src={driver.portrait}
+                  src={resolveMediaUrl(driver.portrait)}
                   alt={driver.name}
                   onError={() => setImageFailed(true)}
                   className="h-full w-full object-cover object-top"

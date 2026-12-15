@@ -9,6 +9,7 @@ import {
   ShieldCheck,
   Star,
 } from "lucide-react";
+import { resolveMediaUrl } from "../../utils/media";
 
 function DriverCard({ driver, onViewProfile, className = "" }) {
   const [imageFailed, setImageFailed] = useState(false);
@@ -30,7 +31,7 @@ function DriverCard({ driver, onViewProfile, className = "" }) {
         <div className="relative aspect-[4/4] w-full overflow-hidden rounded-2xl bg-gradient-to-br from-[#002F28] via-[#004D40] to-[#0F766E]">
           {!imageFailed && driver.portrait ? (
             <img
-              src={driver.portrait}
+              src={resolveMediaUrl(driver.portrait)}
               alt={`${driver.name} — ${driver.designation}`}
               loading="lazy"
               onError={() => setImageFailed(true)}

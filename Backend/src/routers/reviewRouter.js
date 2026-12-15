@@ -83,13 +83,14 @@ function createReviewRouter(pool) {
       );
       const [reviews] = await pool.execute(
         `SELECT r.id, r.rating, r.title, r.content, r.created_at,
-          u.username AS user_name, u.profile_image,
-          ${locationSql} AS user_location,
-          ${vehicleNameSql} AS vehicle_name,
-          TRUE AS verified_booking
+          COALESCE(u.username, r.customer_name, 'DriveNow Rider') AS user_name,
+          u.profile_image,
+          COALESCE(NULLIF(${locationSql}, ''), r.customer_location, '') AS user_location,
+          COALESCE(NULLIF(r.vehicle_name, ''), NULLIF(${vehicleNameSql}, 'Booked vehicle'), 'DriveNow Vehicle') AS vehicle_name,
+          CASE WHEN b.booking_id IS NOT NULL THEN TRUE ELSE FALSE END AS verified_booking
          FROM reviews r
-         JOIN users u ON u.user_id = r.user_id
-         JOIN bookings b ON b.booking_id = r.booking_id
+         LEFT JOIN users u ON u.user_id = r.user_id
+         LEFT JOIN bookings b ON b.booking_id = r.booking_id
          WHERE r.status = 'Published'
          ORDER BY r.created_at DESC, r.id DESC
          LIMIT ? OFFSET ?`,
@@ -171,7 +172,7 @@ function createReviewRouter(pool) {
     if (status) { conditions.push("r.status = ?"); values.push(status); }
     if (rating !== null) { conditions.push("r.rating = ?"); values.push(rating); }
     if (search) {
-      conditions.push("(u.username LIKE ? OR r.title LIKE ? OR r.content LIKE ? OR b.booking_id LIKE ?)");
+      conditions.push("(COALESCE(u.username, r.customer_name, '') LIKE ? OR r.title LIKE ? OR r.content LIKE ? OR COALESCE(b.booking_id, r.vehicle_name, '') LIKE ?)");
       const term = `%${search}%`;
       values.push(term, term, term, term);
     }
@@ -181,12 +182,17 @@ function createReviewRouter(pool) {
       const [reviews] = await pool.execute(
         `SELECT r.id, r.booking_id, r.rating, r.title, r.content, r.content AS comment,
           r.status, r.admin_reply, r.created_at, r.updated_at,
-          r.user_id, u.username AS user_name, u.email AS user_email, u.profile_image,
-          ${vehicleNameSql} AS product_name, ${vehicleNameSql} AS vehicle_name,
-          ${locationSql} AS user_location, TRUE AS verified_booking
+          r.user_id,
+          COALESCE(u.username, r.customer_name, 'DriveNow Rider') AS user_name,
+          COALESCE(u.email, r.customer_email, '') AS user_email,
+          u.profile_image,
+          COALESCE(NULLIF(r.vehicle_name, ''), NULLIF(${vehicleNameSql}, 'Booked vehicle'), 'DriveNow Vehicle') AS product_name,
+          COALESCE(NULLIF(r.vehicle_name, ''), NULLIF(${vehicleNameSql}, 'Booked vehicle'), 'DriveNow Vehicle') AS vehicle_name,
+          COALESCE(NULLIF(${locationSql}, ''), r.customer_location, '') AS user_location,
+          CASE WHEN b.booking_id IS NOT NULL THEN TRUE ELSE FALSE END AS verified_booking
          FROM reviews r
-         JOIN users u ON u.user_id = r.user_id
-         JOIN bookings b ON b.booking_id = r.booking_id
+         LEFT JOIN users u ON u.user_id = r.user_id
+         LEFT JOIN bookings b ON b.booking_id = r.booking_id
          ${where}
          ORDER BY r.created_at DESC, r.id DESC
          LIMIT ? OFFSET ?`,
@@ -194,8 +200,8 @@ function createReviewRouter(pool) {
       );
       const [[count]] = await pool.execute(
         `SELECT COUNT(*) AS total FROM reviews r
-         JOIN users u ON u.user_id = r.user_id
-         JOIN bookings b ON b.booking_id = r.booking_id ${where}`,
+         LEFT JOIN users u ON u.user_id = r.user_id
+         LEFT JOIN bookings b ON b.booking_id = r.booking_id ${where}`,
         values,
       );
       const [[summary]] = await pool.execute(
@@ -226,14 +232,15 @@ function createReviewRouter(pool) {
   router.get("/admin/eligible-bookings", requireAuthentication, requireAdmin, async (request, response, next) => {
     try {
       const [bookings] = await pool.execute(
-        `SELECT b.booking_id, u.username AS customer_name, u.email AS customer_email,
+        `SELECT b.booking_id,
+          COALESCE(u.username, JSON_UNQUOTE(JSON_EXTRACT(b.data, '$.fullName')), 'Guest Rider') AS customer_name,
+          COALESCE(u.email, JSON_UNQUOTE(JSON_EXTRACT(b.data, '$.email')), '') AS customer_email,
           b.return_at, ${vehicleNameSql} AS vehicle_name
          FROM bookings b
-         JOIN users u ON u.user_id = b.customer_user_id
+         LEFT JOIN users u ON u.user_id = b.customer_user_id
          LEFT JOIN reviews r ON r.booking_id = b.booking_id
-         WHERE b.status = 'confirmed' AND b.return_at <= UTC_TIMESTAMP()
-           AND r.id IS NULL
-         ORDER BY b.return_at DESC`,
+         WHERE b.status = 'confirmed' AND r.id IS NULL
+         ORDER BY b.created_at DESC`,
       );
       return response.json(bookings);
     } catch (error) {
@@ -244,28 +251,85 @@ function createReviewRouter(pool) {
   router.post("/admin", requireAuthentication, requireAdmin, async (request, response, next) => {
     const bookingId = typeof request.body?.booking_id === "string" ? request.body.booking_id.trim() : "";
     const review = normalizeReview(request.body);
-    if (!bookingId) return response.status(400).json({ message: "Choose a completed booking to review." });
     if (review.error) return response.status(400).json({ message: review.error });
 
+    const requestedStatus = REVIEW_STATUSES.has(request.body?.status) ? request.body.status : "Published";
+
     try {
-      const [bookings] = await pool.execute(
-        `SELECT b.booking_id, b.customer_user_id
-         FROM bookings b
-         LEFT JOIN reviews r ON r.booking_id = b.booking_id
-         WHERE b.booking_id = ? AND b.status = 'confirmed'
-           AND b.return_at <= UTC_TIMESTAMP() AND r.id IS NULL`,
-        [bookingId],
-      );
-      if (!bookings[0]) {
-        return response.status(404).json({ message: "Completed booking not found or already reviewed." });
+      if (bookingId) {
+        const [bookings] = await pool.execute(
+          `SELECT b.booking_id, b.customer_user_id, b.data
+           FROM bookings b
+           LEFT JOIN reviews r ON r.booking_id = b.booking_id
+           WHERE b.booking_id = ? AND b.status = 'confirmed' AND r.id IS NULL`,
+          [bookingId],
+        );
+        if (!bookings[0]) {
+          return response.status(404).json({ message: "Booking not found or already reviewed." });
+        }
+
+        const bookingData = typeof bookings[0].data === "string"
+          ? JSON.parse(bookings[0].data)
+          : (bookings[0].data || {});
+
+        await pool.execute(
+          `INSERT INTO reviews (
+            booking_id, user_id, customer_name, customer_email, customer_location,
+            vehicle_name, rating, title, content, status
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            bookingId,
+            bookings[0].customer_user_id || null,
+            bookingData.fullName || null,
+            bookingData.email || null,
+            [bookingData.city, bookingData.state].filter(Boolean).join(", ") || null,
+            bookingData.vehicle?.name || null,
+            review.rating,
+            review.title,
+            review.content,
+            requestedStatus,
+          ],
+        );
+        return response.status(201).json({ message: "Review added successfully." });
+      }
+
+      const customerName = typeof request.body?.customer_name === "string"
+        ? request.body.customer_name.trim().slice(0, 120)
+        : "";
+      const customerEmail = typeof request.body?.customer_email === "string"
+        ? request.body.customer_email.trim().slice(0, 191)
+        : "";
+      const customerLocation = typeof request.body?.customer_location === "string"
+        ? request.body.customer_location.trim().slice(0, 120)
+        : "";
+      const vehicleName = typeof request.body?.vehicle_name === "string"
+        ? request.body.vehicle_name.trim().slice(0, 191)
+        : "";
+
+      if (customerName.length < 2) {
+        return response.status(400).json({ message: "Customer name must be at least 2 characters." });
+      }
+      if (!vehicleName) {
+        return response.status(400).json({ message: "Select or enter the vehicle name." });
       }
 
       await pool.execute(
-        `INSERT INTO reviews (booking_id, user_id, rating, title, content)
-         VALUES (?, ?, ?, ?, ?)`,
-        [bookingId, bookings[0].customer_user_id, review.rating, review.title, review.content],
+        `INSERT INTO reviews (
+          booking_id, user_id, customer_name, customer_email, customer_location,
+          vehicle_name, rating, title, content, status
+        ) VALUES (NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          customerName,
+          customerEmail || null,
+          customerLocation || null,
+          vehicleName,
+          review.rating,
+          review.title,
+          review.content,
+          requestedStatus,
+        ],
       );
-      return response.status(201).json({ message: "Review added for moderation." });
+      return response.status(201).json({ message: "Customer review added successfully." });
     } catch (error) {
       if (error.code === "ER_DUP_ENTRY") {
         return response.status(409).json({ message: "This booking already has a review." });

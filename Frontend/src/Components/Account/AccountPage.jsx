@@ -916,14 +916,13 @@ function AccountPage() {
                 </div>
               ) : (
                 <div className="mt-6 grid gap-4 md:grid-cols-2">
-                  {filteredBookings.map((booking) => (
-                    (() => {
-                      const isCancelled = booking.status === "cancelled" || booking.bookingStatus === "Cancelled";
-                      return (
-                        <article
-                          key={booking.bookingId}
-                          className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-5 transition hover:border-primary/35 hover:bg-white"
-                        >
+                  {filteredBookings.map((booking) => {
+                    const isCancelled = booking.status === "cancelled" || booking.bookingStatus === "Cancelled";
+                    return (
+                      <article
+                        key={booking.bookingId}
+                        className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-5 transition hover:border-primary/35 hover:bg-white"
+                      >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
@@ -976,10 +975,9 @@ function AccountPage() {
                           Print Invoice
                         </button>
                       </div>
-                        </article>
-                      );
-                    })()
-                  ))}
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </section>

@@ -278,8 +278,12 @@ async function initializeReviewsTable(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS reviews (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-      booking_id VARCHAR(48) NOT NULL,
-      user_id VARCHAR(255) NOT NULL,
+      booking_id VARCHAR(48) NULL,
+      user_id VARCHAR(255) NULL,
+      customer_name VARCHAR(120) NULL,
+      customer_email VARCHAR(191) NULL,
+      customer_location VARCHAR(120) NULL,
+      vehicle_name VARCHAR(191) NULL,
       rating TINYINT UNSIGNED NOT NULL,
       title VARCHAR(120) NOT NULL,
       content TEXT NOT NULL,
@@ -297,6 +301,29 @@ async function initializeReviewsTable(pool) {
       CONSTRAINT reviews_rating_check CHECK (rating BETWEEN 1 AND 5)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+
+  const [columns] = await pool.execute(
+    `SELECT COLUMN_NAME, IS_NULLABLE
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews'`,
+  );
+  const existing = new Map(columns.map((c) => [c.COLUMN_NAME, c]));
+
+  if (existing.get("booking_id")?.IS_NULLABLE === "NO") {
+    await pool.query("ALTER TABLE reviews MODIFY COLUMN booking_id VARCHAR(48) NULL");
+  }
+  if (existing.get("user_id")?.IS_NULLABLE === "NO") {
+    await pool.query("ALTER TABLE reviews MODIFY COLUMN user_id VARCHAR(255) NULL");
+  }
+  const extraColumns = [
+    ["customer_name", "ALTER TABLE reviews ADD COLUMN customer_name VARCHAR(120) NULL AFTER user_id"],
+    ["customer_email", "ALTER TABLE reviews ADD COLUMN customer_email VARCHAR(191) NULL AFTER customer_name"],
+    ["customer_location", "ALTER TABLE reviews ADD COLUMN customer_location VARCHAR(120) NULL AFTER customer_email"],
+    ["vehicle_name", "ALTER TABLE reviews ADD COLUMN vehicle_name VARCHAR(191) NULL AFTER customer_location"],
+  ];
+  for (const [col, sql] of extraColumns) {
+    if (!existing.has(col)) await pool.query(sql);
+  }
 }
 
 async function initializeContactMessagesTable(pool) {
