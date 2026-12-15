@@ -7,6 +7,7 @@ import { useAuth } from "../../PrivateRouter/AuthContext";
 import RatingSummary from "./RatingSummary";
 import ReviewCard from "./ReviewCard";
 import WriteReviewModal from "./WriteReviewModal";
+import PageContainer from "../CommenComponents/PageContainer";
 
 function CustomerReviews({ fullPage = false }) {
   const { user, setLoginOpen } = useAuth();
@@ -73,7 +74,7 @@ function CustomerReviews({ fullPage = false }) {
       <div className="pointer-events-none absolute -left-32 top-20 h-80 w-80 rounded-full bg-emerald-500/10 blur-3xl" />
       <div className="pointer-events-none absolute -right-32 bottom-0 h-96 w-96 rounded-full bg-amber-300/10 blur-3xl" />
 
-      <div className="relative mx-auto max-w-7xl px-5 sm:px-8 lg:px-10">
+      <PageContainer className="relative">
         <div className="grid gap-9 lg:grid-cols-[1fr_0.85fr] lg:items-end">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full border border-emerald-100/15 bg-white/[0.06] px-3.5 py-2 text-[11px] font-bold uppercase tracking-[0.2em] text-emerald-100">
@@ -138,7 +139,7 @@ function CustomerReviews({ fullPage = false }) {
             </button>
           </div>
         )}
-      </div>
+      </PageContainer>
 
       {modalOpen && <WriteReviewModal onClose={() => setModalOpen(false)} onSubmitted={() => { setModalOpen(false); loadReviews(1); }} />}
     </section>
