@@ -37,9 +37,9 @@ const money = (amount) =>
 
 const accountTabs = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "profile", label: "Profile", icon: UserRound },
+  { id: "profile", label: "Profile Settings", icon: UserRound },
   { id: "bookings", label: "My Bookings", icon: CalendarDays },
-  { id: "support", label: "Support", icon: Headset },
+  { id: "support", label: "Support & Help", icon: Headset },
 ];
 
 function getSavedBookingAccess() {
@@ -205,9 +205,9 @@ function AccountPage() {
             { label: "Home", to: "/" },
             { label: "My Account" },
           ]}
-          className="pb-16 sm:pb-20 lg:pb-24"
+          className="!min-h-[240px] sm:!min-h-[270px] pb-16 sm:pb-20"
         />
-        <PageContainer className="relative z-20 -mt-8 sm:-mt-10">
+        <PageContainer className="relative z-20 -mt-10">
           <section className="mx-auto max-w-xl rounded-3xl border border-slate-200/80 bg-white p-8 text-center shadow-xl shadow-slate-900/5 sm:p-10">
             <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-green-light text-primary">
               <UserRound size={30} aria-hidden="true" />
@@ -253,28 +253,24 @@ function AccountPage() {
   return (
     <main className="min-h-screen bg-[#f7f9fb] pb-16">
       <PageHeader
-        title={`Welcome, ${displayName}`}
+        title="My Account"
         badge={user.role === "admin" ? "Administrator Account" : "DriveNow Member"}
-        subtitle="Switch between overview, profile settings, bookings, and support in one clean dashboard."
+        subtitle="Manage your profile details, track your bookings, and reach support anytime."
         breadcrumbs={[
           { label: "Home", to: "/" },
           { label: "My Account" },
         ]}
-        meta={[
-          { label: user.email || "Verified Email", icon: Mail },
-          { label: `Member ${memberSince}`, icon: ShieldCheck },
-        ]}
-        className="pb-16 sm:pb-20 lg:pb-24"
+        className="!min-h-[240px] sm:!min-h-[270px] md:!min-h-[290px] lg:!min-h-[300px] pb-16 sm:pb-20"
       />
 
-      <PageContainer className="relative z-20 -mt-8 sm:-mt-10">
-        <div className="grid gap-7 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:gap-8">
-          {/* Left Sidebar: Profile Summary & Tab Navigation */}
-          <aside className="flex flex-col justify-between overflow-hidden rounded-3xl border border-emerald-900/20 bg-gradient-to-br from-[#071612] via-[#0b231c] to-[#102925] p-6 text-white shadow-xl shadow-slate-950/15 sm:p-7">
-            <div>
-              <div className="flex flex-col items-center text-center">
-                <div className="relative">
-                  <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-4 border-primary/40 bg-primary text-3xl font-black text-white shadow-lg">
+      <PageContainer className="relative z-20 -mt-12 sm:-mt-14">
+        <div className="mx-auto max-w-6xl space-y-6">
+          {/* Unified Profile Header + Single Tab Bar Card */}
+          <section className="overflow-hidden rounded-3xl border border-slate-200/80 bg-white shadow-xl shadow-slate-900/5">
+            <div className="flex flex-col gap-6 p-6 sm:p-8 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
+                <div className="relative w-fit shrink-0">
+                  <div className="flex h-20 w-20 items-center justify-center overflow-hidden rounded-2xl border-2 border-primary/20 bg-gradient-to-br from-primary to-primary-dark text-3xl font-black text-white shadow-md sm:h-24 sm:w-24">
                     {avatarUrl ? (
                       <img src={avatarUrl} alt={displayName} className="h-full w-full object-cover" />
                     ) : (
@@ -287,12 +283,12 @@ function AccountPage() {
                     disabled={uploadingAvatar}
                     aria-label="Upload profile photo"
                     title="Change profile photo"
-                    className="absolute -bottom-1 -right-1 flex h-9 w-9 items-center justify-center rounded-full border-2 border-[#0b231c] bg-primary text-white shadow-md transition hover:bg-primary-light disabled:cursor-wait disabled:opacity-70"
+                    className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-xl border-2 border-white bg-primary text-white shadow-md transition hover:bg-primary-dark disabled:cursor-wait disabled:opacity-70"
                   >
                     {uploadingAvatar ? (
-                      <LoaderCircle size={15} className="animate-spin" aria-hidden="true" />
+                      <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
                     ) : (
-                      <Camera size={15} aria-hidden="true" />
+                      <Camera size={14} aria-hidden="true" />
                     )}
                   </button>
                   <input
@@ -304,90 +300,70 @@ function AccountPage() {
                   />
                 </div>
 
-                <h2 className="mt-4 text-xl font-black text-white">{displayName}</h2>
-                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-primary-light/30 bg-primary/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-emerald-200">
-                  <BadgeCheck size={13} className="text-primary-light" aria-hidden="true" />
-                  {user.role === "admin" ? "Admin" : "Verified Customer"}
-                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="truncate text-2xl font-black tracking-tight text-[#101b36] sm:text-3xl">
+                      {displayName}
+                    </h2>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-green-light px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-primary-dark">
+                      <BadgeCheck size={13} className="text-primary" aria-hidden="true" />
+                      {user.role === "admin" ? "Admin" : "Verified"}
+                    </span>
+                  </div>
+
+                  <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs font-medium text-slate-500 sm:text-sm">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Mail size={14} className="text-primary" aria-hidden="true" />
+                      {user.email || "No email"}
+                    </span>
+                    {user.phone && (
+                      <span className="inline-flex items-center gap-1.5">
+                        <Phone size={14} className="text-primary" aria-hidden="true" />
+                        {user.phone}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1.5">
+                      <ShieldCheck size={14} className="text-primary" aria-hidden="true" />
+                      Member {memberSince}
+                    </span>
+                  </div>
+                </div>
               </div>
 
-              {/* Sidebar Tab Links */}
-              <nav aria-label="Account sections" className="mt-6 space-y-1.5 border-t border-white/10 pt-5">
-                {accountTabs.map(({ id, label, icon: Icon }) => {
-                  const selected = activeTab === id;
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => selectTab(id)}
-                      className={`flex w-full items-center justify-between rounded-xl px-4 py-3 text-sm font-bold transition ${
-                        selected
-                          ? "bg-primary text-white shadow-md shadow-primary/25"
-                          : "text-slate-200 hover:bg-white/[0.08] hover:text-white"
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Icon size={16} className={selected ? "text-white" : "text-primary-light"} aria-hidden="true" />
-                        {label}
-                      </span>
-                      {id === "bookings" && (
-                        <span
-                          className={`rounded-full px-2 py-0.5 text-xs font-extrabold ${
-                            selected ? "bg-white/20 text-white" : "bg-white/10 text-slate-200"
-                          }`}
-                        >
-                          {bookings.length}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </nav>
-
-              <div className="mt-5 space-y-2 border-t border-white/10 pt-5">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Link
                   to="/booking"
-                  className="flex items-center justify-between rounded-xl border border-primary-light/30 bg-primary/15 px-4 py-2.5 text-xs font-extrabold text-emerald-100 transition hover:bg-primary hover:text-white"
+                  className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-xs font-extrabold text-white shadow-md shadow-primary/20 transition hover:bg-primary-dark sm:text-sm"
                 >
-                  <span className="flex items-center gap-2">
-                    <CarFront size={15} aria-hidden="true" />
-                    Book a Vehicle
-                  </span>
-                  <ArrowRight size={14} aria-hidden="true" />
+                  <CarFront size={16} aria-hidden="true" />
+                  Book a Ride
                 </Link>
                 {user.role === "admin" && (
                   <Link
                     to="/admin"
-                    className="flex items-center justify-between rounded-xl border border-amber-400/30 bg-amber-400/15 px-4 py-2.5 text-xs font-extrabold text-amber-200 transition hover:bg-amber-400/25"
+                    className="inline-flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-extrabold text-amber-800 transition hover:bg-amber-100 sm:text-sm"
                   >
-                    <span className="flex items-center gap-2">
-                      <ShieldCheck size={15} aria-hidden="true" />
-                      Admin Panel
-                    </span>
-                    <ArrowRight size={14} aria-hidden="true" />
+                    <ShieldCheck size={15} aria-hidden="true" />
+                    Admin Panel
                   </Link>
                 )}
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50/70 px-4 py-2.5 text-xs font-bold text-rose-600 transition hover:bg-rose-100 sm:text-sm"
+                >
+                  <LogOut size={15} aria-hidden="true" />
+                  Sign Out
+                </button>
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={handleLogout}
-              className="mt-7 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-rose-400/30 bg-rose-500/15 px-4 py-3 text-sm font-bold text-rose-200 transition hover:bg-rose-500/25"
-            >
-              <LogOut size={16} aria-hidden="true" />
-              Sign Out
-            </button>
-          </aside>
-
-          {/* Right Panel: Tab Bar + Active Tab Content */}
-          <div className="min-w-0 space-y-6">
-            {/* Horizontal Tab Switcher Bar */}
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-2 shadow-lg shadow-slate-900/5">
+            {/* Single Clean Tab Bar */}
+            <div className="border-t border-slate-100 bg-slate-50/60 px-4 py-2.5 sm:px-8">
               <div
                 role="tablist"
-                aria-label="Account dashboard tabs"
-                className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+                aria-label="Account sections"
+                className="flex flex-wrap gap-1.5 sm:gap-2"
               >
                 {accountTabs.map(({ id, label, icon: Icon }) => {
                   const selected = activeTab === id;
@@ -400,10 +376,10 @@ function AccountPage() {
                       aria-selected={selected}
                       aria-controls={`panel-${id}`}
                       onClick={() => selectTab(id)}
-                      className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-extrabold transition sm:text-sm ${
+                      className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition sm:text-sm ${
                         selected
                           ? "bg-primary text-white shadow-sm shadow-primary/25"
-                          : "text-slate-600 hover:bg-slate-50 hover:text-primary"
+                          : "text-slate-600 hover:bg-white hover:text-primary"
                       }`}
                     >
                       <Icon size={16} aria-hidden="true" />
@@ -411,7 +387,7 @@ function AccountPage() {
                       {id === "bookings" && bookings.length > 0 && (
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none ${
-                            selected ? "bg-white/25 text-white" : "bg-slate-100 text-slate-600"
+                            selected ? "bg-white/25 text-white" : "bg-slate-200/80 text-slate-700"
                           }`}
                         >
                           {bookings.length}
@@ -422,113 +398,126 @@ function AccountPage() {
                 })}
               </div>
             </div>
+          </section>
 
-            {/* TAB 1: OVERVIEW */}
-            {activeTab === "overview" && (
-              <div
-                role="tabpanel"
-                id="panel-overview"
-                aria-labelledby="tab-overview"
-                className="space-y-6"
-              >
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+          {/* TAB 1: OVERVIEW */}
+          {activeTab === "overview" && (
+            <div
+              role="tabpanel"
+              id="panel-overview"
+              aria-labelledby="tab-overview"
+              className="space-y-6"
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-green-light text-primary">
+                    <CalendarDays size={22} aria-hidden="true" />
+                  </span>
+                  <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Total Bookings
                     </p>
-                    <p className="mt-2 text-3xl font-black text-[#101b36]">{bookings.length}</p>
-                    <p className="mt-1 text-xs text-slate-500">Account &amp; saved trips</p>
-                  </div>
-                  <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Confirmed Rides
-                    </p>
-                    <p className="mt-2 text-3xl font-black text-primary">{confirmedCount}</p>
-                    <p className="mt-1 text-xs text-slate-500">Active reservations</p>
-                  </div>
-                  <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                      Account Status
-                    </p>
-                    <p className="mt-2 inline-flex items-center gap-1.5 text-xl font-black text-[#101b36]">
-                      <Sparkles size={18} className="text-primary" aria-hidden="true" />
-                      Active
-                    </p>
-                    <p className="mt-1 text-xs text-slate-500">Since {memberSince}</p>
+                    <p className="mt-0.5 text-2xl font-black text-[#101b36]">{bookings.length}</p>
                   </div>
                 </div>
 
-                {/* Quick Profile Snapshot */}
+                <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600">
+                    <BadgeCheck size={22} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Confirmed Rides
+                    </p>
+                    <p className="mt-0.5 text-2xl font-black text-primary">{confirmedCount}</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-600">
+                    <Sparkles size={22} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                      Member Status
+                    </p>
+                    <p className="mt-0.5 text-xl font-black text-[#101b36]">Active</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+                {/* Account Snapshot */}
                 <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                        Account Snapshot
+                        Personal Info
                       </p>
-                      <h2 className="mt-1 text-xl font-black text-[#101b36]">Your Contact Info</h2>
+                      <h3 className="mt-1 text-xl font-black text-[#101b36]">Account Snapshot</h3>
                     </div>
                     <button
                       type="button"
                       onClick={() => selectTab("profile")}
-                      className="rounded-xl border border-primary/25 bg-green-light/60 px-4 py-2 text-xs font-extrabold text-primary-dark transition hover:bg-primary hover:text-white"
+                      className="rounded-xl border border-primary/25 bg-green-light/60 px-3.5 py-2 text-xs font-extrabold text-primary-dark transition hover:bg-primary hover:text-white"
                     >
                       Edit Profile
                     </button>
                   </div>
 
-                  <div className="mt-5 grid gap-4 sm:grid-cols-3">
-                    <div className="rounded-2xl bg-slate-50 p-4">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Name</p>
-                      <p className="mt-1 truncate text-sm font-bold text-slate-800">{displayName}</p>
+                  <dl className="mt-5 space-y-3">
+                    <div className="flex items-center justify-between gap-4 rounded-2xl bg-slate-50 px-4 py-3">
+                      <dt className="text-xs font-bold uppercase tracking-wider text-slate-400">Name</dt>
+                      <dd className="truncate text-sm font-bold text-slate-800">{displayName}</dd>
                     </div>
-                    <div className="rounded-2xl bg-slate-50 p-4">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Email</p>
-                      <p className="mt-1 truncate text-sm font-bold text-slate-800">{user.email || "—"}</p>
+                    <div className="flex items-center justify-between gap-4 rounded-2xl bg-slate-50 px-4 py-3">
+                      <dt className="text-xs font-bold uppercase tracking-wider text-slate-400">Email</dt>
+                      <dd className="truncate text-sm font-bold text-slate-800">{user.email || "—"}</dd>
                     </div>
-                    <div className="rounded-2xl bg-slate-50 p-4">
-                      <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Phone</p>
-                      <p className="mt-1 truncate text-sm font-bold text-slate-800">{user.phone || "Not set"}</p>
+                    <div className="flex items-center justify-between gap-4 rounded-2xl bg-slate-50 px-4 py-3">
+                      <dt className="text-xs font-bold uppercase tracking-wider text-slate-400">Phone</dt>
+                      <dd className="truncate text-sm font-bold text-slate-800">{user.phone || "Not set"}</dd>
                     </div>
-                  </div>
+                  </dl>
                 </section>
 
-                {/* Latest Bookings Preview */}
+                {/* Recent Bookings Snapshot */}
                 <section className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-7">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                        Latest Activity
+                        Latest Trips
                       </p>
-                      <h2 className="mt-1 text-xl font-black text-[#101b36]">Recent Bookings</h2>
+                      <h3 className="mt-1 text-xl font-black text-[#101b36]">Recent Bookings</h3>
                     </div>
                     <button
                       type="button"
                       onClick={() => selectTab("bookings")}
                       className="inline-flex items-center gap-1.5 text-sm font-bold text-primary hover:underline"
                     >
-                      View all ({bookings.length})
+                      View all
                       <ArrowRight size={15} aria-hidden="true" />
                     </button>
                   </div>
 
                   {bookingsLoading ? (
-                    <div role="status" className="mt-5 flex items-center gap-2 text-sm text-slate-500">
+                    <div role="status" className="mt-6 flex items-center gap-2 text-sm text-slate-500">
                       <LoaderCircle size={16} className="animate-spin text-primary" aria-hidden="true" />
                       Loading bookings…
                     </div>
                   ) : bookings.length === 0 ? (
-                    <div className="mt-5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-7 text-center">
-                      <CarFront size={34} className="mx-auto text-slate-300" aria-hidden="true" />
-                      <p className="mt-3 text-base font-bold text-[#101b36]">No bookings yet</p>
-                      <p className="mt-1 text-sm text-slate-500">
-                        Explore our fleet and book your first ride in minutes.
+                    <div className="mt-5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
+                      <CarFront size={32} className="mx-auto text-slate-300" aria-hidden="true" />
+                      <p className="mt-2.5 text-sm font-bold text-[#101b36]">No bookings yet</p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Explore our fleet and book your first ride.
                       </p>
                       <Link
                         to="/shop"
-                        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-2.5 text-sm font-extrabold text-white transition hover:bg-primary-dark"
+                        className="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-xs font-extrabold text-white transition hover:bg-primary-dark"
                       >
                         Browse Cars &amp; Rides
-                        <ArrowRight size={15} aria-hidden="true" />
+                        <ArrowRight size={14} aria-hidden="true" />
                       </Link>
                     </div>
                   ) : (
@@ -536,20 +525,20 @@ function AccountPage() {
                       {bookings.slice(0, 2).map((booking) => (
                         <article
                           key={booking.bookingId}
-                          className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-center"
+                          className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-center"
                         >
                           <div className="min-w-0">
                             <span className="font-mono text-xs font-bold text-primary">{booking.bookingId}</span>
-                            <h3 className="mt-0.5 truncate text-base font-extrabold text-[#101b36]">
+                            <h4 className="mt-0.5 truncate text-sm font-extrabold text-[#101b36]">
                               {booking.vehicle?.name || "Booked Vehicle"}
-                            </h3>
+                            </h4>
                             <p className="mt-1 flex items-center gap-1.5 truncate text-xs text-slate-500">
-                              <MapPin size={13} className="shrink-0 text-primary" aria-hidden="true" />
+                              <MapPin size={12} className="shrink-0 text-primary" aria-hidden="true" />
                               <span>{booking.pickupLocation} → {booking.dropLocation}</span>
                             </p>
                           </div>
-                          <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end">
-                            <span className="text-lg font-black text-[#101b36]">{money(booking.pricing?.total)}</span>
+                          <div className="flex shrink-0 items-center justify-between gap-2 sm:flex-col sm:items-end">
+                            <span className="text-base font-black text-[#101b36]">{money(booking.pricing?.total)}</span>
                             <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-700">
                               {booking.status || "confirmed"}
                             </span>
@@ -560,296 +549,296 @@ function AccountPage() {
                   )}
                 </section>
               </div>
-            )}
+            </div>
+          )}
 
-            {/* TAB 2: PROFILE SETTINGS */}
-            {activeTab === "profile" && (
-              <section
-                role="tabpanel"
-                id="panel-profile"
-                aria-labelledby="tab-profile"
-                className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                      Profile Settings
-                    </p>
-                    <h2 className="mt-1 text-2xl font-black text-[#101b36]">Personal Details</h2>
-                    <p className="mt-1 text-sm text-slate-500">
-                      Update your display name, phone number, or profile photo.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => avatarInputRef.current?.click()}
-                    disabled={uploadingAvatar}
-                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-primary/40 hover:bg-green-light/50 hover:text-primary-dark"
-                  >
-                    <Camera size={15} aria-hidden="true" />
-                    {uploadingAvatar ? "Uploading…" : "Change Photo"}
-                  </button>
-                </div>
-
-                <form onSubmit={handleSaveProfile} className="mt-6 grid gap-4 sm:grid-cols-2">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Full Name
-                    <input
-                      type="text"
-                      required
-                      minLength={2}
-                      maxLength={120}
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      placeholder="Your full name"
-                      className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
-                    />
-                  </label>
-
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Phone Number
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(event) => setPhone(event.target.value)}
-                      placeholder="+91 98765 43210"
-                      className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
-                    />
-                  </label>
-
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 sm:col-span-2">
-                    Email Address
-                    <input
-                      type="email"
-                      disabled
-                      value={user.email || ""}
-                      className="mt-2 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-500"
-                    />
-                  </label>
-
-                  <div className="flex justify-end sm:col-span-2">
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-extrabold text-white shadow-md shadow-primary/20 transition hover:bg-primary-dark disabled:cursor-wait disabled:opacity-70"
-                    >
-                      {saving ? (
-                        <>
-                          <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
-                          Saving…
-                        </>
-                      ) : (
-                        <>
-                          <Check size={16} aria-hidden="true" />
-                          Save Changes
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </form>
-              </section>
-            )}
-
-            {/* TAB 3: MY BOOKINGS */}
-            {activeTab === "bookings" && (
-              <section
-                role="tabpanel"
-                id="panel-bookings"
-                aria-labelledby="tab-bookings"
-                className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
-              >
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                      Trip History
-                    </p>
-                    <h2 className="mt-1 text-2xl font-black text-[#101b36]">My Bookings</h2>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
-                    {[
-                      { id: "all", label: `All (${bookings.length})` },
-                      { id: "confirmed", label: `Confirmed (${confirmedCount})` },
-                      { id: "cancelled", label: `Cancelled (${bookings.length - confirmedCount})` },
-                    ].map((pill) => (
-                      <button
-                        key={pill.id}
-                        type="button"
-                        onClick={() => setBookingFilter(pill.id)}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                          bookingFilter === pill.id
-                            ? "bg-primary text-white shadow-xs"
-                            : "text-slate-600 hover:text-primary"
-                        }`}
-                      >
-                        {pill.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {bookingsLoading ? (
-                  <div role="status" className="mt-8 flex items-center gap-2 text-sm font-medium text-slate-500">
-                    <LoaderCircle size={17} className="animate-spin text-primary" aria-hidden="true" />
-                    Loading your bookings…
-                  </div>
-                ) : filteredBookings.length === 0 ? (
-                  <div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center">
-                    <CarFront size={38} className="mx-auto text-slate-300" aria-hidden="true" />
-                    <p className="mt-3 text-lg font-bold text-[#101b36]">No bookings found</p>
-                    <p className="mt-1 text-sm text-slate-500">
-                      {bookingFilter === "all"
-                        ? "Explore our fleet and reserve your first car or taxi ride."
-                        : `You have no ${bookingFilter} bookings.`}
-                    </p>
-                    <Link
-                      to="/booking"
-                      className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-primary-dark"
-                    >
-                      Book a Vehicle
-                      <ArrowRight size={15} aria-hidden="true" />
-                    </Link>
-                  </div>
-                ) : (
-                  <div className="mt-6 space-y-4">
-                    {filteredBookings.map((booking) => (
-                      <article
-                        key={booking.bookingId}
-                        className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-5 transition hover:border-primary/35 hover:bg-white"
-                      >
-                        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="font-mono text-xs font-bold text-primary">
-                                {booking.bookingId}
-                              </span>
-                              <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-700">
-                                {booking.status || "confirmed"}
-                              </span>
-                            </div>
-                            <h3 className="mt-1 truncate text-lg font-black text-[#101b36]">
-                              {booking.vehicle?.name || "Booked Vehicle"}
-                            </h3>
-                          </div>
-
-                          <div className="flex items-center justify-between gap-3 sm:flex-col sm:items-end">
-                            <span className="text-xl font-black text-[#101b36]">
-                              {money(booking.pricing?.total)}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => window.print()}
-                              className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:border-primary/40 hover:text-primary"
-                            >
-                              <Printer size={14} aria-hidden="true" />
-                              Print
-                            </button>
-                          </div>
-                        </div>
-
-                        <div className="mt-4 grid gap-3 border-t border-slate-200/70 pt-4 text-xs text-slate-600 sm:grid-cols-2 sm:text-sm">
-                          <p className="flex items-start gap-2">
-                            <MapPin size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-                            <span>{booking.pickupLocation} → {booking.dropLocation}</span>
-                          </p>
-                          {booking.pickupAt && (
-                            <p className="flex items-start gap-2">
-                              <CalendarDays size={15} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
-                              <span>
-                                {new Date(booking.pickupAt).toLocaleString()} – {new Date(booking.returnAt).toLocaleString()}
-                              </span>
-                            </p>
-                          )}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
-
-            {/* TAB 4: SUPPORT & SHORTCUTS */}
-            {activeTab === "support" && (
-              <section
-                role="tabpanel"
-                id="panel-support"
-                aria-labelledby="tab-support"
-                className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
-              >
+          {/* TAB 2: PROFILE SETTINGS */}
+          {activeTab === "profile" && (
+            <section
+              role="tabpanel"
+              id="panel-profile"
+              aria-labelledby="tab-profile"
+              className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
-                    Help &amp; Resources
+                    Profile Settings
                   </p>
-                  <h2 className="mt-1 text-2xl font-black text-[#101b36]">Customer Support</h2>
+                  <h3 className="mt-1 text-2xl font-black text-[#101b36]">Personal Details</h3>
                   <p className="mt-1 text-sm text-slate-500">
-                    Need to update a trip, ask about rental offers, or review terms? Jump right in below.
+                    Update your display name, phone number, or profile photo.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => avatarInputRef.current?.click()}
+                  disabled={uploadingAvatar}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-primary/40 hover:bg-green-light/50 hover:text-primary-dark"
+                >
+                  <Camera size={15} aria-hidden="true" />
+                  {uploadingAvatar ? "Uploading…" : "Change Photo"}
+                </button>
+              </div>
 
-                <div className="mt-6 grid gap-4 sm:grid-cols-2">
+              <form onSubmit={handleSaveProfile} className="mt-6 grid gap-5 sm:grid-cols-2">
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Full Name
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={120}
+                    value={name}
+                    onChange={(event) => setName(event.target.value)}
+                    placeholder="Your full name"
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
+                  />
+                </label>
+
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500">
+                  Phone Number
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(event) => setPhone(event.target.value)}
+                    placeholder="+91 98765 43210"
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-sm font-semibold text-slate-800 outline-none transition focus:border-primary focus:bg-white focus:ring-4 focus:ring-primary/10"
+                  />
+                </label>
+
+                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 sm:col-span-2">
+                  Email Address
+                  <input
+                    type="email"
+                    disabled
+                    value={user.email || ""}
+                    className="mt-2 w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-3 text-sm font-semibold text-slate-500"
+                  />
+                </label>
+
+                <div className="flex justify-end sm:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="inline-flex items-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-extrabold text-white shadow-md shadow-primary/20 transition hover:bg-primary-dark disabled:cursor-wait disabled:opacity-70"
+                  >
+                    {saving ? (
+                      <>
+                        <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+                        Saving…
+                      </>
+                    ) : (
+                      <>
+                        <Check size={16} aria-hidden="true" />
+                        Save Changes
+                      </>
+                    )}
+                  </button>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {/* TAB 3: MY BOOKINGS */}
+          {activeTab === "bookings" && (
+            <section
+              role="tabpanel"
+              id="panel-bookings"
+              aria-labelledby="tab-bookings"
+              className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                    Trip History
+                  </p>
+                  <h3 className="mt-1 text-2xl font-black text-[#101b36]">My Bookings</h3>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
+                  {[
+                    { id: "all", label: `All (${bookings.length})` },
+                    { id: "confirmed", label: `Confirmed (${confirmedCount})` },
+                    { id: "cancelled", label: `Cancelled (${bookings.length - confirmedCount})` },
+                  ].map((pill) => (
+                    <button
+                      key={pill.id}
+                      type="button"
+                      onClick={() => setBookingFilter(pill.id)}
+                      className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        bookingFilter === pill.id
+                          ? "bg-primary text-white shadow-xs"
+                          : "text-slate-600 hover:text-primary"
+                      }`}
+                    >
+                      {pill.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {bookingsLoading ? (
+                <div role="status" className="mt-8 flex items-center gap-2 text-sm font-medium text-slate-500">
+                  <LoaderCircle size={17} className="animate-spin text-primary" aria-hidden="true" />
+                  Loading your bookings…
+                </div>
+              ) : filteredBookings.length === 0 ? (
+                <div className="mt-6 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-10 text-center">
+                  <CarFront size={38} className="mx-auto text-slate-300" aria-hidden="true" />
+                  <p className="mt-3 text-lg font-bold text-[#101b36]">No bookings found</p>
+                  <p className="mt-1 text-sm text-slate-500">
+                    {bookingFilter === "all"
+                      ? "Explore our fleet and reserve your first car or taxi ride."
+                      : `You have no ${bookingFilter} bookings.`}
+                  </p>
                   <Link
-                    to="/contactus"
-                    className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 transition hover:border-primary/40 hover:bg-white"
+                    to="/booking"
+                    className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-white shadow-sm transition hover:bg-primary-dark"
                   >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-light text-primary transition group-hover:bg-primary group-hover:text-white">
-                      <Headset size={20} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 className="font-extrabold text-[#101b36]">Contact Support Desk</h3>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">
-                        Send a message or find our 24/7 helpline and Google Maps locations.
-                      </p>
-                    </div>
-                  </Link>
-
-                  <Link
-                    to="/rental-offers"
-                    className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 transition hover:border-primary/40 hover:bg-white"
-                  >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-light text-primary transition group-hover:bg-primary group-hover:text-white">
-                      <Tag size={20} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 className="font-extrabold text-[#101b36]">Active Rental Offers</h3>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">
-                        View discounted vehicles currently available for instant booking.
-                      </p>
-                    </div>
-                  </Link>
-
-                  <a
-                    href="tel:+919876543210"
-                    className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 transition hover:border-primary/40 hover:bg-white"
-                  >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-light text-primary transition group-hover:bg-primary group-hover:text-white">
-                      <Phone size={20} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 className="font-extrabold text-[#101b36]">Call +91 98765 43210</h3>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">
-                        Speak directly with our 24/7 booking and roadside support desk.
-                      </p>
-                    </div>
-                  </a>
-
-                  <Link
-                    to="/terms"
-                    className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 transition hover:border-primary/40 hover:bg-white"
-                  >
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-light text-primary transition group-hover:bg-primary group-hover:text-white">
-                      <FileText size={20} aria-hidden="true" />
-                    </span>
-                    <div>
-                      <h3 className="font-extrabold text-[#101b36]">Terms &amp; Conditions</h3>
-                      <p className="mt-1 text-xs leading-5 text-slate-500">
-                        Review rental guidelines, driver requirements, and deposit policies.
-                      </p>
-                    </div>
+                    Book a Vehicle
+                    <ArrowRight size={15} aria-hidden="true" />
                   </Link>
                 </div>
-              </section>
-            )}
-          </div>
+              ) : (
+                <div className="mt-6 grid gap-4 md:grid-cols-2">
+                  {filteredBookings.map((booking) => (
+                    <article
+                      key={booking.bookingId}
+                      className="rounded-2xl border border-slate-200/80 bg-slate-50/60 p-5 transition hover:border-primary/35 hover:bg-white"
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-xs font-bold text-primary">
+                              {booking.bookingId}
+                            </span>
+                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase text-emerald-700">
+                              {booking.status || "confirmed"}
+                            </span>
+                          </div>
+                          <h4 className="mt-1 truncate text-lg font-black text-[#101b36]">
+                            {booking.vehicle?.name || "Booked Vehicle"}
+                          </h4>
+                        </div>
+                        <span className="shrink-0 text-lg font-black text-[#101b36]">
+                          {money(booking.pricing?.total)}
+                        </span>
+                      </div>
+
+                      <div className="mt-4 space-y-2 border-t border-slate-200/70 pt-3.5 text-xs text-slate-600">
+                        <p className="flex items-start gap-2">
+                          <MapPin size={14} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                          <span>{booking.pickupLocation} → {booking.dropLocation}</span>
+                        </p>
+                        {booking.pickupAt && (
+                          <p className="flex items-start gap-2">
+                            <CalendarDays size={14} className="mt-0.5 shrink-0 text-primary" aria-hidden="true" />
+                            <span>
+                              {new Date(booking.pickupAt).toLocaleString()} – {new Date(booking.returnAt).toLocaleString()}
+                            </span>
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => window.print()}
+                          className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600 transition hover:border-primary/40 hover:text-primary"
+                        >
+                          <Printer size={14} aria-hidden="true" />
+                          Print Invoice
+                        </button>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* TAB 4: SUPPORT & SHORTCUTS */}
+          {activeTab === "support" && (
+            <section
+              role="tabpanel"
+              id="panel-support"
+              aria-labelledby="tab-support"
+              className="rounded-3xl border border-slate-200/80 bg-white p-6 shadow-sm sm:p-8"
+            >
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
+                  Help &amp; Resources
+                </p>
+                <h3 className="mt-1 text-2xl font-black text-[#101b36]">Customer Support</h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Need to update a trip, ask about rental offers, or review terms? Jump right in below.
+                </p>
+              </div>
+
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                <Link
+                  to="/contactus"
+                  className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 transition hover:border-primary/40 hover:bg-white"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-light text-primary transition group-hover:bg-primary group-hover:text-white">
+                    <Headset size={20} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h4 className="font-extrabold text-[#101b36]">Contact Support Desk</h4>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Send a message or find our 24/7 helpline and Google Maps locations.
+                    </p>
+                  </div>
+                </Link>
+
+                <Link
+                  to="/rental-offers"
+                  className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 transition hover:border-primary/40 hover:bg-white"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-light text-primary transition group-hover:bg-primary group-hover:text-white">
+                    <Tag size={20} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h4 className="font-extrabold text-[#101b36]">Active Rental Offers</h4>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      View discounted vehicles currently available for instant booking.
+                    </p>
+                  </div>
+                </Link>
+
+                <a
+                  href="tel:+919876543210"
+                  className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 transition hover:border-primary/40 hover:bg-white"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-light text-primary transition group-hover:bg-primary group-hover:text-white">
+                    <Phone size={20} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h4 className="font-extrabold text-[#101b36]">Call +91 98765 43210</h4>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Speak directly with our 24/7 booking and roadside support desk.
+                    </p>
+                  </div>
+                </a>
+
+                <Link
+                  to="/terms"
+                  className="group flex items-start gap-4 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-5 transition hover:border-primary/40 hover:bg-white"
+                >
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-green-light text-primary transition group-hover:bg-primary group-hover:text-white">
+                    <FileText size={20} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h4 className="font-extrabold text-[#101b36]">Terms &amp; Conditions</h4>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">
+                      Review rental guidelines, driver requirements, and deposit policies.
+                    </p>
+                  </div>
+                </Link>
+              </div>
+            </section>
+          )}
         </div>
       </PageContainer>
     </main>

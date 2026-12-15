@@ -256,10 +256,7 @@ const Navbar = () => {
                 {userMenu && (
                   <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-green-soft bg-white py-1 shadow-xl">
                     <Link to="/account" className="block px-4 py-2.5 text-sm text-slate-700 hover:bg-green-light" onClick={() => setUserMenu(false)}>My Account</Link>
-                    <Link to="/my-bookings" className="flex items-center justify-between px-4 py-2.5 text-sm text-slate-700 hover:bg-green-light" onClick={() => setUserMenu(false)}>
-                      My Bookings
-                      {orderCount > 0 && <span className="rounded-full bg-green-light px-2 py-0.5 text-xs font-semibold text-primary-dark">{orderCount}</span>}
-                    </Link>
+                    
                     {user.role === "admin" && (
                       <Link to="/admin" className="block px-4 py-2.5 text-sm text-slate-700 hover:bg-green-light" onClick={() => setUserMenu(false)}>Admin Panel</Link>
                     )}
