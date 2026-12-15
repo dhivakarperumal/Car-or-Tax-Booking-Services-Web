@@ -8,7 +8,6 @@ import HomeVideoSection from "./HomeVideoSection";
 import OfferBanner from "./OfferBanner";
 import PopularDestinations from "./PopularDestinations";
 import WhyChooseUsSection from "./WhyChooseUsSection";
-import ServicesSection from "./ServicesSection";
 import MeetOurDriversSection from "./MeetOurDriversSection";
 import HowItWorksSection from "./HowItWorksSection";
 import CustomerReviews from "../Reviews/CustomerReviews";
@@ -59,7 +58,6 @@ const Home = () => {
       <PopularDestinations />
       <WhyChooseUsSection />
       <HowItWorksSection />
-      <ServicesSection />
       <MeetOurDriversSection />
       <OfferBanner
         banners={offerBanners.slice(3)}

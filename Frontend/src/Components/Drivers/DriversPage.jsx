@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Search, ShieldCheck, UsersRound } from "lucide-react";
+import api from "../../api";
 import { driversData } from "../../data/driversData";
 import PageContainer from "../CommenComponents/PageContainer";
 import PageHeader from "../CommenComponents/PageHeader";
@@ -7,13 +8,32 @@ import DriverCard from "../Home/DriverCard";
 import DriverProfileModal from "../Home/DriverProfileModal";
 
 function DriversPage() {
+  const [liveDrivers, setLiveDrivers] = useState([]);
   const [search, setSearch] = useState("");
   const [availabilityFilter, setAvailabilityFilter] = useState("All");
   const [selectedDriver, setSelectedDriver] = useState(null);
 
+  useEffect(() => {
+    let active = true;
+    api.get("/drivers/public")
+      .then(({ data }) => {
+        if (active && Array.isArray(data) && data.length > 0) {
+          setLiveDrivers(data);
+        }
+      })
+      .catch(() => {
+        // Fall back to sample driversData
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allDrivers = liveDrivers.length > 0 ? liveDrivers : driversData;
+
   const filteredDrivers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return driversData.filter((driver) => {
+    return allDrivers.filter((driver) => {
       if (availabilityFilter === "Available" && driver.availability !== "Available") {
         return false;
       }
@@ -30,7 +50,7 @@ function DriversPage() {
         .toLowerCase()
         .includes(query);
     });
-  }, [availabilityFilter, search]);
+  }, [allDrivers, availabilityFilter, search]);
 
   return (
     <main className="min-h-screen bg-[#F8FAF9]">
@@ -73,7 +93,7 @@ function DriversPage() {
                   }`}
                 >
                   <UsersRound size={13} aria-hidden="true" />
-                  {filter === "All" ? `All Drivers (${driversData.length})` : "Available Now"}
+                  {filter === "All" ? `All Drivers (${allDrivers.length})` : "Available Now"}
                 </button>
               );
             })}

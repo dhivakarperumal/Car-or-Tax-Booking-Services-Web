@@ -408,6 +408,35 @@ async function initializeDatabase(pool) {
   await initializeBookingsTable(pool);
   await initializeReviewsTable(pool);
   await initializeContactMessagesTable(pool);
+  await initializeDriversTable(pool);
+}
+
+async function initializeDriversTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS drivers (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      driver_code VARCHAR(32) NOT NULL UNIQUE,
+      name VARCHAR(120) NOT NULL,
+      designation VARCHAR(120) NOT NULL DEFAULT 'Professional Chauffeur',
+      experience_years INT NOT NULL DEFAULT 1,
+      rating DECIMAL(2,1) NOT NULL DEFAULT 4.8,
+      reviews_count INT NOT NULL DEFAULT 0,
+      completed_trips INT NOT NULL DEFAULT 0,
+      languages JSON NOT NULL,
+      vehicle_expertise JSON NOT NULL,
+      license_number VARCHAR(64) NULL,
+      license_verified TINYINT(1) NOT NULL DEFAULT 1,
+      license_badge VARCHAR(120) NOT NULL DEFAULT 'Verified Commercial Licence',
+      availability ENUM('Available', 'On Trip', 'Off Duty') NOT NULL DEFAULT 'Available',
+      city VARCHAR(120) NOT NULL DEFAULT 'Chennai & South India',
+      phone VARCHAR(32) NULL,
+      portrait VARCHAR(2048) NULL,
+      bio TEXT NULL,
+      status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
 }
 
 module.exports = { createPool, initializeDatabase };

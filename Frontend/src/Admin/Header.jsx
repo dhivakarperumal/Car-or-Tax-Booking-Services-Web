@@ -84,6 +84,7 @@ const pageMeta = {
   "/admin/orders/cancelled": { title: "Cancelled Bookings", subtitle: "Cancelled reservations", icon: ClipboardList },
   "/admin/orders": { title: "Bookings", subtitle: "Trip operations", icon: ClipboardList },
   "/admin/users/all": { title: "Riders & Customers", subtitle: "Registered accounts", icon: Users },
+  "/admin/drivers": { title: "Drivers & Employees", subtitle: "Manage chauffeurs & staff", icon: Users },
   "/admin/users/new": { title: "New Users", subtitle: "Recent sign-ups", icon: Users },
   "/admin/banners": { title: "Travel Promotions", subtitle: "Campaign banners", icon: Image },
   "/admin/videos": { title: "Fleet Gallery", subtitle: "Showcase videos", icon: Video },

@@ -1,16 +1,37 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ChevronLeft, ChevronRight, ShieldCheck, UsersRound } from "lucide-react";
+import api from "../../api";
 import { driversData } from "../../data/driversData";
 import PageContainer from "../CommenComponents/PageContainer";
 import DriverCard from "./DriverCard";
 import DriverProfileModal from "./DriverProfileModal";
 
-function MeetOurDriversSection({ drivers = driversData, loading = false }) {
+function MeetOurDriversSection({ drivers: propDrivers, loading = false }) {
+  const [liveDrivers, setLiveDrivers] = useState([]);
   const [selectedDriver, setSelectedDriver] = useState(null);
   const [availabilityFilter, setAvailabilityFilter] = useState("All");
   const [paused, setPaused] = useState(false);
   const carouselRef = useRef(null);
+
+  useEffect(() => {
+    if (propDrivers) return undefined;
+    let active = true;
+    api.get("/drivers/public")
+      .then(({ data }) => {
+        if (active && Array.isArray(data) && data.length > 0) {
+          setLiveDrivers(data);
+        }
+      })
+      .catch(() => {
+        // Fall back to sample driversData when API is unavailable
+      });
+    return () => {
+      active = false;
+    };
+  }, [propDrivers]);
+
+  const drivers = propDrivers || (liveDrivers.length > 0 ? liveDrivers : driversData);
 
   const visibleDrivers =
     availabilityFilter === "Available"

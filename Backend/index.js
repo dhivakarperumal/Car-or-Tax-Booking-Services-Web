@@ -15,6 +15,7 @@ const createVideoRouter = require("./src/routers/videoRouter");
 const createBookingRouter = require("./src/routers/bookingRouter");
 const createReviewRouter = require("./src/routers/reviewRouter");
 const createContactRouter = require("./src/routers/contactRouter");
+const createDriverRouter = require("./src/routers/driverRouter");
 
 const port = Number(process.env.PORT || 5000);
 
@@ -51,6 +52,7 @@ app.use("/api", createUploadRouter(authService));
 app.use("/api/banners", createBannerRouter(pool));
 app.use("/api/videos", createVideoRouter(pool));
 app.use("/api/contact", createContactRouter(pool));
+app.use("/api/drivers", createDriverRouter(pool));
 
 app.use((error, request, response, next) => {
   console.error("Backend request failed:", error);
