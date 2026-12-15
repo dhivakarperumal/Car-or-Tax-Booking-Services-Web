@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BadgeCheck, Check, ChevronLeft, ChevronRight, Flag, MessageSquare, Search, Send, Star, Trash2 } from "lucide-react";
+import { BadgeCheck, Check, ChevronLeft, ChevronRight, Flag, LoaderCircle, MessageSquare, Plus, Search, Send, Star, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { useAdmin } from "../../PrivateRouter/AdminContext";
 import api from "../../api";
@@ -22,6 +22,12 @@ function Reviews() {
   const [loading, setLoading] = useState(true);
   const [activeReply, setActiveReply] = useState(null);
   const [reply, setReply] = useState("");
+  const [addReviewOpen, setAddReviewOpen] = useState(false);
+  const [eligibleBookings, setEligibleBookings] = useState([]);
+  const [loadingEligibleBookings, setLoadingEligibleBookings] = useState(false);
+  const [addReviewError, setAddReviewError] = useState("");
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [newReview, setNewReview] = useState({ booking_id: "", rating: 5, title: "", content: "" });
 
   const fetchReviews = useCallback(async (requestedPage) => {
     setLoading(true);
@@ -88,15 +94,137 @@ function Reviews() {
     }
   };
 
+  const openAddReview = async () => {
+    setAddReviewOpen(true);
+    setLoadingEligibleBookings(true);
+    setAddReviewError("");
+    try {
+      const { data } = await api.get("/reviews/admin/eligible-bookings");
+      if (!Array.isArray(data)) {
+        throw new Error("The eligible bookings API returned an invalid response.");
+      }
+      setEligibleBookings(data);
+      setNewReview({ booking_id: data[0]?.booking_id || "", rating: 5, title: "", content: "" });
+    } catch (error) {
+      console.error("Could not load eligible bookings for a new review:", error);
+      setAddReviewError(error.response?.data?.message || "Could not load completed bookings.");
+    } finally {
+      setLoadingEligibleBookings(false);
+    }
+  };
+
+  const submitNewReview = async (event) => {
+    event.preventDefault();
+    setSubmittingReview(true);
+    try {
+      await api.post("/reviews/admin", {
+        ...newReview,
+        title: newReview.title.trim(),
+        content: newReview.content.trim(),
+      });
+      toast.success("Review added for moderation.");
+      setAddReviewOpen(false);
+      setReviewsCache({});
+      const hasFilters = status !== "All" || Boolean(rating) || Boolean(search.trim());
+      setStatus("All");
+      setRating("");
+      setSearch("");
+      if (!hasFilters) await fetchReviews(1);
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not add the review.");
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   return (
     <div className="space-y-6 pb-8">
-      <header className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Customer experience</p>
           <h1 className="mt-1 text-2xl font-black tracking-tight text-slate-900">Ride reviews</h1>
           <p className="mt-1 text-sm text-slate-500">Review verified bookings, publish feedback, and respond to customers.</p>
         </div>
+        <button type="button" onClick={openAddReview} className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-xl bg-emerald-800 px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 sm:self-auto">
+          <Plus size={17} /> Add review
+        </button>
       </header>
+
+      {addReviewOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4" onMouseDown={(event) => event.target === event.currentTarget && setAddReviewOpen(false)}>
+          <section role="dialog" aria-modal="true" aria-labelledby="add-review-heading" className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+            <header className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-5 sm:px-7">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Completed bookings only</p>
+                <h2 id="add-review-heading" className="mt-1 text-xl font-black text-slate-900">Add customer review</h2>
+                <p className="mt-1 text-xs text-slate-500">The review will be added as pending moderation.</p>
+              </div>
+              <button type="button" onClick={() => setAddReviewOpen(false)} aria-label="Close add review form" className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"><X size={20} /></button>
+            </header>
+
+            {loadingEligibleBookings ? (
+              <div role="status" className="flex min-h-48 items-center justify-center gap-2 text-sm font-medium text-slate-500"><LoaderCircle size={18} className="animate-spin text-emerald-700" />Loading completed bookings…</div>
+            ) : addReviewError ? (
+              <p role="alert" className="p-7 text-center text-sm font-medium text-rose-700">{addReviewError}</p>
+            ) : eligibleBookings.length === 0 ? (
+              <div className="p-7 text-center">
+                <BadgeCheck size={32} className="mx-auto text-emerald-700" />
+                <p className="mt-3 font-bold text-slate-800">No eligible bookings</p>
+                <p className="mt-1 text-sm leading-6 text-slate-500">Only completed bookings without an existing review can be selected.</p>
+              </div>
+            ) : (
+              <form onSubmit={submitNewReview} className="space-y-5 p-5 sm:p-7">
+                <label className="block text-sm font-bold text-slate-800">
+                  Completed booking
+                  <select
+                    required
+                    value={newReview.booking_id}
+                    onChange={(event) => setNewReview((current) => ({ ...current, booking_id: event.target.value }))}
+                    className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10"
+                  >
+                    {eligibleBookings.map((booking) => (
+                      <option key={booking.booking_id} value={booking.booking_id}>
+                        {booking.customer_name} · {booking.vehicle_name} · {booking.booking_id}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <fieldset>
+                  <legend className="text-sm font-bold text-slate-800">Rating</legend>
+                  <div className="mt-2 flex items-center gap-1">
+                    {[1, 2, 3, 4, 5].map((value) => (
+                      <button key={value} type="button" onClick={() => setNewReview((current) => ({ ...current, rating: value }))} aria-label={`${value} star${value === 1 ? "" : "s"}`} aria-pressed={newReview.rating === value} className="rounded-md p-1 transition hover:scale-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-700">
+                        <Star size={26} className={value <= newReview.rating ? "fill-amber-400 text-amber-400" : "text-slate-200"} />
+                      </button>
+                    ))}
+                    <span className="ml-2 text-sm font-semibold text-slate-500">{newReview.rating} / 5</span>
+                  </div>
+                </fieldset>
+
+                <label className="block text-sm font-bold text-slate-800">
+                  Review title
+                  <input value={newReview.title} onChange={(event) => setNewReview((current) => ({ ...current, title: event.target.value }))} minLength={3} maxLength={120} required placeholder="What stood out about the trip?" className="mt-2 w-full rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10" />
+                </label>
+
+                <label className="block text-sm font-bold text-slate-800">
+                  Review
+                  <textarea value={newReview.content} onChange={(event) => setNewReview((current) => ({ ...current, content: event.target.value }))} minLength={20} maxLength={2000} required rows={5} placeholder="Share details about the booking and ride…" className="mt-2 w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm font-medium leading-6 outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-600/10" />
+                  <span className="mt-1 block text-right text-xs font-normal text-slate-400">{newReview.content.length}/2000</span>
+                </label>
+
+                <div className="flex flex-col-reverse gap-3 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end">
+                  <button type="button" onClick={() => setAddReviewOpen(false)} className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50">Cancel</button>
+                  <button type="submit" disabled={submittingReview} className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-5 py-3 text-sm font-bold text-white transition hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-60">
+                    {submittingReview && <LoaderCircle size={16} className="animate-spin" />}
+                    Add review
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        </div>
+      )}
 
       <section className="grid gap-4 sm:grid-cols-3" aria-label="Review summary">
         <div className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm">

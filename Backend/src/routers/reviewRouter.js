@@ -223,6 +223,57 @@ function createReviewRouter(pool) {
     }
   });
 
+  router.get("/admin/eligible-bookings", requireAuthentication, requireAdmin, async (request, response, next) => {
+    try {
+      const [bookings] = await pool.execute(
+        `SELECT b.booking_id, u.username AS customer_name, u.email AS customer_email,
+          b.return_at, ${vehicleNameSql} AS vehicle_name
+         FROM bookings b
+         JOIN users u ON u.user_id = b.customer_user_id
+         LEFT JOIN reviews r ON r.booking_id = b.booking_id
+         WHERE b.status = 'confirmed' AND b.return_at <= UTC_TIMESTAMP()
+           AND r.id IS NULL
+         ORDER BY b.return_at DESC`,
+      );
+      return response.json(bookings);
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post("/admin", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const bookingId = typeof request.body?.booking_id === "string" ? request.body.booking_id.trim() : "";
+    const review = normalizeReview(request.body);
+    if (!bookingId) return response.status(400).json({ message: "Choose a completed booking to review." });
+    if (review.error) return response.status(400).json({ message: review.error });
+
+    try {
+      const [bookings] = await pool.execute(
+        `SELECT b.booking_id, b.customer_user_id
+         FROM bookings b
+         LEFT JOIN reviews r ON r.booking_id = b.booking_id
+         WHERE b.booking_id = ? AND b.status = 'confirmed'
+           AND b.return_at <= UTC_TIMESTAMP() AND r.id IS NULL`,
+        [bookingId],
+      );
+      if (!bookings[0]) {
+        return response.status(404).json({ message: "Completed booking not found or already reviewed." });
+      }
+
+      await pool.execute(
+        `INSERT INTO reviews (booking_id, user_id, rating, title, content)
+         VALUES (?, ?, ?, ?, ?)`,
+        [bookingId, bookings[0].customer_user_id, review.rating, review.title, review.content],
+      );
+      return response.status(201).json({ message: "Review added for moderation." });
+    } catch (error) {
+      if (error.code === "ER_DUP_ENTRY") {
+        return response.status(409).json({ message: "This booking already has a review." });
+      }
+      return next(error);
+    }
+  });
+
   router.post("/", requireAuthentication, async (request, response, next) => {
     const bookingId = typeof request.body?.booking_id === "string" ? request.body.booking_id.trim() : "";
     const review = normalizeReview(request.body);

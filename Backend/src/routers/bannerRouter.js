@@ -108,11 +108,24 @@ function createBannerRouter(pool) {
 
   router.get("/", async (request, response, next) => {
     try {
+      const requestedType = typeof request.query.type === "string" ? request.query.type.trim() : "";
+      if (requestedType && requestedType !== "hero" && requestedType !== "offer") {
+        return response.status(400).json({ message: "Banner type must be hero or offer." });
+      }
+
+      const params = [];
+      let whereClause = "WHERE status = 'Active'";
+      if (requestedType) {
+        whereClause += " AND type = ?";
+        params.push(requestedType);
+      }
+
       const [rows] = await pool.query(
         `SELECT id, title, subtitle, description, image_url, mobile_image, link_url, type, status, user_id, created_at, updated_at
          FROM banners
-         WHERE status = 'Active' AND type = 'hero'
+         ${whereClause}
          ORDER BY display_order, id DESC`,
+        params,
       );
       return response.json(rows.map(mapBanner));
     } catch (error) {

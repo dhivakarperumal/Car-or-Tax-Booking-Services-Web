@@ -51,11 +51,11 @@ function BookingPage() {
   const previewUrls = useRef({});
   const [form, setForm] = useState({
     vehicleId: searchParams.get("vehicle") || "",
-    pickupLocation: "",
+    pickupLocation: searchParams.get("location") || "",
     dropLocation: "",
-    pickupDate: "",
+    pickupDate: searchParams.get("pickupDate") || "",
     pickupTime: "10:00",
-    returnDate: "",
+    returnDate: searchParams.get("returnDate") || "",
     returnTime: "10:00",
     tripType: "round_trip",
     fullName: "",

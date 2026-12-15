@@ -1,9 +1,12 @@
+import { useEffect, useState } from "react";
 import { ArrowRight, Check, Clock3 } from "lucide-react";
 import { Link } from "react-router-dom";
+import api from "../../api";
 import Hero from "./Hero";
 import HomeVehicleShowcase from "./HomeVehicleShowcase";
 import HomeCategoriesSection from "./HomeCategoriesSection";
 import HomeVideoSection from "./HomeVideoSection";
+import OfferBanner from "./OfferBanner";
 import ServicesSection from "./ServicesSection";
 import HowItWorksSection from "./HowItWorksSection";
 import CustomerReviews from "../Reviews/CustomerReviews";
@@ -15,13 +18,46 @@ const benefits = [
 ];
 
 const Home = () => {
+  const [offerBanners, setOfferBanners] = useState([]);
+  const [bannersLoading, setBannersLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    api.get("/banners", { params: { type: "offer" } })
+      .then(({ data }) => {
+        if (!Array.isArray(data)) {
+          throw new Error("The banner API returned an invalid response.");
+        }
+        if (active) {
+          setOfferBanners(data.filter((banner) => banner?.active && banner.type === "offer" && banner.image));
+        }
+      })
+      .catch((error) => {
+        console.error("Could not load homepage offer banners:", error);
+      })
+      .finally(() => {
+        if (active) setBannersLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <main className="bg-background text-heading">
       <Hero />
       <HomeCategoriesSection />
-      <HomeVehicleShowcase />
+      <HomeVehicleShowcase offerBanners={offerBanners} bannersLoading={bannersLoading} />
       <HowItWorksSection />
       <ServicesSection />
+      <OfferBanner
+        banners={offerBanners.slice(2)}
+        loading={bannersLoading}
+        sectionLabel="More DriveNow offers"
+        className="bg-[#F8FAF9] pb-14 pt-2 sm:pb-16 sm:pt-4"
+      />
       <CustomerReviews />
 
       <section className="border-y border-slate-200 bg-white">
