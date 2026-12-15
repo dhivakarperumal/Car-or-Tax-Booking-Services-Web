@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import PageContainer from "./PageContainer";
 import api from "../../api";
+import { resolveMediaUrl } from "../../utils/media";
 import { FiHome, FiShoppingBag, FiGrid, FiFileText, FiPhone, FiChevronDown } from "react-icons/fi";
 import { FiChevronRight, FiTag } from "react-icons/fi";
 
@@ -87,25 +88,21 @@ const Navbar = () => {
 
   }, []);
 
-  // Fetch user orders count
+  // Fetch user bookings count
   useEffect(() => {
     const fetchOrderCount = async () => {
       if (user) {
         try {
-          const response = await api.get("/orders");
-          // API returns a plain array when no pagination params are passed
-          const orders = Array.isArray(response.data) ? response.data : (response.data.data || []);
-          // Filter by user_id
-          const userOrders = orders.filter(o => (o.user_id === user.user_id || o.user_id === user.id) && o.status !== "Delivered");
-          setOrderCount(userOrders.length);
+          const response = await api.get("/bookings/mine");
+          const bookings = Array.isArray(response.data) ? response.data : [];
+          setOrderCount(bookings.filter((b) => b.status !== "cancelled").length);
         } catch (error) {
-          console.error("Error fetching order count:", error);
+          console.error("Error fetching booking count:", error);
         }
       }
     };
 
     fetchOrderCount();
-    // Refresh order count every 30 seconds
     const interval = setInterval(fetchOrderCount, 30000);
     return () => clearInterval(interval);
   }, [user]);
@@ -248,14 +245,18 @@ const Navbar = () => {
                   onClick={() => setUserMenu(!userMenu)}
                   aria-label={`Open account menu for ${accountName || "user"}`}
                   title={accountName || "My account"}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-black text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-black text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
-                  {accountInitial || <User size={21} aria-hidden="true" />}
+                  {user?.profile_image ? (
+                    <img src={resolveMediaUrl(user.profile_image)} alt={accountName || "Account"} className="h-full w-full object-cover" />
+                  ) : (
+                    accountInitial || <User size={21} aria-hidden="true" />
+                  )}
                 </button>
                 {userMenu && (
                   <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-green-soft bg-white py-1 shadow-xl">
                     <Link to="/account" className="block px-4 py-2.5 text-sm text-slate-700 hover:bg-green-light" onClick={() => setUserMenu(false)}>My Account</Link>
-                    <Link to="/ordersmain" className="flex items-center justify-between px-4 py-2.5 text-sm text-slate-700 hover:bg-green-light" onClick={() => setUserMenu(false)}>
+                    <Link to="/my-bookings" className="flex items-center justify-between px-4 py-2.5 text-sm text-slate-700 hover:bg-green-light" onClick={() => setUserMenu(false)}>
                       My Bookings
                       {orderCount > 0 && <span className="rounded-full bg-green-light px-2 py-0.5 text-xs font-semibold text-primary-dark">{orderCount}</span>}
                     </Link>

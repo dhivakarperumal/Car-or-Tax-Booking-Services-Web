@@ -21,6 +21,7 @@ const RentalOffers = React.lazy(() => import("./Components/Vehicles/RentalOffers
 const CustomerReviews = React.lazy(() => import("./Components/Reviews/CustomerReviews.jsx"));
 const ContactUs = React.lazy(() => import("./Components/Contact/ContactUs.jsx"));
 const AboutUs = React.lazy(() => import("./Components/About/AboutUs.jsx"));
+const AccountPage = React.lazy(() => import("./Components/Account/AccountPage.jsx"));
 const TermsAndConditions = React.lazy(() => import("./Components/CommenComponents/TermsAndCondition.jsx"));
 
 const Login = React.lazy(() => import("./Components/Auth/Login.jsx"));
@@ -47,6 +48,8 @@ const router = createBrowserRouter([
       { path: "/", element: <Home /> },
       { path: "/booking", element: <BookingPage /> },
       { path: "/my-bookings", element: <MyBookingsPage /> },
+      { path: "/ordersmain", element: <MyBookingsPage /> },
+      { path: "/account", element: <AccountPage /> },
       { path: "/vehicles/:id", element: <VehiclesDetails /> },
       { path: "/shop", element: <CarsAndRides /> },
       { path: "/cars", element: <CarsAndRides /> },

@@ -47,6 +47,30 @@ function createAuthService(pool) {
       return users.map(toPublicUser);
     },
 
+    async getUserById(userId) {
+      const [users] = await pool.execute(
+        `SELECT ${USER_COLUMNS} FROM users WHERE id = ? LIMIT 1`,
+        [userId],
+      );
+      return users[0] ? toPublicUser(users[0]) : null;
+    },
+
+    async updateProfile(userId, { username, phone }) {
+      const [result] = await pool.execute(
+        "UPDATE users SET username = ?, phone = ? WHERE id = ?",
+        [username, phone || null, userId],
+      );
+      if (result.affectedRows === 0) {
+        return null;
+      }
+
+      const [users] = await pool.execute(
+        `SELECT ${USER_COLUMNS} FROM users WHERE id = ? LIMIT 1`,
+        [userId],
+      );
+      return users[0] ? toPublicUser(users[0]) : null;
+    },
+
     async register({ username, email, phone, password }) {
       const passwordHash = await bcrypt.hash(password, 12);
       const userId = randomUUID();

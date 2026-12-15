@@ -46,6 +46,7 @@ function createBookingRouter(pool) {
       return next(error);
     });
   };
+  router.get("/mine", attachOptionalCustomer, controller.listMine);
   router.get("/:bookingId", controller.get);
   router.get("/availability/:vehicleId", controller.availability);
   router.post("/", attachOptionalCustomer, uploadBookingDocuments, controller.create);

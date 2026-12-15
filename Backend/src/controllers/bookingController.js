@@ -153,6 +153,39 @@ async function checkAvailability(connection, vehicleId, pickupAt, returnAt) {
 
 function createBookingController(pool) {
   return {
+    async listMine(request, response, next) {
+      if (!request.auth?.user_id) {
+        return response.status(401).json({ message: "Sign in to view your bookings." });
+      }
+
+      try {
+        const [rows] = await pool.execute(
+          `SELECT booking_id, status, data
+           FROM bookings
+           WHERE customer_user_id = ?
+           ORDER BY created_at DESC`,
+          [request.auth.user_id],
+        );
+
+        const bookings = rows.map((row) => {
+          const data = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
+          const {
+            documents: _documents,
+            ...publicBooking
+          } = data || {};
+          return {
+            bookingId: row.booking_id,
+            ...publicBooking,
+            status: row.status || "confirmed",
+          };
+        });
+
+        return response.json(bookings);
+      } catch (error) {
+        return next(error);
+      }
+    },
+
     async get(request, response, next) {
       const { bookingId } = request.params;
       const accessToken = request.get("x-booking-access-token") || "";
