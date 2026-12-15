@@ -23,6 +23,7 @@ import {
   Video,
   MessageSquare,
   BarChart3,
+  Receipt,
   Settings,
   Calendar,
 } from "lucide-react";
@@ -94,6 +95,7 @@ const pageMeta = {
   "/admin/invoices/add": { title: "Partner Invoice", subtitle: "Partner billing", icon: Handshake },
   "/admin/reviews": { title: "Ride Reviews", subtitle: "Customer feedback", icon: MessageSquare },
   "/admin/reports": { title: "Reports", subtitle: "Analytics & exports", icon: BarChart3 },
+  "/admin/expenses": { title: "Expenses", subtitle: "Track fleet and operating costs", icon: Receipt },
   "/admin/settings": { title: "Settings", subtitle: "System preferences", icon: Settings },
   "/admin/profile": { title: "Profile", subtitle: "Account details", icon: User },
   "/admin/settings/profile": { title: "Profile", subtitle: "Account details", icon: User },
