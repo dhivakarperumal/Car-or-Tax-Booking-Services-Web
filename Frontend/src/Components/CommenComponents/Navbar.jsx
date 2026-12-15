@@ -1,6 +1,6 @@
 import React, { useContext, useState, useRef, useEffect } from "react";
 import { createPortal } from "react-dom";
-import { NavLink, Link, useNavigate } from "react-router-dom";
+import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { AuthContext } from "../../PrivateRouter/AuthContext";
 import {
   Menu,
@@ -22,6 +22,9 @@ const Navbar = () => {
   const accountInitial = accountName.trim().charAt(0).toUpperCase();
   const [mobilePages, setMobilePages] = useState(false);
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const isFleetActive = pathname.startsWith("/category");
+  const isCarsActive = pathname === "/shop" || pathname === "/cars" || pathname === "/vehicles";
 
   const [mobileMenu, setMobileMenu] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
@@ -107,12 +110,14 @@ const Navbar = () => {
     return () => clearInterval(interval);
   }, [user]);
 
-  const navClass = ({ isActive }) =>
-    `whitespace-nowrap px-1.5 py-2 text-[13px] font-semibold transition-colors ${
-      isActive
-        ? "relative text-primary after:absolute after:bottom-0 after:left-1.5 after:right-1.5 after:h-0.5 after:rounded after:bg-primary"
-        : "text-slate-700 hover:text-primary"
+  const navItemStyle = (active) =>
+    `inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-[13px] transition-all duration-200 xl:px-3.5 ${
+      active
+        ? "bg-primary font-bold text-white shadow-sm shadow-primary/25"
+        : "font-semibold text-slate-600 hover:bg-white hover:text-primary"
     }`;
+
+  const navClass = ({ isActive }) => navItemStyle(isActive);
 
   const handleSearch = (event) => {
     event.preventDefault();
@@ -139,9 +144,9 @@ const Navbar = () => {
             />
           </Link>
 
-          <div className="hidden flex-1 items-center justify-center gap-3 lg:flex xl:gap-5">
+          <div className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-slate-50/90 p-1 lg:flex">
             <NavLink to="/" end className={navClass}>Home</NavLink>
-            <NavLink to="/shop" className={({ isActive }) => `${navClass({ isActive })} inline-flex items-center gap-1`}>
+            <NavLink to="/shop" className={({ isActive }) => navItemStyle(isActive || isCarsActive)}>
               Cars &amp; Rides
             </NavLink>
 
@@ -151,40 +156,57 @@ const Navbar = () => {
                 onClick={() => {
                   setCategoryMenu(!categoryMenu);
                 }}
-                className="inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-2 text-[13px] font-semibold text-slate-700 transition-colors hover:text-primary"
+                className={navItemStyle(isFleetActive || categoryMenu)}
                 aria-expanded={categoryMenu}
               >
                 Fleet
-                <FiChevronDown className={`transition-transform ${categoryMenu ? "rotate-180" : ""}`} />
+                <FiChevronDown className={`transition-transform duration-200 ${categoryMenu ? "rotate-180" : ""}`} />
               </button>
               {categoryMenu && (
-                <div className="absolute left-0 top-full z-50 mt-2 max-h-80 w-56 overflow-y-auto rounded-xl border border-green-soft bg-white py-2 shadow-xl">
+                <div className="absolute left-0 top-full z-50 mt-2.5 max-h-80 w-56 overflow-y-auto rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-xl shadow-slate-900/10">
                   {categories.map((cat) => (
                     <NavLink
                       key={cat.id || cat.catId || cat.name}
                       to={`/category/${encodeURIComponent(cat.slug || cat.name)}`}
                       onClick={() => setCategoryMenu(false)}
                       className={({ isActive }) =>
-                        `block px-4 py-2.5 text-sm transition-colors ${
-                          isActive ? "bg-green-light font-semibold text-primary-dark" : "text-slate-700 hover:bg-green-light hover:text-primary-dark"
+                        `flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm transition-colors ${
+                          isActive
+                            ? "bg-green-light font-bold text-primary-dark"
+                            : "font-medium text-slate-700 hover:bg-slate-50 hover:text-primary"
                         }`
                       }
                     >
-                      {cat.name}
+                      {({ isActive }) => (
+                        <>
+                          <span className="truncate">{cat.name}</span>
+                          {isActive && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />}
+                        </>
+                      )}
                     </NavLink>
                   ))}
                   {categories.length === 0 && (
-                    <span className="block px-4 py-2.5 text-sm text-slate-500">Explore our cars and rides</span>
+                    <span className="block px-3.5 py-2.5 text-sm text-slate-500">Explore our cars and rides</span>
                   )}
                 </div>
               )}
             </div>
 
-            <NavLink to="/rental-offers" className={({ isActive }) => `${navClass({ isActive })} relative`}>
-              Rental Offers
-              <span className="absolute -right-3 -top-1 rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] font-extrabold uppercase leading-none text-white">
-                Hot
-              </span>
+            <NavLink to="/rental-offers" className={navClass}>
+              {({ isActive }) => (
+                <>
+                  <span>Rental Offers</span>
+                  <span
+                    className={`rounded-full px-1.5 py-0.5 text-[9px] font-extrabold uppercase leading-none tracking-wide ${
+                      isActive
+                        ? "bg-white text-primary-dark"
+                        : "bg-rose-500 text-white"
+                    }`}
+                  >
+                    Hot
+                  </span>
+                </>
+              )}
             </NavLink>
             <NavLink to="/about" className={navClass}>About Us</NavLink>
             <NavLink to="/contactus" className={navClass}>Contact Us</NavLink>
