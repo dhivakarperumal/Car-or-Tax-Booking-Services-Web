@@ -74,8 +74,6 @@ const pageMeta = {
   "/admin/products/add": { title: "Add Vehicle", subtitle: "Register a new vehicle", icon: CarFront },
   "/admin/products/edit": { title: "Edit Vehicle", subtitle: "Update vehicle specs", icon: CarFront },
   "/admin/products/category": { title: "Vehicle Types", subtitle: "Fleet categories", icon: CarFront },
-  "/admin/products/stock": { title: "Fleet Availability", subtitle: "Live vehicle stock", icon: CarFront },
-  "/admin/products/stock/add": { title: "Update Availability", subtitle: "Adjust fleet availability", icon: CarFront },
   "/admin/products": { title: "Fleet", subtitle: "Vehicle management", icon: CarFront },
   "/admin/orders/billing": { title: "Booking Payments", subtitle: "Invoices & transactions", icon: CreditCard },
   "/admin/orders/shop-create": { title: "Create Booking", subtitle: "New reservation", icon: ClipboardList },
@@ -588,14 +586,9 @@ const Header = ({ onMenuClick }) => {
                       const isOut = stock <= 0;
                       const img = getHeaderProductImage(product);
                       return (
-                        <button
+                        <div
                           key={product.id}
-                          type="button"
-                          onClick={() => {
-                            navigate("/admin/products/stock");
-                            setShowLowStock(false);
-                          }}
-                          className="w-full px-4 py-3 flex items-center gap-3 hover:bg-white/[0.05] transition-colors text-left cursor-pointer"
+                          className="w-full px-4 py-3 flex items-center gap-3"
                         >
                           <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/5 border border-white/10 shrink-0">
                             <img
@@ -636,7 +629,7 @@ const Header = ({ onMenuClick }) => {
                               {isOut ? "Out" : "Low"}
                             </span>
                           </div>
-                        </button>
+                        </div>
                       );
                     })
                   ) : (
@@ -649,14 +642,6 @@ const Header = ({ onMenuClick }) => {
                   )}
                 </div>
 
-                <Link
-                  to="/admin/products/stock"
-                  onClick={() => setShowLowStock(false)}
-                  className="flex items-center justify-center gap-1.5 w-full py-3 text-[11px] font-bold text-amber-300 uppercase tracking-wider bg-amber-500/10 hover:bg-amber-500/20 transition-colors border-t border-white/10"
-                >
-                  <span>View Fleet Availability</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
               </div>
             )}
           </div>

@@ -57,7 +57,6 @@ const navSections = [
           { path: "/admin/products/all", label: "All Vehicles", icon: List },
           { path: "/admin/products/add", label: "Add Vehicle", icon: PlusCircle },
           { path: "/admin/products/category", label: "Vehicle Types", icon: Layers },
-          { path: "/admin/products/stock", label: "Availability", icon: Archive },
         ],
       },
       { path: "/admin/orders/billing", label: "Booking Payments", icon: CreditCard },

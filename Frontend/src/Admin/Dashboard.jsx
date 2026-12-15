@@ -517,13 +517,6 @@ const Dashboard = () => {
       path: "/admin/users/all",
     },
     {
-      label: "Availability",
-      desc: "Fleet stock",
-      icon: <FiAlertTriangle size={18} />,
-      iconBg: "bg-rose-50 text-rose-600 border-rose-200",
-      path: "/admin/products/stock",
-    },
-    {
       label: "Partners",
       desc: "Fleet dealers",
       icon: <FiTrendingUp size={18} />,
@@ -766,13 +759,6 @@ const Dashboard = () => {
               <h3 className="text-base font-extrabold text-slate-900">Low Availability</h3>
               <p className="text-xs text-slate-400 mt-0.5">Vehicles running low</p>
             </div>
-            <button
-              type="button"
-              onClick={() => navigate("/admin/products/stock")}
-              className="text-xs font-bold text-primary hover:text-primary-dark hover:underline cursor-pointer"
-            >
-              View All
-            </button>
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto max-h-[320px] pr-0.5">
@@ -780,11 +766,9 @@ const Dashboard = () => {
               lowStockAlerts.map((item, i) => {
                 const isOut = Number(item.stock) <= 0;
                 return (
-                  <button
+                  <div
                     key={i}
-                    type="button"
-                    onClick={() => navigate("/admin/products/stock")}
-                    className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-100 hover:border-amber-200 hover:bg-amber-50/40 transition-all text-left cursor-pointer"
+                    className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-100"
                   >
                     {item.img ? (
                       <img
@@ -825,7 +809,7 @@ const Dashboard = () => {
                     >
                       {isOut ? "Out" : "Low"}
                     </span>
-                  </button>
+                  </div>
                 );
               })
             ) : (

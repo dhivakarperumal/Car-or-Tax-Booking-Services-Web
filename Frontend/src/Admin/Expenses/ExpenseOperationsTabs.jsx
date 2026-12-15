@@ -585,91 +585,159 @@ export function VendorsTab({ vendors, onReload }) {
 }
 
 /* ===================== 2. CATEGORIES & SUBCATEGORIES ===================== */
-export function ExpenseCategoriesTab({ categories, onReload }) {
+export function ExpenseCategoriesTab({ categories, onReload, onClose, showCategoryList = true }) {
   const [catName, setCatName] = useState("");
   const [catDesc, setCatDesc] = useState("");
   const [subParentId, setSubParentId] = useState("");
   const [subName, setSubName] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  const addCategory = async (e) => {
+  const saveCategoryAndSubcategory = async (e) => {
     e.preventDefault();
+    const categoryName = catName.trim();
+    const subcategoryName = subName.trim();
+    if (!categoryName && !subcategoryName) {
+      toast.error("Enter a category or subcategory to continue.");
+      return;
+    }
+
+    let createdCategory = null;
+    setSaving(true);
     try {
-      await api.post("/expenses/categories", { name: catName, description: catDesc });
-      toast.success("Category created.");
+      if (categoryName) {
+        const { data } = await api.post("/expenses/categories", {
+          name: categoryName,
+          description: catDesc.trim(),
+        });
+        createdCategory = data;
+      }
+
+      if (subcategoryName) {
+        const categoryId = subParentId === "new" || (!subParentId && createdCategory)
+          ? createdCategory?.id
+          : Number(subParentId);
+        if (!categoryId) {
+          toast.error("Choose a parent category for the subcategory.");
+          if (createdCategory) {
+            setCatName("");
+            setCatDesc("");
+            setSubParentId(String(createdCategory.id));
+            onReload();
+          }
+          return;
+        }
+        await api.post("/expenses/subcategories", {
+          categoryId,
+          name: subcategoryName,
+        });
+      }
+
+      toast.success(
+        categoryName && subcategoryName
+          ? "Category and subcategory created."
+          : categoryName
+            ? "Category created."
+            : "Subcategory added.",
+      );
       setCatName("");
       setCatDesc("");
-      onReload();
-    } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to add category.");
-    }
-  };
-
-  const addSubcategory = async (e) => {
-    e.preventDefault();
-    try {
-      await api.post("/expenses/subcategories", { categoryId: Number(subParentId), name: subName });
-      toast.success("Subcategory added.");
+      setSubParentId("");
       setSubName("");
       onReload();
+      onClose?.();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to add subcategory.");
+      const message = error.response?.data?.message || "Failed to save category details.";
+      if (createdCategory) {
+        setCatName("");
+        setCatDesc("");
+        setSubParentId(String(createdCategory.id));
+        onReload();
+        toast.error(`Category created, but subcategory failed: ${message}`);
+      } else {
+        toast.error(message);
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-6 md:grid-cols-2">
-        <form onSubmit={addCategory} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#004D40]">
-            <Plus size={16} /> Add Custom Expense Category
+      <form onSubmit={saveCategoryAndSubcategory} className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <div>
+          <h3 className="flex items-center gap-2 text-base font-extrabold text-[#004D40]">
+            <Layers size={17} /> Add Category &amp; Subcategory
           </h3>
-          <input required value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="Category name..." className={inputClass} />
-          <input value={catDesc} onChange={(e) => setCatDesc(e.target.value)} placeholder="Short description (optional)" className={inputClass} />
-          <button type="submit" className="rounded-xl bg-[#004D40] px-4 py-2 text-xs font-extrabold text-white">Create Category</button>
-        </form>
+          <p className="mt-1 text-xs text-slate-500">Fill in either section, or create a subcategory under a new category in one step.</p>
+        </div>
 
-        <form onSubmit={addSubcategory} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <h3 className="flex items-center gap-2 text-sm font-extrabold text-[#0F766E]">
-            <Layers size={16} /> Add Subcategory
-          </h3>
-          <select required value={subParentId} onChange={(e) => setSubParentId(e.target.value)} className={inputClass}>
-            <option value="">Select Parent Category</option>
-            {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
-          <input required value={subName} onChange={(e) => setSubName(e.target.value)} placeholder="Subcategory name..." className={inputClass} />
-          <button type="submit" className="rounded-xl bg-[#0F766E] px-4 py-2 text-xs font-extrabold text-white">Add Subcategory</button>
-        </form>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((cat) => (
-          <div key={cat.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <h4 className="font-extrabold text-slate-800">{cat.name}</h4>
-                <p className="text-xs text-slate-400">{cat.description || "Expense category"}</p>
-              </div>
-              {!cat.is_default && (
-                <button
-                  type="button"
-                  onClick={() => api.delete(`/expenses/categories/${cat.id}`).then(onReload).catch((err) => toast.error(err.response?.data?.message || "Cannot delete"))}
-                  className="text-rose-600"
-                >
-                  <Trash2 size={14} />
-                </button>
-              )}
-            </div>
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {(cat.subcategories || []).map((sub) => (
-                <span key={sub.id} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-[#004D40]">
-                  {sub.name}
-                  <button type="button" onClick={() => api.delete(`/expenses/subcategories/${sub.id}`).then(onReload)} className="text-slate-400 hover:text-rose-600">×</button>
-                </span>
-              ))}
-            </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="space-y-3">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Category details</p>
+            <input value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="Category name..." className={inputClass} />
+            <input value={catDesc} onChange={(e) => setCatDesc(e.target.value)} placeholder="Short description (optional)" className={inputClass} />
           </div>
-        ))}
-      </div>
+          <div className="space-y-3">
+            <p className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Subcategory details (optional)</p>
+            <select
+              value={subParentId}
+              onChange={(e) => setSubParentId(e.target.value)}
+              className={inputClass}
+              disabled={!subName && !catName && categories.length === 0}
+            >
+              <option value="">Select Parent Category</option>
+              {catName.trim() && <option value="new">Use category being created above</option>}
+              {categories.filter((category) => category.status === "Active").map((category) => (
+                <option key={category.id} value={category.id}>{category.name}</option>
+              ))}
+            </select>
+            <input value={subName} onChange={(e) => setSubName(e.target.value)} placeholder="Subcategory name..." className={inputClass} />
+          </div>
+        </div>
+
+        <div className="flex justify-end border-t border-slate-100 pt-4">
+          <button
+            type="submit"
+            disabled={saving}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#004D40] px-5 py-2.5 text-xs font-extrabold text-white transition hover:bg-[#0F766E] disabled:cursor-wait disabled:opacity-60"
+          >
+            <Plus size={15} />
+            {saving ? "Saving..." : "Save Category Details"}
+          </button>
+        </div>
+      </form>
+
+      {showCategoryList && (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {categories.map((cat) => (
+            <div key={cat.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h4 className="font-extrabold text-slate-800">{cat.name}</h4>
+                  <p className="text-xs text-slate-400">{cat.description || "Expense category"}</p>
+                </div>
+                {!cat.is_default && (
+                  <button
+                    type="button"
+                    onClick={() => api.delete(`/expenses/categories/${cat.id}`).then(onReload).catch((err) => toast.error(err.response?.data?.message || "Cannot delete"))}
+                    className="text-rose-600"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
+              </div>
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {(cat.subcategories || []).map((sub) => (
+                  <span key={sub.id} className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-[#004D40]">
+                    {sub.name}
+                    <button type="button" onClick={() => api.delete(`/expenses/subcategories/${sub.id}`).then(onReload)} className="text-slate-400 hover:text-rose-600">×</button>
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

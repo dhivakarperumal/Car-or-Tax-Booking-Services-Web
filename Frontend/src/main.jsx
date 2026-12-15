@@ -42,6 +42,7 @@ const Reviews = React.lazy(() => import("./Admin/Reviews/Reviews.jsx"));
 const DriversAdmin = React.lazy(() => import("./Admin/Drivers/DriversAdmin.jsx"));
 const AddDriver = React.lazy(() => import("./Admin/Drivers/AddDriver.jsx"));
 const Expenses = React.lazy(() => import("./Admin/Expenses/Expenses.jsx"));
+const Profile = React.lazy(() => import("./Admin/Settings/Profile.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
 
@@ -104,6 +105,8 @@ const router = createBrowserRouter([
       { path: "drivers", element: <DriversAdmin /> },
       { path: "drivers/add/:id?", element: <AddDriver /> },
       { path: "expenses", element: <Expenses /> },
+      { path: "profile", element: <Profile /> },
+      { path: "settings/profile", element: <Profile /> },
     ],
   },
 ]);

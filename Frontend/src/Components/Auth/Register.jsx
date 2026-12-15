@@ -59,9 +59,9 @@ function Register() {
 
   return (
     <main className="flex min-h-screen flex-col overflow-x-hidden bg-white font-sans text-heading selection:bg-primary selection:text-white lg:h-screen lg:flex-row lg:overflow-hidden">
-      <AuthHero />
+      <AuthHero image="/images/dwelcome.png" variant="register" />
 
-      <section className="relative flex flex-1 items-center justify-center bg-gradient-to-br from-green-light/60 via-white to-background px-4 py-8 sm:px-8 lg:min-h-screen lg:w-[36%] lg:px-4 lg:py-6">
+      <section className="relative flex flex-1 items-center justify-center bg-gradient-to-br from-[#F8FAF9] via-white to-emerald-50/40 px-4 py-12 sm:px-8 lg:min-h-screen lg:w-[42%] lg:overflow-y-auto lg:px-6 lg:py-6">
         <div className="pointer-events-none absolute -right-28 -top-32 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
 
         <div className="relative w-full max-w-[460px] rounded-[28px] border border-section bg-white px-5 pb-6 pt-12 shadow-[0_24px_70px_rgba(7,18,16,0.12)] sm:px-8 sm:pb-7 sm:pt-14">

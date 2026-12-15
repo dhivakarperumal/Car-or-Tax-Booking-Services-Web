@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { toast } from "react-hot-toast";
 import {
   BarChart3,
@@ -13,6 +14,7 @@ import {
   Store,
   UsersRound,
   Wrench,
+  X,
 } from "lucide-react";
 import api from "../../api";
 import ExpenseDashboardTab from "./ExpenseDashboardTab";
@@ -51,6 +53,7 @@ function Expenses() {
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
 
   const [filters, setFilters] = useState({
     search: "",
@@ -143,6 +146,14 @@ function Expenses() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setCategoryModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+          >
+            <Layers size={15} />
+            Add Category
+          </button>
           <button
             type="button"
             onClick={reloadNow}
@@ -239,6 +250,42 @@ function Expenses() {
         drivers={drivers}
         vendors={vendors}
       />
+
+      {categoryModalOpen && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-md"
+          onMouseDown={(event) => event.target === event.currentTarget && setCategoryModalOpen(false)}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="expense-category-dialog-title"
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-[#F8FAF9] p-4 shadow-2xl sm:p-6"
+          >
+            <header className="mb-4 flex items-center justify-between gap-3">
+              <div>
+                <h2 id="expense-category-dialog-title" className="text-lg font-extrabold text-[#004D40]">Add expense category</h2>
+                <p className="mt-1 text-xs text-slate-500">Create a category and optional subcategory.</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCategoryModalOpen(false)}
+                aria-label="Close add category dialog"
+                className="rounded-lg p-2 text-slate-500 transition hover:bg-white hover:text-slate-900"
+              >
+                <X size={20} />
+              </button>
+            </header>
+            <ExpenseCategoriesTab
+              categories={categories}
+              onReload={reloadNow}
+              onClose={() => setCategoryModalOpen(false)}
+              showCategoryList={false}
+            />
+          </section>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
