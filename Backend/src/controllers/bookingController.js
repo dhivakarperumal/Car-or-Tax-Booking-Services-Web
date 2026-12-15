@@ -12,6 +12,143 @@ const additionalDriverRatePerDay = 400;
 const insuranceRatePerDay = 299;
 const taxRate = 0.18;
 
+const ADMIN_BOOKING_STATUSES = new Set([
+  "Order Placed",
+  "New Order",
+  "Confirmed",
+  "Driver Assigned",
+  "Trip in Progress",
+  "Delivery",
+  "Shipped",
+  "Completed",
+  "Delivered",
+  "Cancelled",
+]);
+
+function normalizeAdminStatusFilter(status) {
+  const value = cleanText(status, 40).toLowerCase();
+  if (!value || value === "all") return "all";
+  if (value === "new" || value === "new order" || value === "order placed") return "new";
+  if (value === "confirmed") return "confirmed";
+  if (
+    value === "delivery"
+    || value === "shipped"
+    || value === "driver assigned"
+    || value === "trip in progress"
+  ) {
+    return "delivery";
+  }
+  if (value === "completed" || value === "delivered") return "completed";
+  if (value === "cancelled") return "cancelled";
+  return value;
+}
+
+function getVehiclePreviewImage(vehicleData) {
+  if (!vehicleData || typeof vehicleData !== "object") return "";
+  if (typeof vehicleData.image === "string" && vehicleData.image.trim()) return vehicleData.image.trim();
+  if (Array.isArray(vehicleData.images) && vehicleData.images[0]) return vehicleData.images[0];
+  if (Array.isArray(vehicleData.variants) && vehicleData.variants[0]?.images?.[0]) {
+    return vehicleData.variants[0].images[0];
+  }
+  return "";
+}
+
+function mapBookingRowToAdminOrder(row) {
+  const data = typeof row.data === "string" ? JSON.parse(row.data) : (row.data || {});
+  let vehicleData = {};
+  if (row.vehicle_data) {
+    vehicleData = typeof row.vehicle_data === "string" ? JSON.parse(row.vehicle_data) : row.vehicle_data;
+  }
+
+  const {
+    documents: _documents,
+    ...publicData
+  } = data;
+
+  const pricing = publicData.pricing || {};
+  const vehicle = publicData.vehicle || {};
+  const vehicleName = vehicle.name
+    || [vehicle.brand || vehicleData.brand, vehicle.model || vehicleData.model].filter(Boolean).join(" ")
+    || "Booked Vehicle";
+  const vehicleImage = vehicle.image || getVehiclePreviewImage(vehicleData);
+  const mappedStatus = row.status === "cancelled"
+    ? "Cancelled"
+    : (publicData.adminStatus || "Order Placed");
+  const totalAmount = Number(pricing.total || 0);
+  const rentalDays = Number(pricing.rentalDays || 1);
+  const paymentMethod = publicData.paymentMethod === "pay_at_pickup"
+    ? "Pay at Pickup"
+    : (publicData.paymentMethod || "Pay at Pickup");
+
+  return {
+    id: row.id,
+    booking_id: row.booking_id,
+    order_id: row.booking_id,
+    vehicle_id: row.vehicle_id,
+    user_id: row.customer_user_id || "",
+    customer_user_id: row.customer_user_id || null,
+    customer_name: publicData.fullName || "Guest Customer",
+    customer_email: publicData.email || "",
+    customer_phone: publicData.phone || "",
+    license_number: publicData.licenseNumber || "",
+    street_address: publicData.address || "",
+    city: publicData.city || "",
+    state: publicData.state || "",
+    zip_code: publicData.pinCode || "",
+    country: "India",
+    pickup_location: publicData.pickupLocation || "",
+    drop_location: publicData.dropLocation || "",
+    pickup_at: row.pickup_at,
+    return_at: row.return_at,
+    trip_type: publicData.tripType || "round_trip",
+    drive_mode: publicData.driveMode || "self_drive",
+    additional_driver: Boolean(publicData.additionalDriver),
+    insurance: Boolean(publicData.insurance),
+    accessories: Array.isArray(publicData.accessories) ? publicData.accessories : [],
+    special_requirements: publicData.specialRequirements || "",
+    notes: publicData.notes || "",
+    vehicle: {
+      ...vehicle,
+      id: vehicle.id || row.vehicle_id,
+      name: vehicleName,
+      image: vehicleImage,
+      registration_number: vehicleData.registration_number || "",
+      fuel_type: vehicleData.fuel_type || "",
+      transmission: vehicleData.transmission || "",
+      seating_capacity: vehicleData.seating_capacity || null,
+    },
+    pricing,
+    subtotal: Number(pricing.base || totalAmount),
+    total_amount: totalAmount,
+    rental_days: rentalDays,
+    payment_method: paymentMethod,
+    payment_status: publicData.paymentStatus || "pay_at_pickup",
+    status: mappedStatus,
+    driver_name: publicData.driverName || "",
+    driver_phone: publicData.driverPhone || "",
+    vehicle_number: publicData.vehicleNumber || vehicleData.registration_number || "",
+    courier_name: publicData.driverName || "",
+    tracking_number: publicData.vehicleNumber || "",
+    shipped_at: publicData.dispatchedAt || null,
+    dispatched_at: publicData.dispatchedAt || null,
+    cancellation_reason: publicData.cancellationReason || "",
+    cancelled_at: publicData.cancelledAt || null,
+    created_at: row.created_at,
+    updated_at: publicData.updatedAt || row.created_at,
+    items: [
+      {
+        product_name: vehicleName,
+        quantity: rentalDays,
+        price: rentalDays > 0 ? Math.round(totalAmount / rentalDays) : totalAmount,
+        total: totalAmount,
+        image: vehicleImage,
+        drive_mode: publicData.driveMode === "with_driver" ? "With Driver" : "Self Drive",
+        trip_type: publicData.tripType === "one_way" ? "One Way" : "Round Trip",
+      },
+    ],
+  };
+}
+
 function isValidDate(value) {
   return typeof value === "string" && Number.isFinite(Date.parse(value));
 }
@@ -153,6 +290,145 @@ async function checkAvailability(connection, vehicleId, pickupAt, returnAt) {
 
 function createBookingController(pool) {
   return {
+    async listAdmin(request, response, next) {
+      const filterGroup = normalizeAdminStatusFilter(request.query.status);
+
+      try {
+        const [rows] = await pool.execute(
+          `SELECT b.*, v.data AS vehicle_data
+           FROM bookings b
+           LEFT JOIN vehicles v ON v.id = b.vehicle_id
+           ORDER BY b.created_at DESC, b.id DESC`,
+        );
+
+        const mapped = rows.map(mapBookingRowToAdminOrder);
+        if (filterGroup === "all") {
+          return response.json(mapped);
+        }
+
+        const filtered = mapped.filter((item) => normalizeAdminStatusFilter(item.status) === filterGroup);
+        return response.json(filtered);
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async getAdmin(request, response, next) {
+      const rawId = cleanText(request.params.id, 64);
+      if (!rawId) {
+        return response.status(400).json({ message: "Provide a valid booking ID." });
+      }
+
+      try {
+        const isNumeric = /^\d+$/.test(rawId);
+        const [rows] = await pool.execute(
+          `SELECT b.*, v.data AS vehicle_data
+           FROM bookings b
+           LEFT JOIN vehicles v ON v.id = b.vehicle_id
+           WHERE ${isNumeric ? "b.id = ?" : "b.booking_id = ?"}
+           LIMIT 1`,
+          [isNumeric ? Number(rawId) : rawId],
+        );
+
+        if (!rows[0]) {
+          return response.status(404).json({ message: "Booking not found." });
+        }
+
+        return response.json(mapBookingRowToAdminOrder(rows[0]));
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async updateAdminStatus(request, response, next) {
+      const rawId = cleanText(request.params.id, 64);
+      const nextStatus = cleanText(request.body?.status, 40);
+
+      if (!rawId || !ADMIN_BOOKING_STATUSES.has(nextStatus)) {
+        return response.status(400).json({ message: "Choose a valid booking status." });
+      }
+
+      const driverName = cleanText(request.body?.driver_name ?? request.body?.courier_name, 120);
+      const driverPhone = cleanText(request.body?.driver_phone, 32);
+      const vehicleNumber = cleanText(request.body?.vehicle_number ?? request.body?.tracking_number, 64);
+      const cancellationReason = cleanText(request.body?.cancellation_reason, 500);
+
+      if (
+        (nextStatus === "Driver Assigned" || nextStatus === "Shipped" || nextStatus === "Delivery")
+        && (!driverName || !vehicleNumber)
+      ) {
+        return response.status(400).json({ message: "Driver name and vehicle number are required for dispatch." });
+      }
+      if (nextStatus === "Cancelled" && !cancellationReason) {
+        return response.status(400).json({ message: "Provide a cancellation reason." });
+      }
+
+      try {
+        const isNumeric = /^\d+$/.test(rawId);
+        const [rows] = await pool.execute(
+          `SELECT b.*, v.data AS vehicle_data
+           FROM bookings b
+           LEFT JOIN vehicles v ON v.id = b.vehicle_id
+           WHERE ${isNumeric ? "b.id = ?" : "b.booking_id = ?"}
+           LIMIT 1`,
+          [isNumeric ? Number(rawId) : rawId],
+        );
+
+        if (!rows[0]) {
+          return response.status(404).json({ message: "Booking not found." });
+        }
+
+        const existingData = typeof rows[0].data === "string"
+          ? JSON.parse(rows[0].data)
+          : (rows[0].data || {});
+
+        const nowIso = new Date().toISOString();
+        const updatedData = {
+          ...existingData,
+          adminStatus: nextStatus,
+          updatedAt: nowIso,
+        };
+
+        if (driverName) updatedData.driverName = driverName;
+        if (driverPhone) updatedData.driverPhone = driverPhone;
+        if (vehicleNumber) updatedData.vehicleNumber = vehicleNumber;
+        if (
+          nextStatus === "Driver Assigned"
+          || nextStatus === "Trip in Progress"
+          || nextStatus === "Delivery"
+          || nextStatus === "Shipped"
+        ) {
+          updatedData.dispatchedAt = existingData.dispatchedAt || nowIso;
+        }
+        if (nextStatus === "Cancelled") {
+          updatedData.cancellationReason = cancellationReason;
+          updatedData.cancelledAt = nowIso;
+        } else if (existingData.adminStatus === "Cancelled") {
+          delete updatedData.cancellationReason;
+          delete updatedData.cancelledAt;
+        }
+
+        const sqlStatus = nextStatus === "Cancelled" ? "cancelled" : "confirmed";
+        await pool.execute(
+          "UPDATE bookings SET status = ?, data = ? WHERE id = ?",
+          [sqlStatus, JSON.stringify(updatedData), rows[0].id],
+        );
+
+        const [updatedRows] = await pool.execute(
+          `SELECT b.*, v.data AS vehicle_data
+           FROM bookings b
+           LEFT JOIN vehicles v ON v.id = b.vehicle_id
+           WHERE b.id = ?
+           LIMIT 1`,
+          [rows[0].id],
+        );
+
+        return response.json(mapBookingRowToAdminOrder(updatedRows[0]));
+      } catch (error) {
+        return next(error);
+      }
+    },
+
     async listMine(request, response, next) {
       if (!request.auth?.user_id) {
         return response.status(401).json({ message: "Sign in to view your bookings." });

@@ -3,6 +3,7 @@ import api from "../../api";
 import Hero from "./Hero";
 import HomeVehicleShowcase from "./HomeVehicleShowcase";
 import HomeCategoriesSection from "./HomeCategoriesSection";
+import RentalExperiencesSection from "./RentalExperiencesSection";
 import HomeVideoSection from "./HomeVideoSection";
 import OfferBanner from "./OfferBanner";
 import PopularDestinations from "./PopularDestinations";
@@ -44,6 +45,7 @@ const Home = () => {
     <main className="bg-background text-heading">
       <Hero />
       <HomeCategoriesSection />
+      <RentalExperiencesSection />
       <OfferBanner
         banners={offerBanners.slice(0, 2)}
         loading={bannersLoading}

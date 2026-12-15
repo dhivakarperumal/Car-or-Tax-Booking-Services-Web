@@ -44,6 +44,7 @@ app.use("/api/users", createUserRouter(authService));
 app.use("/api/auth/users", createUserRouter(authService));
 app.use("/api/vehicles", createVehicleRouter(pool));
 app.use("/api/bookings", createBookingRouter(pool));
+app.use("/api/orders", createBookingRouter.createOrdersRouter(pool));
 app.use("/api/reviews", createReviewRouter(pool));
 app.use("/api/categories", createCategoryRouter(pool));
 app.use("/api", createUploadRouter(authService));

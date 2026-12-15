@@ -131,7 +131,11 @@ const Sidebar = ({ isOpen, onClose, collapsed, onToggleCollapse }) => {
             (o) => o.status === "New Order" || o.status === "Order Placed"
           ).length,
           delivery: orders.filter(
-            (o) => o.status === "Delivery" || o.status === "Shipped"
+            (o) =>
+              o.status === "Delivery" ||
+              o.status === "Shipped" ||
+              o.status === "Driver Assigned" ||
+              o.status === "Trip in Progress"
           ).length,
           cancelled: orders.filter((o) => o.status === "Cancelled").length,
         };

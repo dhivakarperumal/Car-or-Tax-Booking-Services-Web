@@ -1,712 +1,590 @@
-import React, { useState, useEffect } from "react";
-import { useParams, Link, useLocation } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useLocation, useParams } from "react-router-dom";
+import { toast } from "react-hot-toast";
 import {
-    FiArrowLeft,
-    FiPackage,
-    FiTruck,
-    FiCheckCircle,
-    FiClock,
-    FiUser,
-    FiMail,
-    FiPhone,
-    FiMapPin,
-    FiPrinter,
-    FiDownload,
-    FiMoreVertical,
-    FiCreditCard,
-    FiXCircle
-} from "react-icons/fi";
-import logo from "/images/logo.png";
+  ArrowLeft,
+  CalendarDays,
+  CarFront,
+  CheckCircle2,
+  CreditCard,
+  Mail,
+  MapPin,
+  Phone,
+  Printer,
+  ShieldCheck,
+  User,
+} from "lucide-react";
 import api from "../../api";
-import { toast, Toaster } from "react-hot-toast";
+import { useAdmin } from "../../PrivateRouter/AdminContext";
+import { resolveMediaUrl } from "../../utils/media";
 
-const formatOrderId = (order) => order.order_id || `ORD${String(order.id).padStart(5, "0")}`;
+const STATUS_WORKFLOW = [
+  "Order Placed",
+  "Confirmed",
+  "Driver Assigned",
+  "Trip in Progress",
+  "Completed",
+  "Cancelled",
+];
+
+const STATUS_DISPLAY = {
+  "Order Placed": "New Booking",
+  "New Order": "New Booking",
+  Confirmed: "Confirmed",
+  "Driver Assigned": "Driver Assigned",
+  "Trip in Progress": "Trip in Progress",
+  Delivery: "Driver Assigned",
+  Shipped: "Trip in Progress",
+  Completed: "Completed",
+  Delivered: "Completed",
+  Cancelled: "Cancelled",
+};
+
+const formatBookingId = (booking) =>
+  booking?.booking_id || booking?.order_id || `DN-${String(booking?.id || "").padStart(5, "0")}`;
+
+const formatMoney = (amount) =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 0,
+  }).format(Number(amount) || 0);
+
+const formatDateTime = (value) => {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "—";
+  return parsed.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const getStatusBadgeClasses = (status) => {
+  switch (status) {
+    case "Order Placed":
+    case "New Order":
+      return "bg-emerald-50 text-[#004D40] border-emerald-200";
+    case "Confirmed":
+      return "bg-teal-50 text-[#0F766E] border-teal-200";
+    case "Driver Assigned":
+    case "Trip in Progress":
+    case "Delivery":
+    case "Shipped":
+      return "bg-amber-50 text-amber-800 border-amber-200";
+    case "Completed":
+    case "Delivered":
+      return "bg-emerald-100 text-emerald-800 border-emerald-300";
+    case "Cancelled":
+      return "bg-rose-50 text-rose-700 border-rose-200";
+    default:
+      return "bg-slate-100 text-slate-700 border-slate-200";
+  }
+};
 
 const OrderDetail = () => {
-    const { id } = useParams();
-    const [order, setOrder] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [updating, setUpdating] = useState(false);
+  const { id } = useParams();
+  const location = useLocation();
+  const { invalidateCache } = useAdmin();
 
-    // Status update states
-    const [selectedStatus, setSelectedStatus] = useState("");
-    const [trackingNumber, setTrackingNumber] = useState("");
-    const [courierName, setCourierName] = useState("");
-    const [shippedAt, setShippedAt] = useState("");
-    const [cancellationReason, setCancellationReason] = useState("");
-    const [cancelledAt, setCancelledAt] = useState("");
+  const [booking, setBooking] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
 
-    const location = useLocation();
+  const [selectedStatus, setSelectedStatus] = useState("");
+  const [driverName, setDriverName] = useState("");
+  const [driverPhone, setDriverPhone] = useState("");
+  const [vehicleNumber, setVehicleNumber] = useState("");
+  const [cancellationReason, setCancellationReason] = useState("");
 
-    useEffect(() => {
-        fetchOrderDetail();
-    }, [id]);
+  useEffect(() => {
+    let active = true;
 
-    useEffect(() => {
-        if (!loading && order && location.state?.autoPrint) {
-            handlePrint();
-            // Clear state so it doesn't print again on refresh
-            window.history.replaceState({}, document.title);
+    api.get(`/orders/${id}`)
+      .then(({ data }) => {
+        if (!active) return;
+        setBooking(data);
+        setSelectedStatus(data.status || "Order Placed");
+        setDriverName(data.driver_name || "");
+        setDriverPhone(data.driver_phone || "");
+        setVehicleNumber(data.vehicle_number || data.vehicle?.registration_number || "");
+        setCancellationReason(data.cancellation_reason || "");
+      })
+      .catch((error) => {
+        console.error("Failed to fetch booking detail:", error);
+        if (active) {
+          toast.error(error.response?.data?.message || "Could not load booking details.");
         }
-    }, [loading, order, location.state]);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
-    const fetchOrderDetail = async () => {
-        setLoading(true);
-        try {
-            const res = await api.get(`/orders/${id}`);
-            setOrder(res.data);
-            setSelectedStatus(res.data.status);
-            setTrackingNumber(res.data.tracking_number || "");
-            setCourierName(res.data.courier_name || "");
-            setShippedAt(res.data.shipped_at ? new Date(res.data.shipped_at).toISOString().slice(0, 16) : "");
-            setCancellationReason(res.data.cancellation_reason || "");
-            setCancelledAt(res.data.cancelled_at ? new Date(res.data.cancelled_at).toISOString().slice(0, 16) : "");
-        } catch (error) {
-            console.error("Fetch Order Detail Error:", error);
-            toast.error("Failed to load order details");
-        } finally {
-            setLoading(false);
-        }
+    return () => {
+      active = false;
     };
+  }, [id]);
 
-    const handlePrint = () => {
-        if (!order) return;
+  const handlePrint = useCallback(() => {
+    if (!booking) return;
 
-        const logoUrl = logo.startsWith('http') ? logo : window.location.origin + (logo.startsWith('/') ? logo : '/' + logo);
-        const items = Array.isArray(order.items) ? order.items : [];
+    const logoUrl = `${window.location.origin}/images/logo.png`;
+    const pricing = booking.pricing || {};
 
-        const itemsHTML = items
-            .map((i, index) => {
-                const sizeVal = i.variant_size || "";
-                const colorVal = i.variant_color || "";
-                const finalImgUrl = getProductImage(i);
+    const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>DriveNow Booking Invoice - ${formatBookingId(booking)}</title>
+  <style>
+    body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; padding: 36px; max-width: 820px; margin: auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #004D40; padding-bottom: 18px; margin-bottom: 24px; }
+    .badge { display: inline-block; background: #EAFBEE; color: #004D40; padding: 4px 10px; border-radius: 6px; font-weight: 700; font-size: 11px; text-transform: uppercase; }
+    .grid { display: flex; gap: 28px; flex-wrap: wrap; margin-bottom: 24px; }
+    .box { flex: 1; min-width: 240px; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; }
+    .box h3 { margin: 0 0 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; }
+    .box p { margin: 4px 0; font-size: 13px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border: 1px solid #e2e8f0; padding: 10px 12px; text-align: left; }
+    th { background: #002F28; color: #F5C45E; font-size: 11px; text-transform: uppercase; }
+    .total-row { font-size: 16px; font-weight: 800; color: #004D40; background: #F8FAF9; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <img src="${logoUrl}" alt="DriveNow" style="height:54px;" />
+    <div style="text-align:right;">
+      <div style="font-size:24px;font-weight:900;color:#004D40;">BOOKING INVOICE</div>
+      <div style="font-size:13px;color:#64748b;font-weight:700;">${formatBookingId(booking)}</div>
+    </div>
+  </div>
 
-                return `
-          <tr>
-            <td style="border:1px solid #ddd;padding:10px;text-align:center;">${index + 1}</td>
-            <td style="border:1px solid #ddd;padding:10px;display:flex;align-items:center;gap:10px;">
-              <img src="${finalImgUrl}" alt="${i.product_name || ""}" style="width:50px;height:50px;object-fit:cover;border-radius:5px;border:1px solid #ddd;" />
-              <div style="display:flex;flex-direction:column;text-align:left;">
-                <span style="font-weight:bold;">${i.product_name || ""}</span>
-                <small style="color:#666;margin-top:4px;font-size:10px;">${sizeVal ? 'Size: ' + sizeVal : ''} ${colorVal ? '| Color: ' + colorVal : ''}</small>
-              </div>
-            </td>
-            <td style="border:1px solid #ddd;padding:10px;text-align:center;">${i.quantity || 1}</td>
-            <td style="border:1px solid #ddd;padding:10px;text-align:center;">₹${Number(i.price || 0).toLocaleString()}</td>
-            <td style="border:1px solid #ddd;padding:10px;text-align:center;">₹${Number((i.quantity || 1) * (i.price || 0)).toLocaleString()}</td>
-          </tr>`;
-            })
-            .join("");
+  <div class="grid">
+    <div class="box">
+      <h3>Customer Details</h3>
+      <p><strong>Name:</strong> ${booking.customer_name || "Guest Customer"}</p>
+      <p><strong>Phone:</strong> ${booking.customer_phone || "—"}</p>
+      <p><strong>Email:</strong> ${booking.customer_email || "—"}</p>
+      <p><strong>Licence:</strong> ${booking.license_number || "—"}</p>
+      <p><strong>Address:</strong> ${booking.street_address || ""}, ${booking.city || ""}, ${booking.state || ""} ${booking.zip_code || ""}</p>
+    </div>
+    <div class="box">
+      <h3>Trip & Dispatch Details</h3>
+      <p><strong>Vehicle:</strong> ${booking.vehicle?.name || "Booked Vehicle"}</p>
+      <p><strong>Pickup:</strong> ${booking.pickup_location || "—"} (${formatDateTime(booking.pickup_at)})</p>
+      <p><strong>Drop:</strong> ${booking.drop_location || "—"} (${formatDateTime(booking.return_at)})</p>
+      <p><strong>Mode:</strong> ${booking.drive_mode === "with_driver" ? "With Driver" : "Self Drive"} · ${booking.trip_type === "one_way" ? "One Way" : "Round Trip"}</p>
+      <p><strong>Status:</strong> <span class="badge">${STATUS_DISPLAY[booking.status] || booking.status}</span></p>
+    </div>
+  </div>
 
-        const html = `
-        <div id="printableArea" style="font-family: 'Segoe UI', Arial, sans-serif; color: #333; padding: 40px; border: 1px solid #eee; max-width: 800px; margin: auto;">
-          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #3b82f6;padding-bottom:20px;margin-bottom:30px;">
-            <img src="${logoUrl}" style="height:70px;" />
-            <div style="text-align:right;">
-                <div style="font-size:32px;color:#3b82f6;font-weight:900;text-transform:uppercase;letter-spacing:1px;">Invoice</div>
-                <div style="font-size:14px;color:#94a3b8;font-weight:bold;margin-top:4px;">${formatOrderId(order)}</div>
-            </div>
-          </div>
-    
-          <div style="display:flex;justify-content:space-between;margin-top:20px;flex-wrap:wrap;gap:30px;">
-            <div style="flex:1; min-width:240px; font-size:14px;">
-              <h3 style="font-size:12px;text-transform:uppercase;color:#94a3b8;letter-spacing:1.5px;margin-bottom:15px;font-weight:900;">Customer Info</h3>
-              <p style="margin:5px 0;"><strong>Name:</strong> ${order.customer_name || "Guest Customer"}</p>
-              <p style="margin:5px 0;"><strong>Email:</strong> ${order.customer_email || "N/A"}</p>
-              <p style="margin:5px 0;"><strong>Phone:</strong> ${order.customer_phone || "N/A"}</p>
-              <p style="margin:5px 0;"><strong>Address:</strong> ${order.street_address || ""}, ${order.city || ""}, ${order.state || ""}, ${order.zip_code || ""}</p>
-              <p style="margin:5px 0;"><strong>Country:</strong> ${order.country || "India"}</p>
-            </div>
-    
-            <div style="flex:1; min-width:240px; font-size:14px;">
-              <h3 style="font-size:12px;text-transform:uppercase;color:#94a3b8;letter-spacing:1.5px;margin-bottom:15px;font-weight:900;">Order Info</h3>
-              <p style="margin:5px 0;"><strong>Service:</strong> Car &amp; Taxi Booking</p>
-              <p style="font-size:12px; color:#64748b; margin-bottom:10px; line-height:1.4;">
-                78/3, Chetty Street Tirupattur,<br/>
-                Near AVS Mahal and Jain Temple 635601<br/>
-                Ph: +91 7010575375
-              </p>
-              <p style="margin:5px 0;"><strong>Status:</strong> <span style="text-transform:uppercase; font-size:10px; background:#eff6ff; color:#1d4ed8; padding:2px 8px; border-radius:4px; font-weight:bold;">${order.status || "-"}</span></p>
-              <p style="margin:5px 0;"><strong>Payment:</strong> ${order.payment_method || "Online"}</p>
-              <p style="margin:5px 0;"><strong>Date:</strong> ${new Date(order.created_at).toLocaleString()}</p>
-            </div>
-          </div>
-    
-          <h3 style="margin-top:40px;font-size:12px;text-transform:uppercase;color:#94a3b8;letter-spacing:1.5px;font-weight:900;">Item Manifest</h3>
-          <table style="width:100%;border-collapse:collapse;margin-top:15px;font-size:13px;">
-            <thead>
-              <tr style="background:#f8fafc; color:#64748b;">
-                <th style="border:1px solid #e2e8f0;padding:12px;text-align:center;width:40px;">#</th>
-                <th style="border:1px solid #e2e8f0;padding:12px;text-align:left;">Product Details</th>
-                <th style="border:1px solid #e2e8f0;padding:12px;text-align:center;width:60px;">Qty</th>
-                <th style="border:1px solid #e2e8f0;padding:12px;text-align:center;width:100px;">Price</th>
-                <th style="border:1px solid #e2e8f0;padding:12px;text-align:center;width:100px;">Total</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${itemsHTML}
-            </tbody>
-          </table>
-    
-          <div style="margin-top:30px; border-top:2px solid #f1f5f9; padding-top:20px; display:flex; justify-content:flex-end;">
-            <div style="width:250px; text-align:right; font-size:14px;">
-                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                    <span style="color:#64748b;">Subtotal:</span>
-                    <span style="font-weight:bold;">₹${Number(order.subtotal || order.total_amount).toLocaleString()}</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; margin-bottom:8px;">
-                    <span style="color:#64748b;">Shipping:</span>
-                    <span style="font-weight:bold;">₹0.00</span>
-                </div>
-                <div style="display:flex; justify-content:space-between; padding-top:10px; border-top:1px solid #f1f5f9; margin-top:10px;">
-                    <span style="font-size:16px; font-weight:900; color:#1e293b;">Total Amount:</span>
-                    <span style="font-size:20px; font-weight:900; color:#3b82f6;">₹${Number(order.total_amount).toLocaleString()}</span>
-                </div>
-            </div>
-          </div>
-    
-          <div style="text-align:center;margin-top:60px;font-size:12px;color:#94a3b8;border-top:1px solid #f1f5f9;padding-top:20px;">
-            <p style="margin:0; font-weight:bold; color:#64748b;">Thank you for booking with us!</p>
-            <p style="margin:5px 0 0 0;">For assistance, please contact our booking support team.</p>
-          </div>
-        </div>
-      `;
+  <table>
+    <thead>
+      <tr>
+        <th>Fare Component</th>
+        <th style="text-align:right;">Amount</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>Base Rental (${booking.rental_days || 1} day(s))</td><td style="text-align:right;">${formatMoney(pricing.base)}</td></tr>
+      <tr><td>Chauffeur / Driver Allowance</td><td style="text-align:right;">${formatMoney(pricing.driver)}</td></tr>
+      <tr><td>Additional Driver & Insurance</td><td style="text-align:right;">${formatMoney((pricing.additionalDriver || 0) + (pricing.insurance || 0))}</td></tr>
+      <tr><td>Extra Accessories</td><td style="text-align:right;">${formatMoney(pricing.service)}</td></tr>
+      <tr><td>Discount</td><td style="text-align:right;">-${formatMoney(pricing.discount)}</td></tr>
+      <tr><td>GST (18%)</td><td style="text-align:right;">${formatMoney(pricing.gst)}</td></tr>
+      <tr><td>Security Deposit (Refundable)</td><td style="text-align:right;">${formatMoney(pricing.deposit)}</td></tr>
+      <tr class="total-row"><td>Total Booking Amount (${booking.payment_method || "Pay at Pickup"})</td><td style="text-align:right;">${formatMoney(booking.total_amount)}</td></tr>
+    </tbody>
+  </table>
+</body>
+</html>`;
 
-        // Create hidden iframe
-        const iframe = document.createElement("iframe");
-        iframe.style.position = "fixed";
-        iframe.style.right = "0";
-        iframe.style.bottom = "0";
-        iframe.style.width = "0";
-        iframe.style.height = "0";
-        iframe.style.border = "0";
-        iframe.style.visibility = "hidden";
-        document.body.appendChild(iframe);
+    const printWindow = window.open("", "", "width=900,height=750");
+    if (!printWindow) return;
+    printWindow.document.write(html);
+    printWindow.document.close();
+    printWindow.focus();
+    setTimeout(() => {
+      printWindow.print();
+      printWindow.close();
+    }, 300);
+  }, [booking]);
 
-        const doc = (iframe.contentWindow && iframe.contentWindow.document) || iframe.contentDocument;
+  useEffect(() => {
+    if (!loading && booking && location.state?.autoPrint) {
+      handlePrint();
+      window.history.replaceState({}, document.title);
+    }
+  }, [booking, handlePrint, loading, location.state]);
 
-        try {
-            doc.open();
-            doc.write(`<!doctype html><html><head><title>Invoice - ${formatOrderId(order)}</title><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>${html}</body></html>`);
-            doc.close();
-        } catch (err) {
-            console.error("Error writing to print iframe:", err);
-            document.body.removeChild(iframe);
-            window.print();
-            return;
-        }
+  const handleStatusUpdate = async () => {
+    if (!selectedStatus) {
+      toast.error("Choose a status.");
+      return;
+    }
 
-        let printStarted = false;
-        const triggerPrint = () => {
-            if (printStarted) return;
-            printStarted = true;
-            try {
-                const win = iframe.contentWindow || iframe;
-                win.focus && win.focus();
-                win.print && win.print();
-            } catch (e) {
-                console.error("Print error:", e);
-            } finally {
-                setTimeout(() => {
-                    try { document.body.removeChild(iframe); } catch { }
-                }, 1000);
-            }
-        };
+    if (
+      (selectedStatus === "Driver Assigned" || selectedStatus === "Trip in Progress") &&
+      (!driverName.trim() || !vehicleNumber.trim())
+    ) {
+      toast.error("Enter the driver name and vehicle registration number before dispatching.");
+      return;
+    }
 
-        const imgs = doc.getElementsByTagName("img") || [];
-        if (imgs.length === 0) {
-            setTimeout(triggerPrint, 500);
-        } else {
-            let loaded = 0;
-            const checkDone = () => {
-                loaded++;
-                if (loaded >= imgs.length) triggerPrint();
-            };
-            for (let i = 0; i < imgs.length; i++) {
-                const img = imgs[i];
-                if (img.complete) checkDone();
-                else {
-                    img.addEventListener("load", checkDone);
-                    img.addEventListener("error", checkDone);
-                }
-            }
-            setTimeout(triggerPrint, 4000);
-        }
-    };
+    if (selectedStatus === "Cancelled" && !cancellationReason.trim()) {
+      toast.error("Provide a cancellation reason.");
+      return;
+    }
 
-    const getProductImage = (item) => {
-        let imgUrl = null;
-        try {
-            // Helper to clean and prefix URL
-            const processUrl = (url) => {
-                if (!url || typeof url !== 'string') return null;
-                if (url.startsWith('http') || url.startsWith('data:')) return url;
-                const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:5000';
-                // Convert Windows backslashes to forward slashes
-                const cleanPath = url.replace(/\\/g, '/');
-                const finalPath = cleanPath.startsWith('/') ? cleanPath : `/${cleanPath}`;
-                return `${backendUrl}${finalPath}`;
-            };
+    setUpdating(true);
+    try {
+      const payload = {
+        status: selectedStatus,
+        driver_name: driverName.trim(),
+        driver_phone: driverPhone.trim(),
+        vehicle_number: vehicleNumber.trim(),
+        cancellation_reason: cancellationReason.trim(),
+      };
+      const { data } = await api.put(`/orders/${id}/status`, payload);
+      setBooking(data);
+      invalidateCache("orders");
+      invalidateCache("dashboard");
+      toast.success(`Booking status updated to ${STATUS_DISPLAY[selectedStatus] || selectedStatus}.`);
+    } catch (error) {
+      console.error("Status update error:", error);
+      toast.error(error.response?.data?.message || "Failed to update booking status.");
+    } finally {
+      setUpdating(false);
+    }
+  };
 
-            // 1. Check direct image from order item
-            if (item.image && typeof item.image === 'string' && !item.image.startsWith('[')) {
-                imgUrl = item.image;
-            } 
-            // 2. Check if image is a JSON string
-            else if (item.image && typeof item.image === 'string' && item.image.startsWith('[')) {
-                try {
-                    const parsed = JSON.parse(item.image);
-                    if (Array.isArray(parsed) && parsed.length > 0) imgUrl = parsed[0];
-                } catch (e) {}
-            }
-
-            // 3. Fallback to variants from product join
-            if (!imgUrl && item.variants && Array.isArray(item.variants) && item.variants.length > 0) {
-                const firstVariant = item.variants[0];
-                if (firstVariant.images) {
-                    const vImgs = typeof firstVariant.images === 'string' ? JSON.parse(firstVariant.images) : firstVariant.images;
-                    if (Array.isArray(vImgs) && vImgs.length > 0) imgUrl = vImgs[0];
-                }
-            }
-
-            // 4. Final attempt: item might have "images" directly
-            if (!imgUrl && item.images) {
-                const imgs = typeof item.images === 'string' ? JSON.parse(item.images) : item.images;
-                if (Array.isArray(imgs) && imgs.length > 0) imgUrl = imgs[0];
-            }
-
-            const finalUrl = processUrl(imgUrl);
-            if (finalUrl) return finalUrl;
-
-        } catch (error) {
-            console.error("Error getting product image:", error);
-        }
-
-        // Final Fallback: UI Avatars
-        return `https://ui-avatars.com/api/?name=${encodeURIComponent(item.product_name || 'Product')}&background=random`;
-    };
-
-
-    const handleStatusUpdate = async () => {
-        if (!selectedStatus) return toast.error("Please select a status");
-
-        setUpdating(true);
-        try {
-            const updateData = { status: selectedStatus };
-
-            if (selectedStatus === 'Shipping') {
-                if (!trackingNumber || !courierName) {
-                    toast.error("Docket Number and Courier Name are required for Shipping");
-                    setUpdating(false);
-                    return;
-                }
-                updateData.tracking_number = trackingNumber;
-                updateData.courier_name = courierName;
-                if (shippedAt) updateData.shipped_at = shippedAt;
-            }
-
-            if (selectedStatus === 'Cancelled') {
-                if (!cancellationReason) {
-                    toast.error("Cancellation reason is required");
-                    setUpdating(false);
-                    return;
-                }
-                updateData.cancellation_reason = cancellationReason;
-                if (cancelledAt) updateData.cancelled_at = cancelledAt;
-            }
-
-            await api.put(`/orders/${id}/status`, updateData);
-            toast.success(`Order updated to ${selectedStatus}`);
-            fetchOrderDetail();
-        } catch (error) {
-            toast.error("Status update failed");
-        } finally {
-            setUpdating(false);
-        }
-    };
-
-    const getStatusStyle = (status) => {
-        switch (status) {
-            case "Order Placed": return "bg-blue-100 text-blue-700";
-            case "Packing": return "bg-indigo-100 text-indigo-700";
-            case "Shipping": return "bg-amber-100 text-amber-700";
-            case "Out for Delivery": return "bg-cyan-100 text-cyan-700";
-            case "Delivered": return "bg-emerald-100 text-emerald-700";
-            case "Cancelled": return "bg-red-100 text-red-700";
-            case "New": return "bg-gray-100 text-gray-700 border border-gray-200";
-            case "Processing": return "bg-indigo-50 text-indigo-500 border border-indigo-100";
-            case "Shipped": return "bg-amber-50 text-amber-500 border border-amber-100";
-            default: return "bg-gray-100 text-gray-700";
-        }
-    };
-
-    if (loading) return (
-        <div className="flex flex-col items-center justify-center py-40 gap-4">
-            <div className="w-12 h-12 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
-            <p className="text-gray-400 font-black uppercase tracking-widest text-xs">Retrieving Order Artifacts...</p>
-        </div>
-    );
-
-    if (!order) return <div className="p-20 text-center font-bold text-gray-400">Order not found</div>;
-
+  if (loading) {
     return (
-        <div className="space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <Toaster position="top-right" />
-
-            {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 no-print">
-                <div className="flex items-center gap-4">
-                    <Link to="/admin/orders/all" className="p-2 bg-white border border-gray-200 rounded-xl text-gray-400 hover:text-primary transition-all shadow-sm">
-                        <FiArrowLeft size={20} />
-                    </Link>
-                    <div>
-                        <div className="flex items-center gap-3">
-                            <h1 className="text-2xl font-black text-slate-800 tracking-tight">Order {formatOrderId(order)}</h1>
-                            <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${getStatusStyle(order.status)}`}>
-                                {order.status}
-                            </span>
-                        </div>
-                        <p className="text-sm text-gray-500 font-medium mt-1 uppercase tracking-widest text-[10px] italic">Placed on {new Date(order.created_at).toLocaleString()}</p>
-                    </div>
-                </div>
-
-                {/* Logistics Badges */}
-                <div className="flex flex-wrap gap-2">
-                    {order.status === 'Shipping' && order.tracking_number && (
-                        <div className="px-4 py-2 bg-amber-50 border border-amber-100 rounded-xl flex flex-col items-end">
-                            <span className="text-[10px] font-black text-amber-600 uppercase tracking-widest">{order.courier_name || 'Shipping'}</span>
-                            <span className="text-xs font-bold text-amber-500 italic">{order.tracking_number}</span>
-                        </div>
-                    )}
-                </div>
-
-                <div className="flex items-center gap-3">
-                    <button onClick={handlePrint} className="p-3 bg-white border border-gray-200 rounded-xl text-gray-400 hover:text-primary transition-all shadow-sm">
-                        <FiPrinter />
-                    </button>
-                    <button className="flex items-center gap-2 px-6 py-3 bg-primary hover:bg-primary-light text-white rounded-xl font-black text-xs uppercase tracking-widest transition-all shadow-lg active:scale-95">
-                        <FiDownload size={14} /> Export Invoice
-                    </button>
-                </div>
-            </div>
-
-            {/* Print Only Header (Hidden in Browser) */}
-            <div className="hidden print:block border-b-4 border-slate-900 pb-8 mb-8">
-                <div className="flex justify-between items-start">
-                    <div>
-                        <h1 className="text-4xl font-black text-slate-900 uppercase">Store Invoice</h1>
-                        <p className="text-sm font-bold text-gray-500 mt-2 italic">Official Manifest Record</p>
-                    </div>
-                    <div className="text-right">
-                        <h2 className="text-xl font-black text-slate-800">{formatOrderId(order)}</h2>
-                        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mt-1">Date: {new Date(order.created_at).toLocaleDateString()}</p>
-                    </div>
-                </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 print-container print:block">
-                <div className="lg:col-span-2 space-y-6 sm:space-y-8">
-                    {/* Items */}
-                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                        <div className="p-6 border-b border-gray-100 flex items-center justify-between">
-                            <h3 className="text-xl font-black text-slate-800 tracking-tight">Manifest Items</h3>
-                            <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest bg-gray-50 px-3 py-1 rounded-lg">{order.items?.length || 0} Products</span>
-                        </div>
-                        <div className="divide-y divide-gray-50">
-                            {order.items?.map((item) => (
-                                <div key={item.id} className="p-8 flex flex-col sm:flex-row items-start sm:items-center gap-6 group hover:bg-blue-50/20 transition-all">
-                                    <div className="w-16 h-16 rounded-xl bg-gray-50 overflow-hidden border border-gray-200 shrink-0 shadow-sm animate-in zoom-in-90 duration-300">
-                                        <img
-                                            src={getProductImage(item)}
-                                            alt={item.product_name}
-                                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                                            onError={(e) => {
-                                                if (!e.target.src.includes('ui-avatars')) {
-                                                    e.target.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(item.product_name)}&background=random`;
-                                                }
-                                            }}
-                                        />
-                                    </div>
-                                    <div className="flex-1">
-                                        <h4 className="font-black text-slate-800 text-md tracking-tight">{item.product_name}</h4>
-
-                                        <p className="text-xs font-bold text-gray-400 mt-2 italic uppercase tracking-wider">Unit Price: ₹{parseFloat(item.price).toLocaleString()}</p>
-                                    </div>
-                                    <div className="flex items-center gap-3 mt-1.5">
-                                        {item.variant_color && (
-                                            <span className="flex items-center gap-1.5 px-2.5 py-1 bg-gray-50 border border-gray-100 rounded-lg text-[10px] font-black uppercase tracking-widest text-slate-500">
-                                                <div className="w-2 h-2 rounded-full border border-gray-200" style={{ backgroundColor: item.variant_color.startsWith('#') ? item.variant_color : 'transparent' }}></div>
-                                                {item.variant_color}
-                                            </span>
-                                        )}
-                                        {item.variant_size && (
-                                            <span className="px-2.5 py-1 bg-primary/5 border border-primary/10 rounded-lg text-[10px] font-black uppercase tracking-widest text-primary">
-                                                Size: {item.variant_size}
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-[10px] font-black text-gray-300 uppercase tracking-widest mb-1">Quantity: {item.quantity}</p>
-                                        <p className="font-black text-primary text-xl tracking-tight">₹{(item.price * item.quantity).toLocaleString()}</p>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                        <div className="bg-gray-50 border-t border-gray-100 p-6 text-gray-900">
-                            <div className="w-full max-w-xs ml-auto space-y-4 text-gray-900">
-
-                                <div className="flex justify-between text-md font-bold  opacity-40">
-                                    <span>Subtotal</span>
-                                    <span>₹{parseFloat(order.subtotal || order.total_amount).toLocaleString()}</span>
-                                </div>
-
-                                <div className="pt-2 border-t border-white/10 flex justify-between items-end">
-                                    <span className=" font-bold  opacity-40">
-                                        Total Settlement
-                                    </span>
-
-                                    <span className="text-xl font-bold italic">
-                                        ₹{parseFloat(order.total_amount).toLocaleString()}
-                                    </span>
-                                </div>
-
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Payment */}
-                    {/* <div className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm flex flex-col md:flex-row gap-8 items-center group">
-                        <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-3xl flex items-center justify-center text-3xl shrink-0 group-hover:scale-110 transition-transform">
-                            <FiCreditCard />
-                        </div>
-                        <div className="flex-1 text-center md:text-left">
-                            <h3 className="text-lg font-black text-slate-800 tracking-tight">Payment Channel</h3>
-                            <p className="text-sm text-gray-400 font-bold mt-1">Processed via <span className="text-blue-600 font-black uppercase tracking-widest">{order.payment_method}</span> System</p>
-                            {order.payment_id && (
-                                <p className="text-[9px] font-black text-gray-300 uppercase tracking-widest mt-2">Ref ID: <span className="text-slate-600">{order.payment_id}</span></p>
-                            )}
-                        </div>
-                        <div className={`px-6 py-2 rounded-full font-black text-[10px] uppercase tracking-[0.2em] border ${order.payment_status === 'Paid' ? 'bg-emerald-50 text-emerald-600 border-emerald-100' : 'bg-amber-50 text-amber-600 border-amber-100'}`}>
-                            {order.payment_status || 'Verified Payment'}
-                        </div>
-                    </div> */}
-
-                    {/* Logistics Detail Card */}
-                    {/* {(order.tracking_number || order.cancellation_reason) && (
-                        <div className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-4 animate-in fade-in duration-500">
-                            <h3 className="text-[10px] font-black uppercase tracking-widest text-gray-400 italic">
-                                {order.status === 'Cancelled' ? 'Incidence Report' : 'Logistics Intelligence'}
-                            </h3>
-                            {order.tracking_number && (
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="p-4 bg-gray-50 rounded-2xl">
-                                        <p className="text-[8px] font-black text-gray-300 uppercase tracking-widest mb-1">Carrier Entity</p>
-                                        <p className="text-sm font-black text-slate-800 uppercase">{order.courier_name || 'N/A'}</p>
-                                    </div>
-                                    <div className="p-4 bg-gray-50 rounded-2xl">
-                                        <p className="text-[8px] font-black text-gray-300 uppercase tracking-widest mb-1">Docket Ref</p>
-                                        <p className="text-sm font-black text-blue-600 tracking-wider">{order.tracking_number}</p>
-                                    </div>
-                                    {order.shipped_at && (
-                                        <div className="col-span-2 p-4 bg-blue-50/50 rounded-2xl border border-blue-100/30 flex justify-between items-center">
-                                            <p className="text-[8px] font-black text-blue-400 uppercase tracking-widest">System Shipped At</p>
-                                            <p className="text-xs font-black text-blue-600 italic">{new Date(order.shipped_at).toLocaleString()}</p>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                            {order.cancellation_reason && (
-                                <div className="space-y-4">
-                                    <div className="p-6 bg-red-50 rounded-2xl border border-red-100">
-                                        <p className="text-[8px] font-black text-red-400 uppercase tracking-widest mb-2">Primary Reason for Void</p>
-                                        <p className="text-sm font-bold text-red-700 italic leading-relaxed">"{order.cancellation_reason}"</p>
-                                    </div>
-                                    {order.cancelled_at && (
-                                        <div className="p-4 bg-gray-50 rounded-2xl flex justify-between items-center">
-                                            <p className="text-[8px] font-black text-gray-400 uppercase tracking-widest">Termination Timestamp</p>
-                                            <p className="text-xs font-black text-slate-600 italic">{new Date(order.cancelled_at).toLocaleString()}</p>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-                        </div>
-                    )} */}
-                </div>
-
-                {/* Right Column */}
-                <div className="space-y-8">
-                    {/* Customer */}
-                    <div className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-8">
-                        <div className="flex items-center justify-between">
-                            <h3 className="font-black text-slate-800 uppercase tracking-widest text-[10px] italic">Manifest Destination</h3>
-                        </div>
-                        <div className="flex flex-col items-center text-center space-y-4">
-                            <div className="w-24 h-24 rounded-3xl bg-slate-900 border-4 border-white shadow-2xl flex items-center justify-center text-white text-3xl font-black">
-                                {order.customer_name?.charAt(0)}
-                            </div>
-                            <div>
-                                <h4 className="text-2xl font-black text-slate-800 tracking-tight">{order.customer_name}</h4>
-                                <div className="flex flex-col items-center gap-1 mt-2 justify-center">
-                                    <div className="flex items-center gap-2">
-                                        <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse"></span>
-                                        <p className="text-[9px] font-black text-blue-600 uppercase tracking-widest">{order.user_id ? 'Registered' : 'Guest'} Customer</p>
-                                    </div>
-                                    {order.user_id && (
-                                        <p className="text-[9px] font-bold text-gray-400 uppercase tracking-widest">ID: {order.user_id}</p>
-                                    )}
-                                </div>
-                            </div>
-                        </div>
-                        <div className="space-y-6 pt-8 border-t border-gray-50">
-                            <div className="flex items-center gap-4 group">
-                                <div className="w-12 h-12 bg-gray-50 text-gray-400 rounded-2xl flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm"><FiPhone size={18} /></div>
-                                <div>
-                                    <p className="text-[9px] font-black text-gray-300 uppercase tracking-[0.2em] mb-1">Contact Link</p>
-                                    <p className="text-sm font-black text-slate-600">{order.customer_phone}</p>
-                                </div>
-                            </div>
-                            {order.customer_email && (
-                                <div className="flex items-center gap-4 group">
-                                    <div className="w-12 h-12 bg-gray-50 text-gray-400 rounded-2xl flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm"><FiMail size={18} /></div>
-                                    <div>
-                                        <p className="text-[9px] font-black text-gray-300 uppercase tracking-[0.2em] mb-1">Email Feed</p>
-                                        <p className="text-sm font-black text-slate-600 truncate">{order.customer_email}</p>
-                                    </div>
-                                </div>
-                            )}
-                            <div className="flex items-start gap-4 group">
-                                <div className="w-12 h-12 bg-gray-50 text-gray-400 rounded-2xl flex items-center justify-center shrink-0 group-hover:bg-blue-600 group-hover:text-white transition-all shadow-sm"><FiMapPin size={18} /></div>
-                                <div>
-                                    <p className="text-[9px] font-black text-gray-300 uppercase tracking-[0.2em] mb-1">Shipping Vault</p>
-                                    <div className="text-sm font-black text-slate-600 leading-relaxed italic">
-                                        {order.street_address && <p>{order.street_address}</p>}
-                                        {(order.city || order.district) && (
-                                            <p>{[order.city, order.district].filter(Boolean).join(', ')}</p>
-                                        )}
-                                        {(order.state || order.zip_code) && (
-                                            <p>{[order.state, order.zip_code].filter(Boolean).join(' - ')}</p>
-                                        )}
-                                        {order.country && <p>{order.country}</p>}
-                                        {!order.street_address && order.address && <p>{order.address}</p>}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Status Update Control */}
-                    {/* <div className="bg-slate-900 p-8 rounded-[2.5rem] text-white shadow-2xl space-y-6 no-print">
-                        <div className="flex items-center justify-between">
-                            <h3 className="font-black uppercase tracking-widest text-[10px] opacity-40">Pipeline Control</h3>
-                            {order.status !== selectedStatus && (
-                                <span className="text-[9px] font-black bg-blue-600 px-2 py-0.5 rounded-full animate-pulse">Pending Sync</span>
-                            )}
-                        </div>
-
-                        <div className="space-y-4">
-                            <div className="space-y-2">
-                                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 ml-1">Update Order Progress</label>
-                                <select
-                                    value={selectedStatus}
-                                    onChange={(e) => setSelectedStatus(e.target.value)}
-                                    className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-4 font-black uppercase tracking-widest text-xs outline-none focus:border-blue-500/50 transition-all appearance-none cursor-pointer"
-                                >
-                                    {(() => {
-                                        const flow = ["Order Placed", "Packing", "Shipping", "Out for Delivery", "Delivered"];
-                                        const currentIndex = flow.indexOf(order.status);
-                                        const options = currentIndex === -1 
-                                            ? [...flow, "Cancelled", order.status] 
-                                            : [...flow.slice(currentIndex), ...(currentIndex < 2 ? ["Cancelled"] : [])];
-                                        
-                                        // Since selectedStatus could be one of the future statuses the user is switching to,
-                                        // we should also make sure it's included just in case
-                                        const finalOptions = Array.from(new Set([...options, selectedStatus])).filter(Boolean);
-
-                                        return finalOptions.map(status => (
-                                            <option key={status} value={status} className="bg-slate-900">{status}</option>
-                                        ));
-                                    })()}
-                                </select>
-            </div>
-
-
-            {selectedStatus === 'Shipping' && (
-                <div className="space-y-4 pt-2 animate-in slide-in-from-top-4 duration-300">
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-blue-400 ml-1">Docket Number / Tracking ID</label>
-                        <input
-                            type="text"
-                            value={trackingNumber}
-                            onChange={(e) => setTrackingNumber(e.target.value)}
-                            placeholder="Enter AWB or Docket Number"
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 font-bold text-sm outline-none focus:border-blue-500/50 transition-all text-white"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-blue-400 ml-1">Courier Service Name</label>
-                        <input
-                            type="text"
-                            value={courierName}
-                            onChange={(e) => setCourierName(e.target.value)}
-                            placeholder="e.g. BlueDart, DTDC, Delhivery"
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 font-bold text-sm outline-none focus:border-blue-500/50 transition-all text-white"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-blue-400 ml-1">Shipment Time</label>
-                        <input
-                            type="datetime-local"
-                            value={shippedAt || new Date().toISOString().slice(0, 16)}
-                            onChange={(e) => setShippedAt(e.target.value)}
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 font-bold text-sm outline-none focus:border-blue-500/50 transition-all text-white"
-                        />
-                    </div>
-                </div>
-            )}
-
-
-            {selectedStatus === 'Cancelled' && (
-                <div className="space-y-4 pt-2 animate-in slide-in-from-top-4 duration-300">
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-red-400 ml-1">Cancellation Reason</label>
-                        <textarea
-                            value={cancellationReason}
-                            onChange={(e) => setCancellationReason(e.target.value)}
-                            placeholder="Reason for cancellation..."
-                            rows="3"
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 font-bold text-sm outline-none focus:border-red-500/50 transition-all resize-none"
-                        />
-                    </div>
-                    <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-red-400 ml-1">Cancellation Time</label>
-                        <input
-                            type="datetime-local"
-                            value={cancelledAt || new Date().toISOString().slice(0, 16)}
-                            onChange={(e) => setCancelledAt(e.target.value)}
-                            className="w-full bg-white/5 border border-white/10 rounded-2xl px-5 py-3 font-bold text-sm outline-none focus:border-red-500/50 transition-all text-white"
-                        />
-                    </div>
-                </div>
-            )}
-
-            <button
-                onClick={handleStatusUpdate}
-                disabled={updating || order.status === selectedStatus && !(['Shipping', 'Cancelled'].includes(selectedStatus) && (trackingNumber !== order.tracking_number || courierName !== order.courier_name || cancellationReason !== order.cancellation_reason))}
-                className={`w-full py-4 rounded-2xl font-black uppercase tracking-widest text-sm transition-all active:scale-95 shadow-xl ${updating ? 'bg-white/10 text-white/30 cursor-wait' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-blue-500/20'}`}
-            >
-                {updating ? (
-                    <div className="flex items-center justify-center gap-2">
-                        <div className="w-4 h-4 border-2 border-t-white rounded-full animate-spin"></div>
-                        <span>Syncing...</span>
-                    </div>
-                ) : 'Execute Status Update'}
-            </button>
-        </div>
-                    </div > */}
-                </div >
-            </div >
-        </div >
+      <div className="flex flex-col items-center justify-center gap-4 py-36">
+        <div className="h-12 w-12 animate-spin rounded-full border-4 border-[#004D40]/20 border-t-[#004D40]" />
+        <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
+          Loading booking record...
+        </p>
+      </div>
     );
+  }
+
+  if (!booking) {
+    return (
+      <div className="rounded-2xl border border-[#E2E8E5] bg-white p-14 text-center">
+        <p className="text-base font-bold text-slate-700">Booking not found</p>
+        <Link
+          to="/admin/orders/new"
+          className="mt-4 inline-flex items-center gap-2 rounded-xl bg-[#004D40] px-4 py-2 text-xs font-bold text-white"
+        >
+          <ArrowLeft size={14} />
+          Back to New Bookings
+        </Link>
+      </div>
+    );
+  }
+
+  const pricing = booking.pricing || {};
+  const vehicleImage = booking.vehicle?.image ? resolveMediaUrl(booking.vehicle.image) : "";
+
+  return (
+    <div className="space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Header Bar */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8E5] bg-white p-5 shadow-xs sm:flex-row sm:items-center">
+        <div className="flex items-center gap-4">
+          <Link
+            to="/admin/orders/new"
+            className="rounded-xl border border-slate-200 p-2.5 text-slate-500 transition hover:border-[#004D40] hover:text-[#004D40]"
+            aria-label="Back to bookings"
+          >
+            <ArrowLeft size={18} />
+          </Link>
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-black text-slate-800">{formatBookingId(booking)}</h1>
+              <span
+                className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${getStatusBadgeClasses(
+                  booking.status,
+                )}`}
+              >
+                {STATUS_DISPLAY[booking.status] || booking.status}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">
+              Booked on {formatDateTime(booking.created_at)}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handlePrint}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#004D40] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#002F28]"
+        >
+          <Printer size={15} />
+          Print Booking Invoice
+        </button>
+      </div>
+
+      {/* Main Content Grid */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left 8 Columns: Vehicle, Trip & Fare Details */}
+        <div className="space-y-6 lg:col-span-8">
+          {/* Vehicle & Route Summary */}
+          <div className="rounded-2xl border border-[#E2E8E5] bg-white p-6 shadow-xs">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Vehicle & Trip Schedule
+            </h2>
+            <div className="mt-4 flex flex-col gap-5 sm:flex-row sm:items-center">
+              {vehicleImage ? (
+                <img
+                  src={vehicleImage}
+                  alt={booking.vehicle?.name || "Booked vehicle"}
+                  className="h-28 w-full rounded-2xl border border-slate-200 object-cover sm:w-44"
+                />
+              ) : (
+                <div className="flex h-28 w-full items-center justify-center rounded-2xl bg-slate-100 text-slate-400 sm:w-44">
+                  <CarFront size={32} />
+                </div>
+              )}
+              <div className="flex-1 space-y-2">
+                <h3 className="text-lg font-extrabold text-slate-800">
+                  {booking.vehicle?.name || "Booked Vehicle"}
+                </h3>
+                <div className="flex flex-wrap gap-2 text-xs font-bold">
+                  <span className="rounded-full bg-[#F8FAF9] px-3 py-1 text-[#004D40] ring-1 ring-[#E2E8E5]">
+                    {booking.drive_mode === "with_driver" ? "With Chauffeur" : "Self Drive"}
+                  </span>
+                  <span className="rounded-full bg-[#F8FAF9] px-3 py-1 text-[#0F766E] ring-1 ring-[#E2E8E5]">
+                    {booking.trip_type === "one_way" ? "One Way" : "Round Trip"}
+                  </span>
+                  <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-800">
+                    {booking.rental_days || 1} Day{(booking.rental_days || 1) > 1 ? "s" : ""}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 border-t border-slate-100 pt-5 sm:grid-cols-2">
+              <div className="rounded-xl bg-[#F8FAF9] p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#004D40]">
+                  <MapPin size={13} /> Pickup Location
+                </p>
+                <p className="mt-1.5 text-sm font-bold text-slate-800">
+                  {booking.pickup_location || "—"}
+                </p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                  <CalendarDays size={13} /> {formatDateTime(booking.pickup_at)}
+                </p>
+              </div>
+
+              <div className="rounded-xl bg-[#F8FAF9] p-4">
+                <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#0F766E]">
+                  <MapPin size={13} /> Drop Location
+                </p>
+                <p className="mt-1.5 text-sm font-bold text-slate-800">
+                  {booking.drop_location || "—"}
+                </p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500">
+                  <CalendarDays size={13} /> {formatDateTime(booking.return_at)}
+                </p>
+              </div>
+            </div>
+
+            {(booking.special_requirements || booking.notes) && (
+              <div className="mt-4 rounded-xl border border-amber-200/70 bg-amber-50/60 p-4 text-xs text-slate-700">
+                <span className="font-bold text-amber-900">Rider Notes: </span>
+                {booking.special_requirements || booking.notes}
+              </div>
+            )}
+          </div>
+
+          {/* Rider / Customer Information */}
+          <div className="rounded-2xl border border-[#E2E8E5] bg-white p-6 shadow-xs">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Rider & Verification Info
+            </h2>
+            <div className="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+              <div className="flex items-start gap-3">
+                <User size={17} className="mt-0.5 text-[#004D40]" />
+                <div>
+                  <p className="text-xs text-slate-400">Customer Name</p>
+                  <p className="font-bold text-slate-800">{booking.customer_name}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Phone size={17} className="mt-0.5 text-[#004D40]" />
+                <div>
+                  <p className="text-xs text-slate-400">Mobile Number</p>
+                  <p className="font-bold text-slate-800">{booking.customer_phone || "—"}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <Mail size={17} className="mt-0.5 text-[#004D40]" />
+                <div>
+                  <p className="text-xs text-slate-400">Email Address</p>
+                  <p className="font-bold text-slate-800">{booking.customer_email || "—"}</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-3">
+                <ShieldCheck size={17} className="mt-0.5 text-[#004D40]" />
+                <div>
+                  <p className="text-xs text-slate-400">Driving Licence No.</p>
+                  <p className="font-bold text-slate-800">{booking.license_number || "—"}</p>
+                </div>
+              </div>
+            </div>
+            <div className="mt-4 border-t border-slate-100 pt-4 text-xs text-slate-600">
+              <span className="font-bold text-slate-700">Address: </span>
+              {[booking.street_address, booking.city, booking.state, booking.zip_code]
+                .filter(Boolean)
+                .join(", ") || "—"}
+            </div>
+          </div>
+
+          {/* Itemized Fare Summary */}
+          <div className="rounded-2xl border border-[#E2E8E5] bg-white p-6 shadow-xs">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Fare Breakdown
+            </h2>
+            <div className="mt-4 space-y-2.5 text-sm">
+              <div className="flex justify-between text-slate-600">
+                <span>Base Rental ({booking.rental_days || 1} day(s))</span>
+                <span className="font-bold text-slate-800">{formatMoney(pricing.base)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Chauffeur Allowance</span>
+                <span className="font-bold text-slate-800">{formatMoney(pricing.driver)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Additional Driver & Insurance</span>
+                <span className="font-bold text-slate-800">
+                  {formatMoney((pricing.additionalDriver || 0) + (pricing.insurance || 0))}
+                </span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Accessories ({booking.accessories?.join(", ") || "None"})</span>
+                <span className="font-bold text-slate-800">{formatMoney(pricing.service)}</span>
+              </div>
+              <div className="flex justify-between text-emerald-700">
+                <span>Discount</span>
+                <span className="font-bold">-{formatMoney(pricing.discount)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>GST (18%)</span>
+                <span className="font-bold text-slate-800">{formatMoney(pricing.gst)}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span>Security Deposit (Refundable)</span>
+                <span className="font-bold text-slate-800">{formatMoney(pricing.deposit)}</span>
+              </div>
+              <div className="flex items-center justify-between border-t border-slate-200 pt-3 text-base font-black text-[#004D40]">
+                <span className="flex items-center gap-2">
+                  <CreditCard size={17} /> Total ({booking.payment_method || "Pay at Pickup"})
+                </span>
+                <span>{formatMoney(booking.total_amount)}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Right 4 Columns: Dispatch & Status Controls */}
+        <div className="space-y-6 lg:col-span-4">
+          <div className="rounded-2xl border border-[#E2E8E5] bg-white p-6 shadow-xs">
+            <h2 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Dispatch & Status Update
+            </h2>
+
+            <div className="mt-4 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold text-slate-600">
+                  Workflow Status
+                </label>
+                <select
+                  value={selectedStatus}
+                  onChange={(event) => setSelectedStatus(event.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
+                >
+                  {STATUS_WORKFLOW.map((statusOption) => (
+                    <option key={statusOption} value={statusOption}>
+                      {STATUS_DISPLAY[statusOption] || statusOption}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {selectedStatus === "Cancelled" ? (
+                <div>
+                  <label className="mb-1.5 block text-xs font-bold text-slate-600">
+                    Cancellation Reason
+                  </label>
+                  <textarea
+                    rows={4}
+                    value={cancellationReason}
+                    onChange={(event) => setCancellationReason(event.target.value)}
+                    placeholder="Reason for cancelling this booking..."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm font-medium outline-none focus:border-rose-500 focus:bg-white"
+                  />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-600">
+                      Assigned Driver / Coordinator
+                    </label>
+                    <input
+                      type="text"
+                      value={driverName}
+                      onChange={(event) => setDriverName(event.target.value)}
+                      placeholder="Driver full name"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-600">
+                      Driver Mobile Number
+                    </label>
+                    <input
+                      type="text"
+                      value={driverPhone}
+                      onChange={(event) => setDriverPhone(event.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-bold text-slate-600">
+                      Vehicle Registration No.
+                    </label>
+                    <input
+                      type="text"
+                      value={vehicleNumber}
+                      onChange={(event) => setVehicleNumber(event.target.value)}
+                      placeholder="e.g. TN 23 AB 4567"
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
+                    />
+                  </div>
+                </>
+              )}
+
+              <button
+                type="button"
+                disabled={updating}
+                onClick={() => void handleStatusUpdate()}
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#004D40] py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#002F28] disabled:opacity-60"
+              >
+                <CheckCircle2 size={16} />
+                {updating ? "Updating Booking..." : "Save Dispatch & Status"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
 };
 
 export default OrderDetail;

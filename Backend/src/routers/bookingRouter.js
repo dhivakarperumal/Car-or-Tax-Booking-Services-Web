@@ -3,6 +3,25 @@ const multer = require("multer");
 const jwt = require("jsonwebtoken");
 const createBookingController = require("../controllers/bookingController");
 
+function requireAdminAuth(request, response, next) {
+  const authorization = request.get("authorization") || "";
+  const [scheme, token] = authorization.split(" ");
+  if (scheme !== "Bearer" || !token) {
+    return response.status(401).json({ message: "Sign in as an administrator to manage bookings." });
+  }
+
+  try {
+    request.auth = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return response.status(401).json({ message: "Your session is invalid or expired. Sign in again." });
+  }
+
+  if (request.auth?.role !== "admin") {
+    return response.status(403).json({ message: "Administrator access is required." });
+  }
+  return next();
+}
+
 function attachOptionalCustomer(request, response, next) {
   const authorization = request.get("authorization") || "";
   if (!authorization) return next();
@@ -46,11 +65,24 @@ function createBookingRouter(pool) {
       return next(error);
     });
   };
+  router.get("/admin", requireAdminAuth, controller.listAdmin);
+  router.get("/admin/:id", requireAdminAuth, controller.getAdmin);
+  router.put("/admin/:id/status", requireAdminAuth, controller.updateAdminStatus);
   router.get("/mine", attachOptionalCustomer, controller.listMine);
-  router.get("/:bookingId", controller.get);
   router.get("/availability/:vehicleId", controller.availability);
+  router.get("/:bookingId", controller.get);
   router.post("/", attachOptionalCustomer, uploadBookingDocuments, controller.create);
   return router;
 }
 
+function createOrdersRouter(pool) {
+  const router = express.Router();
+  const controller = createBookingController(pool);
+  router.get("/", requireAdminAuth, controller.listAdmin);
+  router.get("/:id", requireAdminAuth, controller.getAdmin);
+  router.put("/:id/status", requireAdminAuth, controller.updateAdminStatus);
+  return router;
+}
+
 module.exports = createBookingRouter;
+module.exports.createOrdersRouter = createOrdersRouter;

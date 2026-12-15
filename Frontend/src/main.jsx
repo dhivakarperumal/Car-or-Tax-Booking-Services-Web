@@ -1,4 +1,4 @@
-import React, { StrictMode } from "react";
+import React from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App.jsx";
@@ -33,6 +33,8 @@ const Dashboard = React.lazy(() => import("./Admin/Dashboard.jsx"));
 const AddVehicle = React.lazy(() => import("./Admin/Products/AddVehicle.jsx"));
 const AllVehicles = React.lazy(() => import("./Admin/Products/AllVehicles.jsx"));
 const Category = React.lazy(() => import("./Admin/Categories/Category.jsx"));
+const Orders = React.lazy(() => import("./Admin/Orders/Orders.jsx"));
+const OrderDetail = React.lazy(() => import("./Admin/Orders/OrderDetail.jsx"));
 const BannerManagement = React.lazy(() => import("./Admin/Banners/BannerManagement.jsx"));
 const VideoManagement = React.lazy(() => import("./Admin/Banners/VideoManagement.jsx"));
 const Reviews = React.lazy(() => import("./Admin/Reviews/Reviews.jsx"));
@@ -83,6 +85,11 @@ const router = createBrowserRouter([
     errorElement: <ErrorPage />,
     children: [
       { index: true, element: <Dashboard /> },
+      { path: "orders/new", element: <Orders key="new" statusFilter="New" /> },
+      { path: "orders/all", element: <Orders key="all" statusFilter="All" /> },
+      { path: "orders/delivery", element: <Orders key="delivery" statusFilter="Delivery" /> },
+      { path: "orders/cancelled", element: <Orders key="cancelled" statusFilter="Cancelled" /> },
+      { path: "orders/:id", element: <OrderDetail /> },
       { path: "products/all", element: <AllVehicles /> },
       { path: "products/add/:id?", element: <AddVehicle /> },
       { path: "products/category", element: <Category /> },
