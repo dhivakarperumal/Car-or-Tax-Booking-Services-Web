@@ -114,7 +114,7 @@ function VehiclesDetails() {
 
   return (
     <>
-      <PageHeader title={name} background={currentImage} />
+      <PageHeader title={name} />
       <main className="min-h-screen bg-[#f7f9fb] pb-16">
       <PageContainer className="pt-6 sm:pt-10">
         <div className="grid gap-7 lg:grid-cols-[minmax(0,1.1fr)_minmax(360px,0.9fr)] lg:gap-10">

@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 
 const PageHeader = ({ title, background }) => {
 
-  const bgImage = background || "/images/loginbanner.png";
+  const bgImage = background || "/images/pagehead.png";
 
   return (
     <div

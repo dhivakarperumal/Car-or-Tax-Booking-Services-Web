@@ -8,6 +8,7 @@ import {
 import toast from "react-hot-toast";
 import api from "../../api";
 import { resolveMediaUrl } from "../../utils/media";
+import PageContainer from "../CommenComponents/PageContainer";
 
 const steps = ["Trip details", "Your details", "Options & payment", "Review"];
 const accessoryOptions = [
@@ -304,9 +305,13 @@ function BookingPage() {
 
   return (
     <main className="min-h-screen bg-[#f7f8fb] pb-16">
-      <section className="bg-[#101b36] px-4 pb-14 pt-10 text-white sm:px-6 sm:pb-16">
-        <div className="mx-auto max-w-7xl">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-white/70 transition hover:text-white"><ArrowLeft size={16} /> Back to vehicles</Link>
+      <section
+        className="bg-[#101b36] bg-cover bg-center pb-14 pt-10 text-white sm:pb-16"
+        style={{
+          backgroundImage: "linear-gradient(rgba(16, 27, 54, 0.38), rgba(16, 27, 54, 0.48)), url('/images/pagehead.png')",
+        }}
+      >
+        <PageContainer>
           <div className="mt-8 max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-[0.24em] text-amber-400">DriveNow reservations</p>
             <h1 className="mt-3 text-3xl font-black tracking-tight sm:text-5xl">Your next journey, booked beautifully.</h1>
@@ -323,7 +328,7 @@ function BookingPage() {
               </li>
             ))}
           </ol>
-        </div>
+        </PageContainer>
       </section>
 
       <div className="mx-auto -mt-7 grid max-w-7xl gap-6 px-4 sm:px-6 lg:grid-cols-[minmax(0,1fr)_350px]">

@@ -1,26 +1,25 @@
 import React, { useContext, useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { NavLink, Link, useNavigate } from "react-router-dom";
 import { AuthContext } from "../../PrivateRouter/AuthContext";
-import { StoreContext } from "../../PrivateRouter/StoreContext";
 import {
   Menu,
   X,
   User,
-  Heart,
-  ShoppingCart,
-  Search
+  Search,
+  CalendarCheck,
+  ArrowRight
 } from "lucide-react";
 import PageContainer from "./PageContainer";
 import api from "../../api";
 import { FiHome, FiShoppingBag, FiGrid, FiFileText, FiPhone, FiChevronDown } from "react-icons/fi";
 import { FiChevronRight, FiTag } from "react-icons/fi";
-import CartDrawer from "./CartDrawer";
-import WishlistDrawer from "./WishlistDrawer";
 
 const Navbar = () => {
 
   const { user, logout } = useContext(AuthContext);
-  const { cart, wishlist } = useContext(StoreContext);
+  const accountName = user?.username || user?.name || user?.email || "";
+  const accountInitial = accountName.trim().charAt(0).toUpperCase();
   const [mobilePages, setMobilePages] = useState(false);
   const navigate = useNavigate();
 
@@ -33,8 +32,6 @@ const Navbar = () => {
   const [categories, setCategories] = useState([]);
   const [categoryMenu, setCategoryMenu] = useState(false);
   const [mobileCategory, setMobileCategory] = useState(false);
-  const [cartOpen, setCartOpen] = useState(false);
-  const [wishlistOpen, setWishlistOpen] = useState(false);
   const [orderCount, setOrderCount] = useState(0);
 
   const menuRef = useRef();
@@ -232,7 +229,7 @@ const Navbar = () => {
                 onClick={() => setSearchOpen(!searchOpen)}
                 aria-label="Search cars and rides"
                 aria-expanded={searchOpen}
-                className="flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-green-light hover:text-primary"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-700 shadow-sm transition hover:border-primary/30 hover:bg-green-light hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <Search size={21} />
               </button>
@@ -254,43 +251,16 @@ const Navbar = () => {
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => setWishlistOpen(true)}
-              aria-label="Open saved cars"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-green-light hover:text-primary"
-            >
-              <Heart size={21} />
-              {wishlist.length > 0 && (
-                <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-white">
-                  {wishlist.length > 9 ? "9+" : wishlist.length}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setCartOpen(true)}
-              aria-label="Open booking cart"
-              className="relative flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-green-light hover:text-primary"
-            >
-              <ShoppingCart size={21} />
-              {cart.length > 0 && (
-                <span className="absolute right-0 top-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[9px] font-bold text-white">
-                  {cart.length > 9 ? "9+" : cart.length}
-                </span>
-              )}
-            </button>
-
             {user ? (
               <div className="relative" ref={menuRef}>
                 <button
                   type="button"
                   onClick={() => setUserMenu(!userMenu)}
-                  aria-label="Open account menu"
-                  className="flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-green-light hover:text-primary"
+                  aria-label={`Open account menu for ${accountName || "user"}`}
+                  title={accountName || "My account"}
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-primary text-sm font-black text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
-                  <User size={21} />
+                  {accountInitial || <User size={21} aria-hidden="true" />}
                 </button>
                 {userMenu && (
                   <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-green-soft bg-white py-1 shadow-xl">
@@ -318,6 +288,16 @@ const Navbar = () => {
               </Link>
             )}
 
+            <Link
+              to="/booking"
+              aria-label="Book a vehicle now"
+              className="hidden h-10 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-white shadow-sm shadow-primary/20 transition hover:-translate-y-0.5 hover:bg-primary-dark hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:inline-flex"
+            >
+              <CalendarCheck size={17} aria-hidden="true" />
+              <span>Book Now</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+
             <button
               type="button"
               onClick={() => setMobileMenu(!mobileMenu)}
@@ -332,42 +312,32 @@ const Navbar = () => {
 
       {/* Logout Modal */}
 
-      {logoutConfirm && (
-
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50">
-
-          <div className="bg-white rounded-xl shadow-xl w-[320px] p-6 text-center">
-
-            <h2 className="text-lg font-semibold text-gray-800 mb-2">
+      {logoutConfirm && createPortal(
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-[320px] rounded-xl bg-white p-6 text-center shadow-xl">
+            <h2 className="mb-2 text-lg font-semibold text-gray-800">
               Confirm Logout
             </h2>
-
-            <p className="text-sm text-gray-500 mb-6">
+            <p className="mb-6 text-sm text-gray-500">
               Are you sure you want to logout?
             </p>
-
             <div className="flex justify-center gap-4">
-
               <button
                 onClick={() => setLogoutConfirm(false)}
-                className="px-4 py-2 rounded-lg border border-gray-300 text-sm hover:bg-gray-100"
+                className="rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-100"
               >
                 Cancel
               </button>
-
               <button
                 onClick={confirmLogout}
-                className="px-4 py-2 rounded-lg bg-red-500 text-white text-sm hover:bg-red-600"
+                className="rounded-lg bg-red-500 px-4 py-2 text-sm text-white hover:bg-red-600"
               >
                 Logout
               </button>
-
             </div>
-
           </div>
-
-        </div>
-
+        </div>,
+        document.body
       )}
       {mobileMenu && (
         <div className="fixed inset-0 z-50 lg:hidden">
@@ -411,6 +381,18 @@ const Navbar = () => {
                     <FiHome size={16} />
                     Home
                   </NavLink>
+
+                  <Link
+                    to="/booking"
+                    onClick={() => setMobileMenu(false)}
+                    className="flex items-center justify-between rounded-xl bg-primary px-4 py-3.5 text-sm font-bold text-white shadow-md shadow-primary/20 transition active:scale-[0.98]"
+                  >
+                    <span className="flex items-center gap-3">
+                      <CalendarCheck size={18} aria-hidden="true" />
+                      Book Now
+                    </span>
+                    <ArrowRight size={17} aria-hidden="true" />
+                  </Link>
 
                   <NavLink
                     to="/shop"
@@ -587,8 +569,6 @@ const Navbar = () => {
           </div>
         </div>
       )}
-      <CartDrawer isOpen={cartOpen} onClose={() => setCartOpen(false)} />
-      <WishlistDrawer isOpen={wishlistOpen} onClose={() => setWishlistOpen(false)} />
     </nav>
 
   );
