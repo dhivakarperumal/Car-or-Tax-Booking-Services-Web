@@ -175,7 +175,7 @@ const Navbar = () => {
               )}
             </div>
 
-            <NavLink to="/combo" className={({ isActive }) => `${navClass({ isActive })} relative`}>
+            <NavLink to="/rental-offers" className={({ isActive }) => `${navClass({ isActive })} relative`}>
               Rental Offers
               <span className="absolute -right-3 -top-1 rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] font-extrabold uppercase leading-none text-white">
                 Hot
@@ -370,6 +370,26 @@ const Navbar = () => {
                   >
                     <FiShoppingBag size={16} />
                     Cars &amp; Rides
+                  </NavLink>
+
+                  <NavLink
+                    to="/rental-offers"
+                    onClick={() => setMobileMenu(false)}
+                    className={({ isActive }) =>
+                      `flex items-center justify-between px-4 py-3 rounded-lg text-sm transition
+      ${isActive
+                        ? "bg-primary text-white shadow"
+                        : "bg-gray-100 text-gray-700 hover:bg-green-light hover:text-primary-dark"
+                      }`
+                    }
+                  >
+                    <span className="flex items-center gap-3">
+                      <FiTag size={16} />
+                      Rental Offers
+                    </span>
+                    <span className="rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">
+                      Hot
+                    </span>
                   </NavLink>
 
                   <button

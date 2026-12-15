@@ -13,7 +13,9 @@ import PageContainer from "./PageContainer";
 
 const exploreLinks = [
   { label: "Home", to: "/" },
+  { label: "Cars & Rides", to: "/shop" },
   { label: "About Us", to: "/about" },
+  { label: "Rental Offers", to: "/rental-offers" },
   { label: "Book a Ride", to: "/booking" },
   { label: "My Bookings", to: "/my-bookings" },
   { label: "Customer Reviews", to: "/reviews" },

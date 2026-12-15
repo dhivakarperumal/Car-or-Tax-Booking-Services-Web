@@ -16,6 +16,8 @@ const Home = React.lazy(() => import("./Components/Home/Home.jsx"));
 const BookingPage = React.lazy(() => import("./Components/Booking/BookingPage.jsx"));
 const MyBookingsPage = React.lazy(() => import("./Components/Booking/MyBookingsPage.jsx"));
 const VehiclesDetails = React.lazy(() => import("./Components/Vehicles/VehiclesDetails.jsx"));
+const CarsAndRides = React.lazy(() => import("./Components/Vehicles/CarsAndRides.jsx"));
+const RentalOffers = React.lazy(() => import("./Components/Vehicles/RentalOffers.jsx"));
 const CustomerReviews = React.lazy(() => import("./Components/Reviews/CustomerReviews.jsx"));
 const ContactUs = React.lazy(() => import("./Components/Contact/ContactUs.jsx"));
 const AboutUs = React.lazy(() => import("./Components/About/AboutUs.jsx"));
@@ -46,6 +48,12 @@ const router = createBrowserRouter([
       { path: "/booking", element: <BookingPage /> },
       { path: "/my-bookings", element: <MyBookingsPage /> },
       { path: "/vehicles/:id", element: <VehiclesDetails /> },
+      { path: "/shop", element: <CarsAndRides /> },
+      { path: "/cars", element: <CarsAndRides /> },
+      { path: "/vehicles", element: <CarsAndRides /> },
+      { path: "/category/:category", element: <CarsAndRides /> },
+      { path: "/rental-offers", element: <RentalOffers /> },
+      { path: "/combo", element: <RentalOffers /> },
       { path: "/reviews", element: <CustomerReviews fullPage /> },
       { path: "/about", element: <AboutUs /> },
       { path: "/aboutus", element: <AboutUs /> },
