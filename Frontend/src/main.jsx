@@ -18,6 +18,7 @@ const MyBookingsPage = React.lazy(() => import("./Components/Booking/MyBookingsP
 const VehiclesDetails = React.lazy(() => import("./Components/Vehicles/VehiclesDetails.jsx"));
 const CustomerReviews = React.lazy(() => import("./Components/Reviews/CustomerReviews.jsx"));
 const ContactUs = React.lazy(() => import("./Components/Contact/ContactUs.jsx"));
+const AboutUs = React.lazy(() => import("./Components/About/AboutUs.jsx"));
 const TermsAndConditions = React.lazy(() => import("./Components/CommenComponents/TermsAndCondition.jsx"));
 
 const Login = React.lazy(() => import("./Components/Auth/Login.jsx"));
@@ -46,6 +47,8 @@ const router = createBrowserRouter([
       { path: "/my-bookings", element: <MyBookingsPage /> },
       { path: "/vehicles/:id", element: <VehiclesDetails /> },
       { path: "/reviews", element: <CustomerReviews fullPage /> },
+      { path: "/about", element: <AboutUs /> },
+      { path: "/aboutus", element: <AboutUs /> },
       { path: "/contactus", element: <ContactUs /> },
       { path: "/contact", element: <ContactUs /> },
       { path: "/terms", element: <TermsAndConditions /> },

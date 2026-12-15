@@ -13,6 +13,7 @@ import PageContainer from "./PageContainer";
 
 const exploreLinks = [
   { label: "Home", to: "/" },
+  { label: "About Us", to: "/about" },
   { label: "Book a Ride", to: "/booking" },
   { label: "My Bookings", to: "/my-bookings" },
   { label: "Customer Reviews", to: "/reviews" },

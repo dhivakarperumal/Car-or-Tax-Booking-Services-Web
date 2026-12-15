@@ -26,7 +26,6 @@ const Navbar = () => {
   const [mobileMenu, setMobileMenu] = useState(false);
   const [userMenu, setUserMenu] = useState(false);
   const [logoutConfirm, setLogoutConfirm] = useState(false);
-  const [roomsMenu, setRoomsMenu] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [categories, setCategories] = useState([]);
@@ -36,7 +35,6 @@ const Navbar = () => {
 
   const menuRef = useRef();
   const categoryRef = useRef();
-  const roomsRef = useRef();
 
   const confirmLogout = () => {
     logout();
@@ -56,10 +54,6 @@ const Navbar = () => {
 
       if (categoryRef.current && !categoryRef.current.contains(e.target)) {
         setCategoryMenu(false);
-      }
-
-      if (roomsRef.current && !roomsRef.current.contains(e.target)) {
-        setRoomsMenu(false);
       }
 
     };
@@ -151,7 +145,6 @@ const Navbar = () => {
                 type="button"
                 onClick={() => {
                   setCategoryMenu(!categoryMenu);
-                  setRoomsMenu(false);
                 }}
                 className="inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-2 text-[13px] font-semibold text-slate-700 transition-colors hover:text-primary"
                 aria-expanded={categoryMenu}
@@ -182,42 +175,12 @@ const Navbar = () => {
               )}
             </div>
 
-            <div className="relative" ref={roomsRef}>
-              <button
-                type="button"
-                onClick={() => {
-                  setRoomsMenu(!roomsMenu);
-                  setCategoryMenu(false);
-                }}
-                className="inline-flex items-center gap-1 whitespace-nowrap px-1.5 py-2 text-[13px] font-semibold text-slate-700 transition-colors hover:text-primary"
-                aria-expanded={roomsMenu}
-              >
-                Services
-                <FiChevronDown className={`transition-transform ${roomsMenu ? "rotate-180" : ""}`} />
-              </button>
-              {roomsMenu && (
-                <div className="absolute left-0 top-full z-50 mt-2 w-48 rounded-xl border border-green-soft bg-white py-2 shadow-xl">
-                  {["City Taxi", "Airport Transfer", "Self-Drive Cars", "Chauffeur-Driven"].map((room) => (
-                    <Link
-                      key={room}
-                      to={`/shop?room=${encodeURIComponent(room.toLowerCase().replace(/ /g, "-"))}`}
-                      onClick={() => setRoomsMenu(false)}
-                      className="block px-4 py-2.5 text-sm text-slate-700 transition-colors hover:bg-green-light hover:text-primary-dark"
-                    >
-                      {room}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-
             <NavLink to="/combo" className={({ isActive }) => `${navClass({ isActive })} relative`}>
               Rental Offers
               <span className="absolute -right-3 -top-1 rounded-full bg-red-500 px-1.5 py-0.5 text-[8px] font-extrabold uppercase leading-none text-white">
                 Hot
               </span>
             </NavLink>
-            <NavLink to="/about" className={navClass}>Our Services</NavLink>
             <NavLink to="/about" className={navClass}>About Us</NavLink>
             <NavLink to="/contactus" className={navClass}>Contact Us</NavLink>
           </div>
