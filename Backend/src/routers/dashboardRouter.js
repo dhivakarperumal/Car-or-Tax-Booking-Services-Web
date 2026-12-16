@@ -149,14 +149,17 @@ function createDashboardRouter(pool) {
           const vId = row.vehicle_id;
           if (vId) {
             const current = vehicleBookingCounts.get(vId) || {
+              id: vId,
               name: bData?.vehicle?.name || getVehicleName(vData, vId),
               cat: [vData.category, vData.seating_capacity ? `${vData.seating_capacity} Seater` : ""]
                 .filter(Boolean)
                 .join(" • ") || "Fleet Vehicle",
               sales: 0,
+              revenue: 0,
               img: bData?.vehicle?.image || getVehicleImage(vData),
             };
             current.sales += 1;
+            current.revenue += fare;
             vehicleBookingCounts.set(vId, current);
           }
 
@@ -256,7 +259,7 @@ function createDashboardRouter(pool) {
       });
 
       const topProducts = Array.from(vehicleBookingCounts.values())
-        .sort((a, b) => b.sales - a.sales)
+        .sort((a, b) => b.sales - a.sales || b.revenue - a.revenue)
         .slice(0, 5);
 
       const stats = [

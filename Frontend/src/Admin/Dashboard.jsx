@@ -160,11 +160,11 @@ const buildDummyDashboardData = (range = "week") => ({
     { id: "CB-BK-001", bookingCode: "CB-BK-001", customer: "Meera Krishnan", date: "2026-12-10", amount: "₹1,890", status: "Cancelled" },
   ],
   topProducts: [
-    { name: "Toyota Innova Crysta", cat: "SUV • 7 Seater", sales: 184, img: "" },
-    { name: "Hyundai Creta SX", cat: "SUV • 5 Seater", sales: 152, img: "" },
-    { name: "Maruti Swift Dzire", cat: "Sedan • City Taxi", sales: 139, img: "" },
-    { name: "Honda City ZX", cat: "Sedan • Executive", sales: 106, img: "" },
-    { name: "Mahindra Thar 4x4", cat: "Off-Road • Self Drive", sales: 88, img: "" },
+    { id: 6, name: "Toyota Innova Crysta", cat: "MUV • 7 Seater", sales: 184, revenue: 828000, img: "" },
+    { id: 2, name: "Hyundai Creta SX", cat: "SUV • 5 Seater", sales: 152, revenue: 532000, img: "" },
+    { id: 1, name: "Maruti Swift Dzire", cat: "Sedan • 5 Seater", sales: 139, revenue: 250200, img: "" },
+    { id: 10, name: "Honda City ZX", cat: "Sedan • 5 Seater", sales: 106, revenue: 296800, img: "" },
+    { id: 7, name: "Mahindra Thar 4x4", cat: "SUV • 4 Seater", sales: 88, revenue: 484000, img: "" },
   ],
   upcomingTrips: [
     {
@@ -478,6 +478,10 @@ const Dashboard = () => {
     driverSummary.total > 0
       ? Math.round(((driverSummary.available || 0) / driverSummary.total) * 100)
       : 0;
+  const maxTopProductSales =
+    topProducts.length > 0
+      ? Math.max(...topProducts.map((p) => Number(p.sales) || 0), 1)
+      : 1;
 
   const revenueValues = revenueTrends.map((t) => Number(t.revenue) || 0);
   const periodRevenueTotal = revenueValues.reduce((sum, val) => sum + val, 0);
@@ -1102,23 +1106,29 @@ const Dashboard = () => {
       {/* BOTTOM ROW: RECENT BOOKINGS & POPULAR VEHICLES */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Recent Bookings */}
-        <div className="lg:col-span-8 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm">
-          <div className="flex justify-between items-center mb-4">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900">Recent Bookings</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Latest customer reservations</p>
+        <div className="lg:col-span-8 overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs flex flex-col">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#F8FAF9] via-white to-[#F8FAF9] px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#002F28] to-[#004D40] text-[#F5C45E] shadow-xs">
+                <FiShoppingBag size={15} />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Recent Bookings</h3>
+                <p className="text-xs text-slate-500">Latest customer reservations</p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => navigate("/admin/orders/all")}
-              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-dark hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#004D40] hover:underline cursor-pointer"
             >
               <span>View All</span>
               <FiArrowRight size={13} />
             </button>
           </div>
 
-          <div className="overflow-hidden rounded-2xl border border-[#E2E8E5]">
+          <div className="p-5 flex-1">
+            <div className="overflow-hidden rounded-2xl border border-[#E2E8E5]">
             <div className="overflow-x-auto">
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
@@ -1201,87 +1211,126 @@ const Dashboard = () => {
                     </td>
                   </tr>
                 )}
-              </tbody>
-              </table>
+                </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Popular Vehicles */}
-        <div className="lg:col-span-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
-          <div className="flex justify-between items-center mb-4">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900">Popular Vehicles</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Top booked fleet</p>
+        <div className="lg:col-span-4 overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs flex flex-col">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#F8FAF9] via-white to-[#F8FAF9] px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#1AA728] to-emerald-600 text-white shadow-xs">
+                <FaCar size={15} />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Popular Vehicles</h3>
+                <p className="text-xs text-slate-500">Top booked fleet</p>
+              </div>
             </div>
             <button
               type="button"
               onClick={() => navigate("/admin/products/all")}
-              className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:text-primary-dark hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#004D40] hover:underline cursor-pointer"
             >
               <span>View All</span>
               <FiArrowRight size={13} />
             </button>
           </div>
 
-          <div className="space-y-3 flex-1">
+          <div className="p-5 space-y-3 flex-1">
             {topProducts.length > 0 ? (
               topProducts.map((item, i) => {
                 const imageUrl = getDashboardImageUrl(item.img);
+                const popularityPct = Math.max(
+                  12,
+                  Math.round(((Number(item.sales) || 0) / maxTopProductSales) * 100),
+                );
                 return (
-                  <div
-                    key={i}
-                    className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-100 hover:border-primary/30 hover:bg-green-light/20 transition-all"
+                  <button
+                    key={item.id || i}
+                    type="button"
+                    onClick={() =>
+                      navigate(item.id ? `/admin/products/add/${item.id}` : "/admin/products/all")
+                    }
+                    className="w-full rounded-xl border border-slate-100 bg-[#F8FAF9]/60 p-3 text-left transition-all hover:border-[#004D40]/25 hover:bg-white hover:shadow-xs cursor-pointer group"
                   >
-                    <div className="relative shrink-0">
-                      {imageUrl ? (
-                        <img
-                          src={imageUrl}
-                          alt={item.name}
-                          className="w-12 h-12 rounded-xl object-cover border border-slate-200"
-                          onError={(event) => {
-                            event.currentTarget.onerror = null;
-                            event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                              item.name || "Vehicle"
-                            )}&background=EAFBEE&color=1AA728`;
-                          }}
-                        />
-                      ) : (
-                        <div className="w-12 h-12 rounded-xl bg-green-light text-primary border border-green-soft flex items-center justify-center">
-                          <FaCar size={18} />
-                        </div>
-                      )}
-                      <span
-                        className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shadow ${
+                    <div className="flex items-center gap-3">
+                      <div className="relative shrink-0">
+                        {imageUrl ? (
+                          <img
+                            src={imageUrl}
+                            alt={item.name}
+                            className="h-12 w-14 rounded-xl object-cover border border-slate-200"
+                            onError={(event) => {
+                              event.currentTarget.onerror = null;
+                              event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                                item.name || "Vehicle"
+                              )}&background=EAFBEE&color=004D40`;
+                            }}
+                          />
+                        ) : (
+                          <div className="h-12 w-14 rounded-xl bg-[#002F28] text-[#F5C45E] flex items-center justify-center">
+                            <FaCar size={18} />
+                          </div>
+                        )}
+                        <span
+                          className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shadow ${
+                            i === 0
+                              ? "bg-gradient-to-br from-[#D4A017] to-[#F5C45E] text-[#002F28]"
+                              : "bg-[#002F28] text-white"
+                          }`}
+                        >
+                          {i + 1}
+                        </span>
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 group-hover:text-[#004D40] truncate">
+                          {item.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 font-medium truncate mt-0.5">
+                          {item.cat}
+                        </p>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <span className="inline-flex items-center rounded-lg bg-[#EAFBEE] px-2 py-0.5 text-xs font-black text-[#004D40]">
+                          {item.sales} {Number(item.sales) === 1 ? "trip" : "trips"}
+                        </span>
+                        {Number(item.revenue || 0) > 0 && (
+                          <p className="text-[10px] text-slate-500 font-bold mt-1">
+                            {formatInr(item.revenue)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-200/70">
+                      <div
+                        className={`h-full rounded-full transition-all duration-500 ${
                           i === 0
-                            ? "bg-primary-light text-[#071210]"
-                            : "bg-[#0a1915] text-white"
+                            ? "bg-gradient-to-r from-[#D4A017] to-[#1AA728]"
+                            : "bg-gradient-to-r from-[#004D40] to-[#0F766E]"
                         }`}
-                      >
-                        {i + 1}
-                      </span>
+                        style={{ width: `${popularityPct}%` }}
+                      />
                     </div>
-
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">{item.name}</p>
-                      <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">
-                        {item.cat}
-                      </p>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <p className="text-sm font-black text-primary leading-none">
-                        {item.sales}
-                      </p>
-                      <p className="text-[10px] text-slate-400 font-medium mt-1">bookings</p>
-                    </div>
-                  </div>
+                  </button>
                 );
               })
             ) : (
-              <p className="text-center text-slate-400 text-sm font-semibold py-10">
-                No vehicle booking data yet
-              </p>
+              <div className="flex flex-col items-center justify-center py-12 text-center">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-[#004D40] flex items-center justify-center mb-2">
+                  <FaCar size={18} />
+                </div>
+                <p className="text-xs font-bold text-slate-700">No vehicle booking data yet</p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  Top booked cars will rank here automatically.
+                </p>
+              </div>
             )}
           </div>
         </div>
