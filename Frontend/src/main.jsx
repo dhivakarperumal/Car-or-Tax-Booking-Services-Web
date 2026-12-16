@@ -43,10 +43,15 @@ const Reviews = React.lazy(() => import("./Admin/Reviews/Reviews.jsx"));
 const DriversAdmin = React.lazy(() => import("./Admin/Drivers/DriversAdmin.jsx"));
 const AddDriver = React.lazy(() => import("./Admin/Drivers/AddDriver.jsx"));
 const Expenses = React.lazy(() => import("./Admin/Expenses/Expenses.jsx"));
+const FundManagement = React.lazy(() => import("./Admin/Funds/FundManagement.jsx"));
 const Reports = React.lazy(() => import("./Admin/Reports/Reports.jsx"));
 const Profile = React.lazy(() => import("./Admin/Settings/Profile.jsx"));
 const Settings = React.lazy(() => import("./Admin/Settings/Settings.jsx"));
 const CodeSettings = React.lazy(() => import("./Admin/Settings/CodeSettings.jsx"));
+const ReceiptSettings = React.lazy(() => import("./Admin/Settings/ReceiptSettings.jsx"));
+const GstSettings = React.lazy(() => import("./Admin/Settings/GstSettings.jsx"));
+const Coupons = React.lazy(() => import("./Admin/Settings/Coupons.jsx"));
+const TagOffers = React.lazy(() => import("./Admin/Settings/TagOffers.jsx"));
 const Users = React.lazy(() => import("./Admin/Customers/Users.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
@@ -111,9 +116,15 @@ const router = createBrowserRouter([
       { path: "drivers", element: <DriversAdmin /> },
       { path: "drivers/add/:id?", element: <AddDriver /> },
       { path: "expenses", element: <Expenses /> },
+      { path: "funds", element: <FundManagement /> },
       { path: "reports", element: <Reports /> },
       { path: "settings", element: <Settings /> },
+      { path: "settings/receipt", element: <ReceiptSettings /> },
+      { path: "settings/gst", element: <GstSettings /> },
+      { path: "settings/codes", element: <CodeSettings /> },
       { path: "settings/code-generation", element: <CodeSettings /> },
+      { path: "coupons", element: <Coupons /> },
+      { path: "tagoffers", element: <TagOffers /> },
       { path: "profile", element: <Profile /> },
       { path: "settings/profile", element: <Profile /> },
       { path: "users/all", element: <Users key="all" initialTab="All" /> },

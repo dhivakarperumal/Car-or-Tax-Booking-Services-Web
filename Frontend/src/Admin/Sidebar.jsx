@@ -21,6 +21,8 @@ import {
   CreditCard,
   BarChart3,
   Receipt,
+  Wallet,
+  Settings,
   LogOut,
   ExternalLink,
 } from "lucide-react";
@@ -74,6 +76,7 @@ const navSections = [
   {
     title: "Finance",
     items: [
+      { path: "/admin/funds", label: "Fund Management", icon: Wallet },
       { path: "/admin/reports", label: "Reports", icon: BarChart3 },
       { path: "/admin/expenses", label: "Expenses", icon: Receipt },
     ],
@@ -90,6 +93,12 @@ const navSections = [
           { path: "/admin/reviews", label: "Ride Reviews", icon: MessageSquare },
         ],
       },
+    ],
+  },
+  {
+    title: "System",
+    items: [
+      { path: "/admin/settings", label: "Settings", icon: Settings },
     ],
   },
 ];

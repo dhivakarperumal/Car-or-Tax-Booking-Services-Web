@@ -127,7 +127,7 @@ const Category = () => {
     };
 
     const handleSaveCategory = async () => {
-        if (!formData.catId || !formData.name) return;
+        if ((isEditing && !formData.catId) || !formData.name) return;
 
         const newCatData = {
             ...formData,
@@ -136,7 +136,7 @@ const Category = () => {
 
         try {
             if (isEditing) {
-                await api.put(`/categories/${formData.catId}`, newCatData);
+                await api.put(`/categories/${encodeURIComponent(formData.catId)}`, newCatData);
                 setCategories((current) => current.map((category) => (
                     category.catId === formData.catId
                         ? { ...category, ...newCatData }
@@ -145,7 +145,7 @@ const Category = () => {
                 toast.success("Category updated successfully!");
             } else {
                 const response = await api.post("/categories", newCatData);
-                setCategories((current) => [{ ...newCatData, id: response.data.id }, ...current]);
+                setCategories((current) => [response.data, ...current]);
                 toast.success("Category created successfully!");
             }
             setIsModalOpen(false);
@@ -160,7 +160,7 @@ const Category = () => {
         if (!window.confirm("Are you sure you want to delete this category?")) return;
 
         try {
-            await api.delete(`/categories/${catIdToDelete}`);
+            await api.delete(`/categories/${encodeURIComponent(catIdToDelete)}`);
             setCategories((current) => current.filter((category) => category.catId !== catIdToDelete));
             if (currentCategories.length === 1 && currentPage > 1) {
                 setCurrentPage(currentPage - 1);
@@ -177,19 +177,16 @@ const Category = () => {
         setIsEditing(false);
     };
 
-    const openAddModal = () => {
-        let nextId = "CAT001";
-        if (categories.length > 0) {
-            const existingIds = categories.map(c => {
-                const match = String(c.catId || "").match(/\d+/);
-                return match ? parseInt(match[0], 10) : 0;
-            });
-            const maxId = Math.max(...existingIds);
-            nextId = `CAT${String(maxId + 1).padStart(3, '0')}`;
-        }
+    const openAddModal = async () => {
         resetModalForm();
-        setFormData(prev => ({ ...prev, catId: nextId }));
-        setIsModalOpen(true);
+        try {
+            const { data } = await api.get("/categories/next-code");
+            setFormData((previous) => ({ ...previous, catId: data.catId || "" }));
+            setIsModalOpen(true);
+        } catch (error) {
+            console.error("Could not preview the category code:", error);
+            toast.error(error.response?.data?.message || "Could not generate a category code.");
+        }
     };
 
     const openEditModal = (category) => {
@@ -507,7 +504,7 @@ const Category = () => {
                                         <input
                                             type="text"
                                             name="catId"
-                                            value={formData.catId}
+                                            value={formData.catId || "Generated on save"}
                                             readOnly
                                             className="w-full bg-gray-50 border border-gray-200 text-gray-500 font-bold rounded-xl px-4 py-2.5 cursor-not-allowed focus:outline-none text-sm"
                                         />

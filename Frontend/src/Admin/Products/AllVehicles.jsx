@@ -39,7 +39,7 @@ export default function AllVehicles() {
 
   const query = search.trim().toLowerCase();
   const filteredVehicles = inventory.filter((vehicle) =>
-    [vehicle.name, vehicle.brand, vehicle.model, vehicle.registration_number, vehicle.category]
+    [vehicle.vehicle_code, vehicle.name, vehicle.brand, vehicle.model, vehicle.registration_number, vehicle.category]
       .some((value) => String(value || "").toLowerCase().includes(query)),
   );
 
@@ -127,6 +127,7 @@ export default function AllVehicles() {
                     <p className="shrink-0 text-sm font-extrabold text-[#168522]">{money(vehicle.price_per_day)}<span className="text-[10px] font-medium text-slate-400"> / day</span></p>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-medium text-slate-500">
+                    {vehicle.vehicle_code && <span className="font-bold text-[#0F766E]">{vehicle.vehicle_code}</span>}
                     {vehicle.registration_number && <span>{vehicle.registration_number}</span>}
                     {vehicle.category && <span className="rounded-full bg-slate-100 px-2 py-1">{vehicle.category}</span>}
                     {vehicle.vehicle_location && <span className="inline-flex items-center gap-1"><MapPin size={11} />{vehicle.vehicle_location}</span>}

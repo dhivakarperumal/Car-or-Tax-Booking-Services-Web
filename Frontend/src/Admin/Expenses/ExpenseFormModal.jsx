@@ -56,7 +56,10 @@ function ExpenseFormModal({
           setForm((prev) => ({ ...prev, expenseCode: data.expenseCode }));
         }
       })
-      .catch(() => {});
+      .catch((error) => {
+        console.error("Could not preview the expense code:", error);
+        toast.error(error.response?.data?.message || "Could not generate an expense code.");
+      });
     return () => {
       active = false;
     };
@@ -99,7 +102,7 @@ function ExpenseFormModal({
 
     setSaving(true);
     try {
-      await api.post("/expenses", {
+      const { data } = await api.post("/expenses", {
         ...form,
         categoryId: Number(form.categoryId),
         subcategoryId: form.subcategoryId ? Number(form.subcategoryId) : null,
@@ -110,7 +113,7 @@ function ExpenseFormModal({
         taxAmount: Number(form.taxAmount) || 0,
         paidAmount: form.paymentStatus === "Partially Paid" ? Number(form.paidAmount) || 0 : undefined,
       });
-      toast.success(`Expense ${form.expenseCode} recorded.`);
+      toast.success(`Expense ${data.expense_code || form.expenseCode} recorded.`);
       setForm(createDefaultForm());
       onSuccess();
       onClose();
@@ -288,7 +291,27 @@ function ExpenseFormModal({
           </div>
 
           <div>
-            <label className={labelClass}>GST / Tax (₹)</label>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                GST / Tax (₹)
+              </label>
+              <div className="flex items-center gap-1">
+                {[0, 5, 12, 18, 28].map((pct) => (
+                  <button
+                    key={pct}
+                    type="button"
+                    onClick={() => {
+                      const base = Number(form.amount || 0);
+                      const computed = ((base * pct) / 100).toFixed(2);
+                      setForm((p) => ({ ...p, taxAmount: computed }));
+                    }}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] font-bold text-[#004D40] transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                  >
+                    {pct}%
+                  </button>
+                ))}
+              </div>
+            </div>
             <input
               type="number"
               min="0"

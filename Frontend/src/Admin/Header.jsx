@@ -23,8 +23,13 @@ import {
   MessageSquare,
   BarChart3,
   Receipt,
+  Wallet,
   Settings,
   Calendar,
+  Printer,
+  Hash,
+  Tag,
+  Percent,
 } from "lucide-react";
 
 import { useAuth } from "../PrivateRouter/AuthContext";
@@ -54,9 +59,16 @@ const pageMeta = {
   "/admin/dealers/add": { title: "Add Fleet Partner", subtitle: "Onboard new partner", icon: Handshake },
   "/admin/invoices/add": { title: "Partner Invoice", subtitle: "Partner billing", icon: Handshake },
   "/admin/reviews": { title: "Ride Reviews", subtitle: "Customer feedback", icon: MessageSquare },
+  "/admin/funds": { title: "Fund Management", subtitle: "Treasury, accounts & cashflow", icon: Wallet },
   "/admin/reports": { title: "Reports", subtitle: "Analytics & exports", icon: BarChart3 },
   "/admin/expenses": { title: "Expenses", subtitle: "Track fleet and operating costs", icon: Receipt },
   "/admin/settings": { title: "Settings", subtitle: "System preferences", icon: Settings },
+  "/admin/settings/receipt": { title: "Receipt Settings", subtitle: "Invoice branding & footer", icon: Printer },
+  "/admin/settings/gst": { title: "GST & Tax Settings", subtitle: "Tax slabs, CGST/SGST & SAC", icon: Percent },
+  "/admin/settings/codes": { title: "Code Generation", subtitle: "Prefixes & sequence format", icon: Hash },
+  "/admin/settings/code-generation": { title: "Code Generation", subtitle: "Prefixes & sequence format", icon: Hash },
+  "/admin/coupons": { title: "Coupon Management", subtitle: "Promo codes & rules", icon: Tag },
+  "/admin/tagoffers": { title: "Tag Offers", subtitle: "Header promotions & discounts", icon: Percent },
   "/admin/profile": { title: "Profile", subtitle: "Account details", icon: User },
   "/admin/settings/profile": { title: "Profile", subtitle: "Account details", icon: User },
 };

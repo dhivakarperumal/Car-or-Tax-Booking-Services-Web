@@ -1,3 +1,5 @@
+const { generateRecordCode } = require("../modules/recordCodes");
+
 const publishedRequiredFields = [
   ["name", "Vehicle name"],
   ["brand", "Brand"],
@@ -98,6 +100,7 @@ function mapPublicVehicle(vehicle) {
 
   return {
     id: vehicle.id,
+    vehicle_code: vehicle.vehicle_code || "",
     name: vehicle.name,
     brand: vehicle.brand,
     model: vehicle.model,
@@ -226,6 +229,7 @@ function createVehicleController(pool) {
       if (error) return response.status(400).json({ message: error });
 
       try {
+        vehicle.vehicle_code = await generateRecordCode(pool, "vehicle");
         const [result] = await pool.execute(
           "INSERT INTO vehicles (registration_number, data) VALUES (?, ?)",
           [vehicle.registration_number || null, JSON.stringify(vehicle)],
@@ -266,6 +270,7 @@ function createVehicleController(pool) {
         connection = await pool.getConnection();
         await connection.beginTransaction();
         for (const vehicle of normalizedVehicles) {
+          vehicle.vehicle_code = await generateRecordCode(connection, "vehicle");
           await connection.execute(
             "INSERT INTO vehicles (registration_number, data) VALUES (?, ?)",
             [vehicle.registration_number || null, JSON.stringify(vehicle)],
@@ -295,14 +300,19 @@ function createVehicleController(pool) {
       if (error) return response.status(400).json({ message: error });
 
       try {
+        const [existingRows] = await pool.execute(
+          "SELECT data FROM vehicles WHERE id = ?",
+          [request.params.id],
+        );
+        if (!existingRows[0]) return response.status(404).json({ message: "Vehicle not found." });
+        const existingData = typeof existingRows[0].data === "string"
+          ? JSON.parse(existingRows[0].data)
+          : existingRows[0].data;
+        vehicle.vehicle_code = existingData.vehicle_code || undefined;
         const [result] = await pool.execute(
           "UPDATE vehicles SET registration_number = ?, data = ? WHERE id = ?",
           [vehicle.registration_number || null, JSON.stringify(vehicle), request.params.id],
         );
-        if (result.affectedRows === 0) {
-          const [existing] = await pool.execute("SELECT id FROM vehicles WHERE id = ?", [request.params.id]);
-          if (!existing[0]) return response.status(404).json({ message: "Vehicle not found." });
-        }
         const [rows] = await pool.execute(
           "SELECT id, user_id, data, created_at, updated_at FROM vehicles WHERE id = ?",
           [request.params.id],

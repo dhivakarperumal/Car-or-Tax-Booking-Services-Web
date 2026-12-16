@@ -239,8 +239,9 @@ function AddDriver() {
             }));
           }
         })
-        .catch(() => {
-          // Keep default DRV001 fallback
+        .catch((error) => {
+          console.error("Could not preview the driver code:", error);
+          if (active) toast.error(error.response?.data?.message || "Could not generate a driver code.");
         });
     }
 

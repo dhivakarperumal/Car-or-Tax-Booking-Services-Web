@@ -76,7 +76,7 @@ function MyBookingsPage() {
         {!loading && bookings.length > 0 && <div className="mt-8 space-y-4">{bookings.map((booking) => (
           <article key={booking.bookingId} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
-              <div><p className="text-xs font-bold uppercase tracking-wider text-amber-600">{booking.bookingId}</p><h2 className="mt-1 text-lg font-black text-[#101b36]">{booking.vehicle?.name || "Booked vehicle"}</h2><p className="mt-1 text-xs font-medium text-slate-500">Confirmed · Pay at pickup</p></div>
+              <div><p className="text-xs font-bold uppercase tracking-wider text-amber-600">{booking.bookingCode || booking.bookingId}</p><h2 className="mt-1 text-lg font-black text-[#101b36]">{booking.vehicle?.name || "Booked vehicle"}</h2><p className="mt-1 text-xs font-medium text-slate-500">Confirmed · Pay at pickup</p></div>
               <div className="flex items-center justify-between gap-4 sm:flex-col sm:items-end"><span className="text-lg font-black text-[#101b36]">{money(booking.pricing?.total)}</span><button type="button" onClick={() => window.print()} className="no-print inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-50"><Printer size={15} /> Print</button></div>
             </div>
             <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">

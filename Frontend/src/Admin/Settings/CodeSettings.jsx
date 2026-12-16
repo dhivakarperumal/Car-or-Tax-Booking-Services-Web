@@ -1,25 +1,27 @@
 import { useEffect, useState } from "react";
-import { FiArrowLeft, FiHash, FiSave } from "react-icons/fi";
+import { FiArrowLeft, FiHash, FiRotateCcw, FiSave } from "react-icons/fi";
 import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import api from "../../api";
 
 const CODE_TYPES = [
-  { key: "product", label: "Dress / Product" },
-  { key: "tackOrder", label: "Order" },
-  { key: "billing", label: "Billing" },
-  { key: "customer", label: "Customer" },
-  { key: "category", label: "Category" },
-  { key: "fabric", label: "Fabric / Material" }
+  { key: "vehicle", label: "Vehicle", hint: "Fleet catalog units" },
+  { key: "booking", label: "Booking", hint: "Ride & rental reservations" },
+  { key: "customer", label: "Customer", hint: "Registered riders" },
+  { key: "category", label: "Category", hint: "Vehicle segments" },
+  { key: "driver", label: "Driver", hint: "Chauffeurs & staff" },
+  { key: "expense", label: "Expense / Billing", hint: "Operating costs & invoices" },
 ];
 
 function getSettingsPayload(settings) {
   return {
     ...settings,
-    codes: Object.fromEntries(CODE_TYPES.map(({ key }) => [
-      key,
-      { ...settings.codes[key], digits: Number(settings.codes[key].digits) }
-    ]))
+    codes: Object.fromEntries(
+      CODE_TYPES.map(({ key }) => [
+        key,
+        { ...settings.codes[key], digits: Number(settings.codes[key].digits) },
+      ]),
+    ),
   };
 }
 
@@ -31,7 +33,8 @@ const CodeSettings = () => {
 
   useEffect(() => {
     let active = true;
-    api.get("/code-settings")
+    api
+      .get("/code-settings")
       .then(({ data }) => {
         if (active) {
           setSettings(data);
@@ -45,7 +48,9 @@ const CodeSettings = () => {
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, []);
 
   const updateSetting = (field, value) => {
@@ -57,14 +62,22 @@ const CodeSettings = () => {
       ...current,
       codes: {
         ...current.codes,
-        [key]: { ...current.codes[key], [field]: value }
-      }
+        [key]: { ...current.codes[key], [field]: value },
+      },
     }));
   };
 
-  const hasChanges = settings && savedSettings
-    ? JSON.stringify(getSettingsPayload(settings)) !== JSON.stringify(getSettingsPayload(savedSettings))
-    : false;
+  const hasChanges =
+    settings && savedSettings
+      ? JSON.stringify(getSettingsPayload(settings)) !==
+        JSON.stringify(getSettingsPayload(savedSettings))
+      : false;
+
+  const handleReset = () => {
+    if (savedSettings) {
+      setSettings(savedSettings);
+    }
+  };
 
   const saveSettings = async (event) => {
     event.preventDefault();
@@ -85,103 +98,186 @@ const CodeSettings = () => {
   };
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6">
-      <header className="rounded-2xl bg-gradient-to-r from-[var(--brand-primary-dark)] via-[var(--brand-primary-dark)] to-[var(--brand-primary)] px-5 py-6 text-[var(--brand-surface)] shadow-lg sm:px-7">
-        <Link to="/admin/settings" className="inline-flex items-center gap-2 text-sm font-semibold text-[var(--brand-surface)]/80 transition hover:text-[var(--brand-surface)]">
-          <FiArrowLeft /> All Settings
+    <div className="mx-auto max-w-5xl space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Header Banner */}
+      <div className="rounded-2xl border border-[#E2E8E5] bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] p-6 text-white shadow-sm">
+        <Link
+          to="/admin/settings"
+          className="inline-flex items-center gap-2 text-xs font-bold text-emerald-100/80 transition hover:text-white"
+        >
+          <FiArrowLeft /> Back to Settings
         </Link>
-        <p className="mt-4 text-xs font-bold uppercase tracking-[0.18em] text-[var(--brand-gold-light)]">Admin preferences</p>
-        <h1 className="mt-1 text-2xl font-black sm:text-3xl">Code Generation</h1>
-        <p className="mt-2 max-w-2xl text-sm text-[var(--brand-surface)]/75">Configure and preview the saved prefix, separator, and sequence length for each record type.</p>
-      </header>
+        <p className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
+          Record Identifiers
+        </p>
+        <h1 className="mt-1 text-2xl font-extrabold tracking-tight">Code Generation</h1>
+        <p className="mt-1 text-sm text-emerald-100/85">
+          Customize the business prefix, record type codes, separators, and sequence padding for new records.
+        </p>
+      </div>
 
-      <form onSubmit={saveSettings} className="space-y-6 rounded-2xl border border-[var(--brand-border)] bg-[var(--brand-surface)] p-5 shadow-sm sm:p-7">
+      {/* Main Card */}
+      <form
+        onSubmit={saveSettings}
+        className="space-y-6 rounded-2xl border border-[#E2E8E5] bg-white p-6 shadow-xs"
+      >
         {loading ? (
-          <p className="text-sm text-[var(--brand-muted)]">Loading code settings...</p>
+          <div className="flex flex-col items-center justify-center gap-4 py-20">
+            <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#004D40]/20 border-t-[#004D40]" />
+            <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
+              Loading Code Settings...
+            </p>
+          </div>
         ) : settings ? (
           <>
+            {/* Prefix & Separator */}
             <section className="grid gap-5 sm:grid-cols-2">
-              <label className="block text-sm font-semibold text-[var(--brand-text)]">
-                Shop prefix
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Business / Brand Prefix
+                </label>
                 <input
-                  value={settings.shopPrefix}
-                  onChange={(event) => updateSetting("shopPrefix", event.target.value.toUpperCase())}
+                  value={settings.shopPrefix || ""}
+                  onChange={(event) =>
+                    updateSetting("shopPrefix", event.target.value.toUpperCase())
+                  }
                   maxLength={10}
                   required
-                  className="mt-2 block w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 py-3 text-sm font-normal uppercase text-[var(--brand-text)] outline-none focus:border-[var(--brand-primary)] focus:bg-[var(--brand-surface)] focus:ring-2 focus:ring-[var(--brand-primary)]"
+                  placeholder="CB"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-sm font-bold uppercase text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
                 />
-                <span className="mt-1 block text-xs font-normal text-[var(--brand-muted)]">Defaults to the first two characters of your shop name.</span>
-              </label>
-              <label className="block text-sm font-semibold text-[var(--brand-text)]">
-                Separator
+                <p className="mt-1.5 text-xs text-slate-400">
+                  1–10 alphanumeric characters (e.g. DN or CB).
+                </p>
+              </div>
+
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-600">
+                  Code Separator
+                </label>
                 <select
-                  value={settings.separator}
+                  value={settings.separator || "-"}
                   onChange={(event) => updateSetting("separator", event.target.value)}
-                  className="mt-2 block w-full rounded-xl border border-[var(--brand-border)] bg-[var(--brand-surface)] px-4 py-3 text-sm font-normal text-[var(--brand-text)] outline-none focus:border-[var(--brand-primary)] focus:bg-[var(--brand-surface)] focus:ring-2 focus:ring-[var(--brand-primary)]"
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
                 >
                   <option value="-">Hyphen (-)</option>
                   <option value="_">Underscore (_)</option>
                   <option value="/">Slash (/)</option>
                 </select>
-              </label>
-            </section>
-
-            <section className="overflow-x-auto rounded-xl border border-[var(--brand-border)]">
-              <div className="min-w-[540px]">
-                <div className="grid grid-cols-[minmax(100px,1fr)_minmax(90px,1fr)_minmax(90px,1fr)_minmax(150px,1.3fr)] gap-3 bg-[var(--brand-surface)] px-4 py-3 text-xs font-bold uppercase tracking-wide text-[var(--brand-muted)]">
-                  <span>Record type</span>
-                  <span>Type code</span>
-                  <span>Number length</span>
-                  <span>Example</span>
-                </div>
-                {CODE_TYPES.map(({ key, label }) => {
-                  const config = settings.codes[key];
-                  const preview = [
-                    settings.shopPrefix || "CB",
-                    config.prefix || "VH",
-                    "1".padStart(Number(config.digits) || 3, "0")
-                  ].join(settings.separator);
-                  return (
-                    <div key={key} className="grid grid-cols-[minmax(100px,1fr)_minmax(90px,1fr)_minmax(90px,1fr)_minmax(150px,1.3fr)] items-center gap-3 border-t border-[var(--brand-surface)] px-4 py-3">
-                      <span className="text-sm font-bold text-[var(--brand-text)]">{label}</span>
-                      <input
-                        aria-label={`${label} type code`}
-                        value={config.prefix}
-                        onChange={(event) => updateCode(key, "prefix", event.target.value.toUpperCase())}
-                        maxLength={12}
-                        required
-                        className="min-w-0 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-2 text-sm uppercase outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]"
-                      />
-                      <input
-                        aria-label={`${label} number length`}
-                        type="number"
-                        min="1"
-                        max="8"
-                        value={config.digits}
-                        onChange={(event) => updateCode(key, "digits", event.target.value)}
-                        required
-                        className="min-w-0 rounded-lg border border-[var(--brand-border)] bg-[var(--brand-surface)] px-3 py-2 text-sm outline-none focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)]"
-                      />
-                      <span className="flex items-center gap-2 truncate rounded-lg bg-[var(--brand-primary)]/10 px-3 py-2 font-mono text-sm font-bold text-[var(--brand-primary-dark)]">
-                        <FiHash className="shrink-0" /> {preview}
-                      </span>
-                    </div>
-                  );
-                })}
+                <p className="mt-1.5 text-xs text-slate-400">
+                  Character placed between prefix, type code, and sequence number.
+                </p>
               </div>
             </section>
 
-            <div className="flex justify-end border-t border-[var(--brand-surface)] pt-5">
-              <button type="submit" disabled={saving || !hasChanges} className="inline-flex items-center gap-2 rounded-xl bg-[var(--brand-primary-dark)] px-5 py-3 text-sm font-bold text-[var(--brand-surface)] shadow-sm transition hover:bg-[var(--brand-primary)] disabled:cursor-not-allowed disabled:opacity-50">
-                <FiSave /> {saving ? "Saving..." : "Save Code Settings"}
-              </button>
+            {/* Record Types Table */}
+            <section className="overflow-hidden rounded-2xl border border-[#E2E8E5]">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[580px] border-collapse text-left text-sm">
+                  <thead>
+                    <tr className="bg-gradient-to-r from-[#002F28] to-[#004D40]">
+                      <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">
+                        Record Type
+                      </th>
+                      <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">
+                        Type Code
+                      </th>
+                      <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">
+                        Number Length
+                      </th>
+                      <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">
+                        Live Example
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {CODE_TYPES.map(({ key, label, hint }) => {
+                      const config = settings.codes?.[key] || { prefix: "XX", digits: 3 };
+                      const preview = [
+                        settings.shopPrefix || "CB",
+                        config.prefix || "XX",
+                        "1".padStart(Math.min(8, Math.max(1, Number(config.digits) || 3)), "0"),
+                      ].join(settings.separator || "-");
+
+                      return (
+                        <tr key={key} className="hover:bg-[#F8FAF9]">
+                          <td className="px-5 py-3.5">
+                            <p className="font-bold text-slate-800">{label}</p>
+                            <p className="text-[11px] text-slate-400">{hint}</p>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <input
+                              aria-label={`${label} type code`}
+                              value={config.prefix}
+                              onChange={(event) =>
+                                updateCode(key, "prefix", event.target.value.toUpperCase())
+                              }
+                              maxLength={12}
+                              required
+                              className="w-28 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-sm font-bold uppercase text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                            />
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <input
+                              aria-label={`${label} number length`}
+                              type="number"
+                              min="1"
+                              max="8"
+                              value={config.digits}
+                              onChange={(event) => updateCode(key, "digits", event.target.value)}
+                              required
+                              className="w-24 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                            />
+                          </td>
+                          <td className="px-5 py-3.5">
+                            <span className="inline-flex items-center gap-2 rounded-xl border border-[#004D40]/15 bg-[#F8FAF9] px-3 py-1.5 font-mono text-xs font-extrabold text-[#004D40]">
+                              <FiHash className="shrink-0 text-[#0F766E]" />
+                              {preview}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Footer Actions */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
+              <p className="text-xs text-slate-400">
+                Changes apply to newly generated codes. Existing records keep their original IDs.
+              </p>
+
+              <div className="flex items-center gap-2.5">
+                {hasChanges && (
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                  >
+                    <FiRotateCcw size={14} />
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="submit"
+                  disabled={saving || !hasChanges}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#004D40] px-5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#002F28] disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <FiSave size={14} />
+                  {saving ? "Saving..." : "Save Code Settings"}
+                </button>
+              </div>
             </div>
           </>
         ) : (
-          <p role="alert" className="text-sm text-[var(--brand-danger)]">Code settings could not be loaded.</p>
+          <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-700">
+            Code settings could not be loaded. Please check your connection and try again.
+          </div>
         )}
       </form>
-    </main>
+    </div>
   );
 };
 

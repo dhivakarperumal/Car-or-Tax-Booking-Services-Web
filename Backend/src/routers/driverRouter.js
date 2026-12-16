@@ -1,5 +1,6 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const { generateRecordCode, previewRecordCode } = require("../modules/recordCodes");
 
 const VALID_AVAILABILITY = new Set(["Available", "On Trip", "Off Duty", "Busy", "On Leave"]);
 const VALID_VERIFICATION = new Set(["Pending", "Verified", "Rejected"]);
@@ -91,19 +92,7 @@ function mapDriverRow(row, includeSensitive = false) {
 }
 
 async function generateNextDriverCode(pool) {
-  const [rows] = await pool.execute("SELECT driver_code FROM drivers");
-  let maxNumber = 0;
-  for (const row of rows) {
-    const match = String(row.driver_code || "").match(/(\d+)$/);
-    if (match) {
-      const parsed = Number(match[1]);
-      if (Number.isFinite(parsed) && parsed > maxNumber) {
-        maxNumber = parsed;
-      }
-    }
-  }
-  const nextNumber = maxNumber + 1;
-  return `DRV${String(nextNumber).padStart(3, "0")}`;
+  return previewRecordCode(pool, "driver");
 }
 
 function validateDriverPayload(body) {
@@ -351,12 +340,10 @@ function createDriverRouter(pool) {
     }
 
     const fields = extractDriverColumns(request.body);
-    let driverCode = cleanText(request.body?.driverCode, 32).toUpperCase();
-    if (!driverCode) {
-      driverCode = await generateNextDriverCode(pool);
-    }
 
     try {
+      const driverCode = await generateRecordCode(pool, "driver");
+      fields.profileData.employment.employeeId = `EMP-${driverCode}`;
       const [result] = await pool.execute(
         `INSERT INTO drivers (
           driver_code, name, designation, experience_years, rating, reviews_count,

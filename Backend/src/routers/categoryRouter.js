@@ -1,5 +1,6 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const { generateRecordCode, previewRecordCode } = require("../modules/recordCodes");
 
 function requireAuthentication(request, response, next) {
   const authorization = request.get("authorization") || "";
@@ -24,7 +25,7 @@ function requireAdmin(request, response, next) {
   return next();
 }
 
-function normalizeCategory(value, catId, userId) {
+function normalizeCategory(value, catId, userId, requireId = true) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { error: "Category details must be an object." };
   }
@@ -36,7 +37,7 @@ function normalizeCategory(value, catId, userId) {
   const subcategory = value.subcategory === undefined ? [] : value.subcategory;
   const images = value.images === undefined ? [] : value.images;
 
-  if (!/^[A-Za-z0-9_-]{1,32}$/.test(id)) return { error: "Enter a valid category ID." };
+  if (requireId && !/^[A-Za-z0-9_-]{1,32}$/.test(id)) return { error: "Enter a valid category ID." };
   if (!name || name.length > 191) return { error: "Category name is required and must be 191 characters or fewer." };
   if (description.length > 5000) return { error: "Category description must be 5000 characters or fewer." };
   if (status !== "Active" && status !== "Inactive") return { error: "Category status must be Active or Inactive." };
@@ -51,7 +52,7 @@ function normalizeCategory(value, catId, userId) {
 
   return {
     category: {
-      catId: id,
+      catId: id || null,
       name,
       description,
       subcategory: [...new Set(subcategory.map((item) => item.trim()).filter(Boolean))],
@@ -102,11 +103,20 @@ function createCategoryRouter(pool) {
     }
   });
 
+  router.get("/next-code", requireAuthentication, requireAdmin, async (request, response, next) => {
+    try {
+      return response.json({ catId: await previewRecordCode(pool, "category") });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.post("/", requireAuthentication, requireAdmin, async (request, response, next) => {
-    const { category, error } = normalizeCategory(request.body, request.body?.catId, request.auth.user_id);
+    const { category, error } = normalizeCategory(request.body, "", request.auth.user_id, false);
     if (error) return response.status(400).json({ message: error });
 
     try {
+      category.catId = await generateRecordCode(pool, "category");
       const [result] = await pool.execute(
         `INSERT INTO categories (catId, name, description, subcategory, images, status, user_id)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,

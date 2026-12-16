@@ -1,4 +1,5 @@
 const { createHash } = require("node:crypto");
+const { generateRecordCode, previewRecordCode } = require("../modules/recordCodes");
 
 const VALID_PAYMENT_STATUS = new Set(["Paid", "Unpaid", "Partially Paid"]);
 const VALID_APPROVAL_STATUS = new Set(["Pending", "Approved", "Rejected"]);
@@ -38,6 +39,10 @@ function advanceDueDate(dateStr, frequency) {
 }
 
 async function generateNextCode(pool, table, column, prefix) {
+  if (table === "expenses") {
+    return generateRecordCode(pool, "expense");
+  }
+
   const [rows] = await pool.execute(`SELECT ${column} AS code FROM ${table}`);
   let maxNum = 0;
   for (const row of rows) {
@@ -296,7 +301,7 @@ function createExpenseController(pool) {
     /* ================= EXPENSES CRUD & WORKFLOW ================= */
     async getNextExpenseCode(request, response, next) {
       try {
-        const expenseCode = await generateNextCode(pool, "expenses", "expense_code", "EXP");
+        const expenseCode = await previewRecordCode(pool, "expense");
         return response.json({ expenseCode });
       } catch (error) {
         return next(error);
@@ -481,7 +486,7 @@ function createExpenseController(pool) {
           });
         }
 
-        const expenseCode = cleanText(body.expenseCode, 32) || (await generateNextCode(connection, "expenses", "expense_code", "EXP"));
+        const expenseCode = await generateNextCode(connection, "expenses", "expense_code", "EXP");
 
         const [result] = await connection.execute(
           `INSERT INTO expenses (

@@ -341,7 +341,7 @@ function Users({ initialTab = "All" }) {
       if (roleFilter !== "all" && normalizedRole !== roleFilter) return false;
 
       if (!query) return true;
-      return [u.username, u.email, u.phone, normalizedRole, normalizedStatus, u.user_id, `#${u.id}`]
+      return [u.username, u.email, u.phone, u.customer_code, normalizedRole, normalizedStatus, u.user_id, `#${u.id}`]
         .filter(Boolean)
         .some((field) => String(field).toLowerCase().includes(query));
     });
@@ -766,6 +766,7 @@ function Users({ initialTab = "All" }) {
                                 )}
                               </div>
                               <p className="text-[11px] font-medium text-slate-400">#{u.id}</p>
+                              {u.customer_code && <p className="text-[11px] font-bold text-[#0F766E]">{u.customer_code}</p>}
                             </div>
                           </div>
                         </td>
@@ -940,6 +941,7 @@ function Users({ initialTab = "All" }) {
                           )}
                         </div>
                         <p className="truncate text-xs text-slate-500">{u.email}</p>
+                        {u.customer_code && <p className="mt-0.5 truncate text-xs font-bold text-[#0F766E]">{u.customer_code}</p>}
                       </div>
                     </div>
                     <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-500">

@@ -19,7 +19,14 @@ const accessoryOptions = [
 const dayRateDriver = 800;
 const dayRateAdditionalDriver = 400;
 const dayRateInsurance = 299;
-const taxRate = 0.18;
+const DEFAULT_GST_SETTINGS = {
+  gstEnabled: true,
+  gstPercentage: 18,
+  taxMode: "Exclusive",
+  splitCgstSgst: true,
+  applyOnDriver: true,
+  applyOnAccessories: true,
+};
 
 const today = () => {
   const date = new Date();
@@ -51,6 +58,7 @@ function BookingPage() {
   );
   const [vehicles, setVehicles] = useState([]);
   const [loadingVehicles, setLoadingVehicles] = useState(true);
+  const [gstSettings, setGstSettings] = useState(DEFAULT_GST_SETTINGS);
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [booking, setBooking] = useState(null);
@@ -86,6 +94,16 @@ function BookingPage() {
     notes: "",
     paymentMethod: "pay_at_pickup",
   });
+
+  useEffect(() => {
+    let active = true;
+    api.get("/gst-settings")
+      .then(({ data }) => {
+        if (active && data) setGstSettings((prev) => ({ ...prev, ...data }));
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -178,10 +196,39 @@ function BookingPage() {
     const insurance = form.insurance ? dayRateInsurance * rentalDays : 0;
     const service = accessories * rentalDays;
     const discount = Math.round(base * (Number(vehicle?.discount_percentage) || 0) / 100);
-    const gst = Math.round((base + driver + additionalDriver + insurance + service - discount) * taxRate);
+    const gstEnabled = gstSettings?.gstEnabled !== false;
+    const gstRatePct = gstEnabled ? Math.max(0, Number(gstSettings?.gstPercentage ?? 18)) : 0;
+    const taxMode = gstSettings?.taxMode === "Inclusive" ? "Inclusive" : "Exclusive";
+    const taxable = Math.max(
+      0,
+      base -
+        discount +
+        insurance +
+        (gstSettings?.applyOnDriver !== false ? driver + additionalDriver : 0) +
+        (gstSettings?.applyOnAccessories !== false ? service : 0),
+    );
+    const gst = gstRatePct > 0
+      ? (taxMode === "Inclusive"
+        ? Math.round(taxable - taxable / (1 + gstRatePct / 100))
+        : Math.round((taxable * gstRatePct) / 100))
+      : 0;
     const deposit = Number(vehicle?.security_deposit) || 0;
-    return { daily, base, driver, additionalDriver, insurance, service, discount, gst, deposit, total: base + driver + additionalDriver + insurance + service - discount + gst + deposit };
-  }, [form.accessories, form.additionalDriver, form.driveMode, form.insurance, rentalDays, vehicle]);
+    const subtotal = base + driver + additionalDriver + insurance + service - discount;
+    return {
+      daily,
+      base,
+      driver,
+      additionalDriver,
+      insurance,
+      service,
+      discount,
+      gst,
+      gstRatePct,
+      taxMode,
+      deposit,
+      total: subtotal + (taxMode === "Inclusive" ? 0 : gst) + deposit,
+    };
+  }, [form.accessories, form.additionalDriver, form.driveMode, form.insurance, gstSettings, rentalDays, vehicle]);
 
   const update = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -319,7 +366,7 @@ function BookingPage() {
           <h1 className="mt-2 text-center text-3xl font-black text-[#101b36]">You’re all set for the road.</h1>
           <p className="mt-3 text-center text-sm text-slate-500">Your booking is saved. Payment is due at pickup.</p>
           <div className="mt-8 rounded-2xl bg-[#101b36] p-5 text-white sm:flex sm:items-center sm:justify-between">
-            <div><p className="text-xs font-semibold uppercase tracking-wider text-white/60">Booking ID</p><p className="mt-1 font-mono text-lg font-bold">{booking.bookingId}</p></div>
+            <div><p className="text-xs font-semibold uppercase tracking-wider text-white/60">Booking code</p><p className="mt-1 font-mono text-lg font-bold">{booking.bookingCode || booking.bookingId}</p></div>
             <div className="mt-4 sm:mt-0 sm:text-right"><p className="text-xs text-white/60">Payment status</p><p className="mt-1 font-semibold">Pay at pickup</p></div>
           </div>
           <div className="mt-6 grid gap-4 rounded-2xl border border-slate-100 p-5 sm:grid-cols-2">
@@ -482,7 +529,7 @@ function BookingPage() {
                 <div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Vehicle</p><p className="mt-1 font-bold text-[#101b36]">{getVehicleName(vehicle)}</p></div><button type="button" onClick={() => setStep(0)} className="text-xs font-bold text-amber-700">Edit trip</button></div>
                 <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2"><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Pickup</span>{form.pickupLocation}<br />{form.pickupDate} at {form.pickupTime}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Return</span>{form.dropLocation}<br />{form.returnDate} at {form.returnTime}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Customer</span>{form.fullName}<br />{form.phone} · {form.email}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Payment</span>Pay at pickup</p></div>
               </div>
-              <div className="rounded-2xl bg-slate-50 p-5"><h3 className="font-bold text-[#101b36]">Price breakdown · {rentalDays} day{rentalDays === 1 ? "" : "s"}</h3><div className="mt-3 space-y-2 text-sm">{[[`Rental · ${money(amounts.daily)} × ${rentalDays}`, amounts.base], ["Driver charges", amounts.driver], ["Additional driver", amounts.additionalDriver], ["Insurance", amounts.insurance], ["Extra services", amounts.service], ["Discount", -amounts.discount], ["GST (18%)", amounts.gst], ["Refundable security deposit", amounts.deposit]].filter(([, amount]) => amount).map(([label, amount]) => <div key={label} className="flex justify-between gap-4 text-slate-600"><span>{label}</span><span className="font-semibold">{money(amount)}</span></div>)}<div className="flex justify-between border-t border-slate-200 pt-3 text-base font-black text-[#101b36]"><span>Total payable</span><span>{money(amounts.total)}</span></div></div></div>
+              <div className="rounded-2xl bg-slate-50 p-5"><h3 className="font-bold text-[#101b36]">Price breakdown · {rentalDays} day{rentalDays === 1 ? "" : "s"}</h3><div className="mt-3 space-y-2 text-sm">{[[`Rental · ${money(amounts.daily)} × ${rentalDays}`, amounts.base], ["Driver charges", amounts.driver], ["Additional driver", amounts.additionalDriver], ["Insurance", amounts.insurance], ["Extra services", amounts.service], ["Discount", -amounts.discount], [`GST (${amounts.gstRatePct}%${amounts.taxMode === "Inclusive" ? " incl." : ""})`, amounts.gst], ["Refundable security deposit", amounts.deposit]].filter(([, amount]) => amount).map(([label, amount]) => <div key={label} className="flex justify-between gap-4 text-slate-600"><span>{label}</span><span className="font-semibold">{money(amount)}</span></div>)}<div className="flex justify-between border-t border-slate-200 pt-3 text-base font-black text-[#101b36]"><span>Total payable</span><span>{money(amounts.total)}</span></div></div></div>
               <p className="flex items-start gap-2 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" />By confirming, you agree that the booking is subject to vehicle availability and rental terms. Payment is due at pickup.</p>
             </div>
           )}
@@ -503,7 +550,7 @@ function BookingPage() {
               <h2 className="text-lg font-black text-[#101b36]">{vehicle ? getVehicleName(vehicle) : "Booking summary"}</h2>
               {vehicle && <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><Fuel size={13} />{vehicle.fuel_type || "Fuel"}</span><span className="inline-flex items-center gap-1"><UsersRound size={13} />{vehicle.seating_capacity || "—"} seats</span><span>{vehicle.transmission || "Transmission"}</span></div>}
               <div className="my-5 border-t border-slate-100" />
-              <div className="space-y-3 text-sm">{[[`Rental (${rentalDays || 0} days)`, amounts.base], ["Driver", amounts.driver], ["Additional driver", amounts.additionalDriver], ["Insurance", amounts.insurance], ["Extras", amounts.service], ["GST", amounts.gst], ["Deposit", amounts.deposit]].filter(([, amount]) => amount).map(([label, amount]) => <div key={label} className="flex justify-between text-slate-500"><span>{label}</span><span className="font-semibold text-slate-700">{money(amount)}</span></div>)}</div>
+              <div className="space-y-3 text-sm">{[[`Rental (${rentalDays || 0} days)`, amounts.base], ["Driver", amounts.driver], ["Additional driver", amounts.additionalDriver], ["Insurance", amounts.insurance], ["Extras", amounts.service], [`GST (${amounts.gstRatePct}%${amounts.taxMode === "Inclusive" ? " incl." : ""})`, amounts.gst], ["Deposit", amounts.deposit]].filter(([, amount]) => amount).map(([label, amount]) => <div key={label} className="flex justify-between text-slate-500"><span>{label}</span><span className="font-semibold text-slate-700">{money(amount)}</span></div>)}</div>
               <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-4"><span className="text-sm font-bold text-[#101b36]">Estimated total</span><span className="text-xl font-black text-[#101b36]">{money(amounts.total)}</span></div>
               <p className="mt-3 flex items-center gap-2 text-xs text-slate-400"><ShieldCheck size={14} className="text-emerald-600" />Secure reservation · pay at pickup</p>
             </div>

@@ -593,7 +593,7 @@ function AccountPage() {
                           className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-center"
                         >
                           <div className="min-w-0">
-                            <span className="font-mono text-xs font-bold text-primary">{booking.bookingId}</span>
+                            <span className="font-mono text-xs font-bold text-primary">{booking.bookingCode || booking.bookingId}</span>
                             <h4 className="mt-0.5 truncate text-sm font-extrabold text-[#101b36]">
                               {booking.vehicle?.name || "Booked Vehicle"}
                             </h4>
@@ -634,6 +634,9 @@ function AccountPage() {
                   <p className="mt-1 text-sm text-slate-500">
                     Update your display name, phone number, or profile photo.
                   </p>
+                  {user?.customer_code && (
+                    <p className="mt-2 text-xs font-bold text-primary">Customer code: {user.customer_code}</p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -927,7 +930,7 @@ function AccountPage() {
                         <div className="min-w-0">
                           <div className="flex flex-wrap items-center gap-2">
                             <span className="font-mono text-xs font-bold text-primary">
-                              {booking.bookingId}
+                              {booking.bookingCode || booking.bookingId}
                             </span>
                             <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold uppercase ${isCancelled ? "bg-rose-50 text-rose-700" : "bg-emerald-50 text-emerald-700"}`}>
                               {booking.bookingStatus || booking.status || "confirmed"}

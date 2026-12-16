@@ -41,7 +41,7 @@ const STATUS_DISPLAY = {
 };
 
 const formatBookingId = (booking) =>
-  booking?.booking_id || booking?.order_id || `DN-${String(booking?.id || "").padStart(5, "0")}`;
+  booking?.booking_code || booking?.booking_id || booking?.order_id || `DN-${String(booking?.id || "").padStart(5, "0")}`;
 
 const formatMoney = (amount) =>
   new Intl.NumberFormat("en-IN", {
@@ -474,7 +474,12 @@ const OrderDetail = () => {
                 <span className="font-bold">-{formatMoney(pricing.discount)}</span>
               </div>
               <div className="flex justify-between text-slate-600">
-                <span>GST (18%)</span>
+                <span>
+                  GST ({pricing.gstRate ?? 18}%{pricing.taxMode === "Inclusive" ? " incl." : ""})
+                  {pricing.splitCgstSgst && (pricing.gst || 0) > 0
+                    ? ` · CGST ${formatMoney(pricing.cgst ?? Math.round((pricing.gst || 0) / 2))} + SGST ${formatMoney(pricing.sgst ?? (pricing.gst || 0) - Math.round((pricing.gst || 0) / 2))}`
+                    : ""}
+                </span>
                 <span className="font-bold text-slate-800">{formatMoney(pricing.gst)}</span>
               </div>
               <div className="flex justify-between text-slate-600">

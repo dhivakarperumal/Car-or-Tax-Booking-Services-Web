@@ -32,7 +32,7 @@ const PAYMENT_METHOD_OPTIONS = [
 ];
 
 const formatBookingId = (booking) =>
-  booking.booking_id || booking.order_id || `DN-${String(booking.id).padStart(5, "0")}`;
+  booking.booking_code || booking.booking_id || booking.order_id || `DN-${String(booking.id).padStart(5, "0")}`;
 
 const formatMoney = (amount) =>
   new Intl.NumberFormat("en-IN", {

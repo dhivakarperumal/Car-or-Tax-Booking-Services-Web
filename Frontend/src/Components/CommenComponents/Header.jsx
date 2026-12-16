@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import {
   Phone,
   Mail,
@@ -8,8 +8,26 @@ import {
 } from "lucide-react";
 import { FaFacebook, FaInstagram } from "react-icons/fa";
 import PageContainer from "./PageContainer";
+import api from "../../api";
 
 const Header = () => {
+  const [headerOffers, setHeaderOffers] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/tag-offers/header")
+      .then(({ data }) => {
+        if (active && Array.isArray(data)) {
+          setHeaderOffers(data);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <div className="hidden border-b border-primary/20 bg-dark-secondary text-sm text-white md:block">
 
@@ -34,22 +52,34 @@ const Header = () => {
 
             <marquee className="w-full">
               <div className="flex items-center justify-center gap-12 font-medium">
+                {headerOffers.length > 0 ? (
+                  headerOffers.map((offer) => (
+                    <span key={offer.id} className="flex items-center gap-2 whitespace-nowrap">
+                      <Tag size={16} className="text-primary-light" />
+                      {offer.badge_text ? `[${offer.badge_text}] ` : ""}
+                      {offer.title}
+                      {offer.discount_percentage > 0 ? ` — ${offer.discount_percentage}% OFF` : ""}
+                      {offer.coupon_code ? ` (Code: ${offer.coupon_code})` : ""}
+                    </span>
+                  ))
+                ) : (
+                  <>
+                    <span className="flex items-center gap-2">
+                      <Tag size={16} className="text-primary-light" />
+                      Make every journey easier with Car &amp; Taxi Booking
+                    </span>
 
-                <span className="flex items-center gap-2">
-                  <Tag size={16} className="text-primary-light" />
-                  Make every journey easier with Car &amp; Taxi Booking
-                </span>
+                    <span className="flex items-center gap-2">
+                      <Truck size={16} className="text-primary-light" />
+                      Taxi rides for city trips and airport transfers
+                    </span>
 
-                <span className="flex items-center gap-2">
-                  <Truck size={16} className="text-primary-light" />
-                  Taxi rides for city trips and airport transfers
-                </span>
-
-                <span className="flex items-center gap-2">
-                  <CarFront size={16} className="text-primary-light" />
-                  Explore car rentals and chauffeur-driven rides
-                </span>
-
+                    <span className="flex items-center gap-2">
+                      <CarFront size={16} className="text-primary-light" />
+                      Explore car rentals and chauffeur-driven rides
+                    </span>
+                  </>
+                )}
               </div>
             </marquee>
 

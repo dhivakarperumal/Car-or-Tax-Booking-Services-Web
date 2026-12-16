@@ -2,7 +2,9 @@ const mysql = require("mysql2/promise");
 const { randomUUID } = require("node:crypto");
 const { getDatabaseConfig } = require("../config/db");
 const { initializeExpenseTables } = require("./expenseDb");
-const { getDefaultCodeSettings } = require("./codeSettings");
+const { initializeFundTables } = require("./fundDb");
+const { initializeSettingsFeatureTables } = require("./settingsDb");
+const { getDefaultCodeSettings, getMigratedCodeSettings } = require("./codeSettings");
 
 function createPool() {
   return mysql.createPool(getDatabaseConfig());
@@ -353,10 +355,70 @@ async function initializeCodeSettingsTable(pool) {
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
-  await pool.execute(
-    "INSERT IGNORE INTO code_settings (id, settings) VALUES (1, ?)",
-    [JSON.stringify(getDefaultCodeSettings())],
-  );
+  const [settingsRows] = await pool.query("SELECT settings FROM code_settings WHERE id = 1");
+  let activeSettings;
+  if (!settingsRows[0]) {
+    activeSettings = getDefaultCodeSettings();
+    await pool.execute(
+      "INSERT INTO code_settings (id, settings) VALUES (1, ?)",
+      [JSON.stringify(activeSettings)],
+    );
+  } else {
+    const stored = typeof settingsRows[0].settings === "string"
+      ? JSON.parse(settingsRows[0].settings)
+      : settingsRows[0].settings;
+    const { settings, error } = getMigratedCodeSettings(stored);
+    if (error) throw new Error(`Could not migrate code settings: ${error}`);
+    activeSettings = settings;
+    if (JSON.stringify(settings) !== JSON.stringify(stored)) {
+      await pool.execute("UPDATE code_settings SET settings = ? WHERE id = 1", [JSON.stringify(settings)]);
+    }
+  }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS code_sequences (
+      code_type VARCHAR(24) NOT NULL PRIMARY KEY,
+      last_value BIGINT UNSIGNED NOT NULL DEFAULT 0
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS generated_codes (
+      code_type VARCHAR(24) NOT NULL,
+      code_value VARCHAR(48) NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      PRIMARY KEY (code_type, code_value)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  const existingCodes = [
+    ["category", "SELECT catId AS code_value FROM categories WHERE catId IS NOT NULL AND catId != ''"],
+    ["driver", "SELECT driver_code AS code_value FROM drivers WHERE driver_code IS NOT NULL AND driver_code != ''"],
+    ["expense", "SELECT expense_code AS code_value FROM expenses WHERE expense_code IS NOT NULL AND expense_code != ''"],
+    ["customer", "SELECT customer_code AS code_value FROM users WHERE customer_code IS NOT NULL AND customer_code != ''"],
+    ["vehicle", "SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.vehicle_code')) AS code_value FROM vehicles WHERE JSON_EXTRACT(data, '$.vehicle_code') IS NOT NULL AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.vehicle_code')) NOT IN ('', 'null')"],
+    ["booking", "SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.bookingCode')) AS code_value FROM bookings WHERE JSON_EXTRACT(data, '$.bookingCode') IS NOT NULL AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.bookingCode')) NOT IN ('', 'null')"],
+  ];
+  for (const [codeType, select] of existingCodes) {
+    const [rows] = await pool.query(select);
+    await pool.execute(
+      `INSERT IGNORE INTO generated_codes (code_type, code_value)
+       SELECT ?, code_value FROM (${select}) AS existing_codes`,
+      [codeType],
+    );
+    const codeSettings = activeSettings.codes[codeType];
+    const codePrefix = `${activeSettings.shopPrefix}${activeSettings.separator}${codeSettings.prefix}${activeSettings.separator}`;
+    const suffixPattern = new RegExp(`^\\d{${codeSettings.digits}}$`);
+    const highestExistingSequence = rows.reduce((highest, row) => {
+      const codeValue = String(row.code_value);
+      const suffix = codeValue.startsWith(codePrefix) ? codeValue.slice(codePrefix.length) : "";
+      return suffixPattern.test(suffix) ? Math.max(highest, Number(suffix)) : highest;
+    }, 0);
+    await pool.execute(
+      `INSERT INTO code_sequences (code_type, last_value) VALUES (?, ?)
+       ON DUPLICATE KEY UPDATE last_value = GREATEST(last_value, VALUES(last_value))`,
+      [codeType, highestExistingSequence],
+    );
+  }
 }
 
 async function initializeDatabase(pool) {
@@ -364,6 +426,7 @@ async function initializeDatabase(pool) {
     CREATE TABLE IF NOT EXISTS users (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       user_id VARCHAR(255) NOT NULL UNIQUE,
+      customer_code VARCHAR(32) NULL,
       username VARCHAR(120) NOT NULL,
       email VARCHAR(191) NOT NULL,
       phone VARCHAR(32) NULL,
@@ -374,7 +437,8 @@ async function initializeDatabase(pool) {
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       UNIQUE KEY users_email_unique (email),
-      UNIQUE KEY users_phone_unique (phone)
+      UNIQUE KEY users_phone_unique (phone),
+      UNIQUE KEY users_customer_code_unique (customer_code)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
 
@@ -389,6 +453,7 @@ async function initializeDatabase(pool) {
     ["created_at", "ALTER TABLE users ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
     ["updated_at", "ALTER TABLE users ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
     ["profile_image", "ALTER TABLE users ADD COLUMN profile_image VARCHAR(255) NULL"],
+    ["customer_code", "ALTER TABLE users ADD COLUMN customer_code VARCHAR(32) NULL"],
   ];
 
   for (const [column, statement] of migrations) {
@@ -439,9 +504,15 @@ async function initializeDatabase(pool) {
   const userIdHasUniqueIndex = indexes.some(
     (index) => index.COLUMN_NAME === "user_id" && index.SEQ_IN_INDEX === 1 && index.NON_UNIQUE === 0,
   );
+  const customerCodeHasUniqueIndex = indexes.some(
+    (index) => index.COLUMN_NAME === "customer_code" && index.SEQ_IN_INDEX === 1 && index.NON_UNIQUE === 0,
+  );
 
   if (!userIdHasUniqueIndex) {
     await pool.query("ALTER TABLE users ADD UNIQUE KEY users_user_id_unique (user_id)");
+  }
+  if (!customerCodeHasUniqueIndex) {
+    await pool.query("ALTER TABLE users ADD UNIQUE KEY users_customer_code_unique (customer_code)");
   }
 
   await initializeVehiclesTable(pool);
@@ -453,6 +524,8 @@ async function initializeDatabase(pool) {
   await initializeContactMessagesTable(pool);
   await initializeDriversTable(pool);
   await initializeExpenseTables(pool);
+  await initializeFundTables(pool);
+  await initializeSettingsFeatureTables(pool);
   await initializeCodeSettingsTable(pool);
 }
 

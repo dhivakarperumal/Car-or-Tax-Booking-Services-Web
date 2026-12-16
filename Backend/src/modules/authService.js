@@ -2,8 +2,9 @@ const bcrypt = require("bcryptjs");
 const { randomBytes, randomUUID } = require("node:crypto");
 const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
+const { generateRecordCode } = require("./recordCodes");
 
-const USER_COLUMNS = "id, user_id, username, email, phone, profile_image, role, status, created_at, updated_at";
+const USER_COLUMNS = "id, user_id, customer_code, username, email, phone, profile_image, role, status, created_at, updated_at";
 const AUTH_USER_COLUMNS = `${USER_COLUMNS}, password_hash`;
 
 function normalizeRole(role) {
@@ -18,6 +19,7 @@ function toPublicUser(user) {
   return {
     id: user.id,
     user_id: user.user_id,
+    customer_code: user.customer_code || null,
     username: user.username,
     name: user.username,
     email: user.email,
@@ -95,9 +97,10 @@ function createAuthService(pool) {
       const userId = randomUUID();
       const safeRole = role === "admin" ? "admin" : "customer";
       const safeStatus = status === "inactive" ? "inactive" : "active";
+      const customerCode = safeRole === "customer" ? await generateRecordCode(pool, "customer") : null;
       await pool.execute(
-        "INSERT INTO users (user_id, username, email, phone, password_hash, role, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        [userId, username, email.toLowerCase(), phone || null, passwordHash, safeRole, safeStatus],
+        "INSERT INTO users (user_id, customer_code, username, email, phone, password_hash, role, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        [userId, customerCode, username, email.toLowerCase(), phone || null, passwordHash, safeRole, safeStatus],
       );
       const [users] = await pool.execute(
         `SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`,
@@ -160,9 +163,10 @@ function createAuthService(pool) {
     async register({ username, email, phone, password }) {
       const passwordHash = await bcrypt.hash(password, 12);
       const userId = randomUUID();
+      const customerCode = await generateRecordCode(pool, "customer");
       await pool.execute(
-        "INSERT INTO users (user_id, username, email, phone, password_hash, status) VALUES (?, ?, ?, ?, ?, 'active')",
-        [userId, username, email, phone, passwordHash],
+        "INSERT INTO users (user_id, customer_code, username, email, phone, password_hash, status) VALUES (?, ?, ?, ?, ?, ?, 'active')",
+        [userId, customerCode, username, email, phone, passwordHash],
       );
       const [users] = await pool.execute(
         `SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`,
@@ -246,11 +250,12 @@ function createAuthService(pool) {
         const username = (payload.name || email.split("@")[0]).trim().slice(0, 120);
         const passwordHash = await bcrypt.hash(randomBytes(32).toString("hex"), 12);
         const userId = randomUUID();
+        const customerCode = await generateRecordCode(pool, "customer");
 
         try {
           await pool.execute(
-            "INSERT INTO users (user_id, username, email, phone, password_hash, status) VALUES (?, ?, ?, NULL, ?, 'active')",
-            [userId, username || email, email, passwordHash],
+            "INSERT INTO users (user_id, customer_code, username, email, phone, password_hash, status) VALUES (?, ?, ?, ?, NULL, ?, 'active')",
+            [userId, customerCode, username || email, email, passwordHash],
           );
           const [createdUsers] = await pool.execute(
             `SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`,

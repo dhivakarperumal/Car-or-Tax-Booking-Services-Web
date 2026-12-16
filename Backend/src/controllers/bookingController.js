@@ -1,6 +1,8 @@
 const { createHash, randomBytes, randomUUID, timingSafeEqual } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
+const { generateRecordCode } = require("../modules/recordCodes");
+const { DEFAULT_GST_SETTINGS } = require("../modules/settingsDb");
 
 const accessoryPrices = {
   "child-seat": 250,
@@ -116,6 +118,7 @@ function mapBookingRowToAdminOrder(row) {
     id: row.id,
     booking_id: row.booking_id,
     order_id: row.booking_id,
+    booking_code: publicData.bookingCode || "",
     vehicle_id: row.vehicle_id,
     user_id: row.customer_user_id || "",
     customer_user_id: row.customer_user_id || null,
@@ -215,7 +218,20 @@ function getImageExtension(buffer) {
   return null;
 }
 
-function calculatePricing(vehicle, booking, rentalDays) {
+async function loadGstSettings(connection) {
+  try {
+    const [rows] = await connection.query("SELECT settings FROM gst_settings WHERE id = 1");
+    if (!rows[0]?.settings) return DEFAULT_GST_SETTINGS;
+    const parsed = typeof rows[0].settings === "string"
+      ? JSON.parse(rows[0].settings)
+      : rows[0].settings;
+    return { ...DEFAULT_GST_SETTINGS, ...(parsed || {}) };
+  } catch {
+    return DEFAULT_GST_SETTINGS;
+  }
+}
+
+function calculatePricing(vehicle, booking, rentalDays, gstSettings = DEFAULT_GST_SETTINGS) {
   const vehicleData = typeof vehicle.data === "string" ? JSON.parse(vehicle.data) : vehicle.data;
   const dailyRate = Number(vehicleData.price_per_day);
   if (!Number.isFinite(dailyRate) || dailyRate <= 0) {
@@ -231,8 +247,29 @@ function calculatePricing(vehicle, booking, rentalDays) {
   const extrasPerDay = booking.accessories.reduce((total, accessory) => total + accessoryPrices[accessory], 0);
   const service = extrasPerDay * rentalDays;
   const discount = Math.round(base * Math.min(Number(vehicleData.discount_percentage) || 0, 100) / 100);
-  const gst = Math.round((base + driver + additionalDriver + insurance + service - discount) * taxRate);
+
+  const gstEnabled = gstSettings?.gstEnabled !== false;
+  const gstPercentage = gstEnabled ? Math.max(0, Number(gstSettings?.gstPercentage ?? 18)) : 0;
+  const effectiveRate = gstPercentage / 100;
+  const taxMode = gstSettings?.taxMode === "Inclusive" ? "Inclusive" : "Exclusive";
+  const taxableAmount = Math.max(
+    0,
+    base -
+      discount +
+      insurance +
+      (gstSettings?.applyOnDriver !== false ? driver + additionalDriver : 0) +
+      (gstSettings?.applyOnAccessories !== false ? service : 0),
+  );
+
+  const gst = effectiveRate > 0
+    ? (taxMode === "Inclusive"
+      ? Math.round(taxableAmount - taxableAmount / (1 + effectiveRate))
+      : Math.round(taxableAmount * effectiveRate))
+    : 0;
+  const cgst = gstSettings?.splitCgstSgst !== false ? Math.round(gst / 2) : 0;
+  const sgst = gstSettings?.splitCgstSgst !== false ? gst - cgst : 0;
   const deposit = Number(vehicleData.security_deposit) || 0;
+  const subtotal = base + driver + additionalDriver + insurance + service - discount;
 
   return {
     dailyRate,
@@ -244,8 +281,14 @@ function calculatePricing(vehicle, booking, rentalDays) {
     service,
     discount,
     gst,
+    gstRate: gstPercentage,
+    cgst,
+    sgst,
+    taxMode,
+    splitCgstSgst: Boolean(gstSettings?.splitCgstSgst !== false),
+    sacCode: gstSettings?.sacCode || DEFAULT_GST_SETTINGS.sacCode,
     deposit,
-    total: base + driver + additionalDriver + insurance + service - discount + gst + deposit,
+    total: subtotal + (taxMode === "Inclusive" ? 0 : gst) + deposit,
   };
 }
 
@@ -688,8 +731,10 @@ function createBookingController(pool) {
         }
 
         const bookingId = `DN-${randomUUID().toUpperCase()}`;
+        const bookingCode = await generateRecordCode(connection, "booking");
         const accessToken = randomBytes(32).toString("hex");
-        const pricing = calculatePricing(vehicle, booking, rentalDays);
+        const gstSettings = await loadGstSettings(connection);
+        const pricing = calculatePricing(vehicle, booking, rentalDays, gstSettings);
         const privateDirectory = path.resolve(__dirname, "..", "..", "private_uploads", "bookings", bookingId);
         await fs.mkdir(privateDirectory, { recursive: true });
         const documentPaths = {};
@@ -702,6 +747,7 @@ function createBookingController(pool) {
         }
         const savedBooking = {
           ...booking,
+          bookingCode,
           documents: documentPaths,
           vehicle: {
             id: vehicle.id,
@@ -728,6 +774,7 @@ function createBookingController(pool) {
         await connection.commit();
         return response.status(201).json({
           bookingId,
+          bookingCode,
           accessToken,
           rentalDays,
           pricing,

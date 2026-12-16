@@ -1,11 +1,20 @@
 const CODE_TYPES = [
-  { key: "product", prefix: "VH" },
-  { key: "tackOrder", prefix: "BK" },
-  { key: "billing", prefix: "BL" },
+  { key: "vehicle", prefix: "VH" },
+  { key: "booking", prefix: "BK" },
   { key: "customer", prefix: "CU" },
   { key: "category", prefix: "CA" },
-  { key: "fabric", prefix: "FA" },
+  { key: "driver", prefix: "DR" },
+  { key: "expense", prefix: "EX" },
 ];
+
+const LEGACY_KEYS = {
+  vehicle: "product",
+  booking: "tackOrder",
+  customer: "customer",
+  category: "category",
+  driver: "driver",
+  expense: "billing",
+};
 
 function getDefaultCodeSettings() {
   return {
@@ -16,6 +25,24 @@ function getDefaultCodeSettings() {
       { prefix, digits: 3 },
     ])),
   };
+}
+
+function getMigratedCodeSettings(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return normalizeCodeSettings(getDefaultCodeSettings());
+  }
+
+  const defaults = getDefaultCodeSettings();
+  const legacyCodes = value.codes && typeof value.codes === "object" ? value.codes : {};
+  const codes = Object.fromEntries(CODE_TYPES.map(({ key }) => [
+    key,
+    legacyCodes[key] || legacyCodes[LEGACY_KEYS[key]] || defaults.codes[key],
+  ]));
+  return normalizeCodeSettings({
+    shopPrefix: value.shopPrefix || defaults.shopPrefix,
+    separator: value.separator || defaults.separator,
+    codes,
+  });
 }
 
 function normalizeCodeSettings(value) {
@@ -65,4 +92,4 @@ function normalizeCodeSettings(value) {
   };
 }
 
-module.exports = { getDefaultCodeSettings, normalizeCodeSettings };
+module.exports = { getDefaultCodeSettings, getMigratedCodeSettings, normalizeCodeSettings };
