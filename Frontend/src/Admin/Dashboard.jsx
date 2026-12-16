@@ -127,12 +127,12 @@ const buildDummyDashboardData = (range = "week") => ({
     { name: "Mahindra XUV700", stock: 2, img: "" },
   ],
   recentOrders: [
-    { id: "#ORD-01048", customer: "Arjun Menon", date: "2026-12-12", amount: "₹4,850", status: "Order Placed" },
-    { id: "#ORD-01047", customer: "Priya Nair", date: "2026-12-12", amount: "₹2,340", status: "Confirmed" },
-    { id: "#ORD-01046", customer: "Karthik Raja", date: "2026-12-11", amount: "₹6,900", status: "Shipped" },
-    { id: "#ORD-01045", customer: "Sneha Iyer", date: "2026-12-11", amount: "₹1,450", status: "Delivered" },
-    { id: "#ORD-01044", customer: "Vikram Das", date: "2026-12-10", amount: "₹3,200", status: "Out for Delivery" },
-    { id: "#ORD-01043", customer: "Meera Krishnan", date: "2026-12-10", amount: "₹1,890", status: "Cancelled" },
+    { id: "CB-BK-006", bookingCode: "CB-BK-006", customer: "Arjun Menon", date: "2026-12-12", amount: "₹4,850", status: "Order Placed" },
+    { id: "CB-BK-005", bookingCode: "CB-BK-005", customer: "Priya Nair", date: "2026-12-12", amount: "₹2,340", status: "Confirmed" },
+    { id: "CB-BK-004", bookingCode: "CB-BK-004", customer: "Karthik Raja", date: "2026-12-11", amount: "₹6,900", status: "Shipped" },
+    { id: "CB-BK-003", bookingCode: "CB-BK-003", customer: "Sneha Iyer", date: "2026-12-11", amount: "₹1,450", status: "Delivered" },
+    { id: "CB-BK-002", bookingCode: "CB-BK-002", customer: "Vikram Das", date: "2026-12-10", amount: "₹3,200", status: "Out for Delivery" },
+    { id: "CB-BK-001", bookingCode: "CB-BK-001", customer: "Meera Krishnan", date: "2026-12-10", amount: "₹1,890", status: "Cancelled" },
   ],
   topProducts: [
     { name: "Toyota Innova Crysta", cat: "SUV • 7 Seater", sales: 184, img: "" },
@@ -856,29 +856,40 @@ const Dashboard = () => {
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="text-[11px] text-slate-500 uppercase tracking-wider bg-slate-50/90 border-y border-slate-100">
-                  <th className="py-3 px-3 font-bold rounded-l-lg">Booking ID</th>
-                  <th className="py-3 px-3 font-bold">Customer</th>
-                  <th className="py-3 px-3 font-bold">Date</th>
-                  <th className="py-3 px-3 font-bold">Amount</th>
-                  <th className="py-3 px-3 font-bold">Status</th>
-                  <th className="py-3 px-3 font-bold text-center rounded-r-lg">Action</th>
-                </tr>
-              </thead>
+          <div className="overflow-hidden rounded-2xl border border-[#E2E8E5]">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead>
+                  <tr className="bg-gradient-to-r from-[#002F28] to-[#004D40] text-left">
+                    <th className="px-4 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">Booking ID</th>
+                    <th className="px-3 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">Customer</th>
+                    <th className="px-3 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">Date</th>
+                    <th className="px-3 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">Amount</th>
+                    <th className="px-3 py-3.5 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">Status</th>
+                    <th className="px-4 py-3.5 text-center text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">Action</th>
+                  </tr>
+                </thead>
               <tbody className="divide-y divide-slate-100">
                 {recentOrders.length > 0 ? (
                   recentOrders.map((order, i) => {
-                    const orderIdSlug = String(order.id || "").replace("#ORD-0", "");
+                    const orderIdSlug = String(order.bookingId || order.id || "").replace("#ORD-0", "");
+                    const displayBookingId =
+                      order.bookingCode ||
+                      order.id ||
+                      (order.numericId ? `DN-${String(order.numericId).padStart(5, "0")}` : "—");
                     return (
                       <tr
-                        key={i}
+                        key={order.numericId || order.id || i}
                         className="hover:bg-green-light/25 transition-colors group"
                       >
-                        <td className="py-3.5 px-3 font-bold text-primary text-xs whitespace-nowrap">
-                          {order.id}
+                        <td className="py-3.5 px-3 font-extrabold text-[#004D40] text-xs whitespace-nowrap tracking-wide">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/orders/${order.numericId || orderIdSlug}`)}
+                            className="cursor-pointer hover:underline text-left"
+                          >
+                            {displayBookingId}
+                          </button>
                         </td>
                         <td className="py-3.5 px-3">
                           <div className="flex items-center gap-2.5">

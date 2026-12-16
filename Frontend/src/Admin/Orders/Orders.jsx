@@ -11,10 +11,13 @@ import {
   Grid3X3,
   List,
   MapPin,
+  Phone,
   Printer,
   RefreshCw,
   Search,
   Truck,
+  UserCheck,
+  UserPlus,
   X,
   XCircle,
 } from "lucide-react";
@@ -111,6 +114,7 @@ const isNewStatus = (status) => status === "Order Placed" || status === "New Ord
 const isActiveRideStatus = (status) =>
   ["Driver Assigned", "Trip in Progress", "Delivery", "Shipped"].includes(status);
 const isCompletedStatus = (status) => status === "Completed" || status === "Delivered";
+const canAssignDriver = (status) => status !== "Cancelled" && !isCompletedStatus(status);
 
 const Orders = ({ statusFilter = "All" }) => {
   const { ordersCache, setOrdersCache, invalidateCache } = useAdmin();
@@ -125,8 +129,12 @@ const Orders = ({ statusFilter = "All" }) => {
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
   const [showModal, setShowModal] = useState(false);
+  const [modalMode, setModalMode] = useState("assign");
+  const [isHeaderModal, setIsHeaderModal] = useState(false);
   const [modalSubmitting, setModalSubmitting] = useState(false);
   const [drivers, setDrivers] = useState([]);
+  const [driversLoading, setDriversLoading] = useState(false);
+  const [selectedBookingForModal, setSelectedBookingForModal] = useState(null);
   const [modalData, setModalData] = useState({
     bookingId: null,
     bookingCode: "",
@@ -177,13 +185,37 @@ const Orders = ({ statusFilter = "All" }) => {
   );
 
   const loadDrivers = useCallback(async () => {
+    setDriversLoading(true);
     try {
       const { data } = await api.get("/drivers");
-      setDrivers(Array.isArray(data) ? data : []);
+      const list = Array.isArray(data) ? data : [];
+      setDrivers(list);
+      return list;
     } catch (error) {
       console.error("Could not load drivers:", error);
+      toast.error(error.response?.data?.message || "Could not load drivers list.");
+      return [];
+    } finally {
+      setDriversLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!showModal) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape" && !modalSubmitting) {
+        setShowModal(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [modalSubmitting, showModal]);
 
   useEffect(() => {
     let active = true;
@@ -254,30 +286,93 @@ const Orders = ({ statusFilter = "All" }) => {
     }
   };
 
-  const handleQuickStatusChange = (booking, nextStatus) => {
-    if (nextStatus === "Driver Assigned" || nextStatus === "Trip in Progress") {
-      void loadDrivers();
-      const matchedDriver = drivers.find(
+  const populateAssignModalBooking = useCallback(
+    (booking, forcedStatus = null, driverPool = drivers) => {
+      if (!booking) {
+        setSelectedBookingForModal(null);
+        setModalData({
+          bookingId: null,
+          bookingCode: "",
+          status: "Driver Assigned",
+          driverId: "",
+          driverName: "",
+          driverPhone: "",
+          vehicleNumber: "",
+          reason: "",
+        });
+        return;
+      }
+
+      const matchedDriver = driverPool.find(
         (d) =>
           (booking.driver_id && Number(d.id) === Number(booking.driver_id)) ||
           (booking.driver_name &&
             d.name?.trim().toLowerCase() === booking.driver_name.trim().toLowerCase()),
       );
+      const nextStatus =
+        forcedStatus || (isActiveRideStatus(booking.status) ? booking.status : "Driver Assigned");
+
+      setSelectedBookingForModal(booking);
       setModalData({
         bookingId: booking.id,
         bookingCode: formatBookingId(booking),
         status: nextStatus,
-        driverId: matchedDriver ? String(matchedDriver.id) : (booking.driver_id ? String(booking.driver_id) : ""),
-        driverName: booking.driver_name || "",
+        driverId: matchedDriver
+          ? String(matchedDriver.id)
+          : booking.driver_id
+            ? String(booking.driver_id)
+            : "",
+        driverName: booking.driver_name || matchedDriver?.name || "",
         driverPhone: booking.driver_phone || matchedDriver?.phone || "",
         vehicleNumber: booking.vehicle_number || booking.vehicle?.registration_number || "",
         reason: "",
       });
-      setShowModal(true);
+    },
+    [drivers],
+  );
+
+  const syncModalDriverWithFreshList = useCallback((booking) => {
+    if (!booking) return;
+    void loadDrivers().then((freshDrivers) => {
+      if (!freshDrivers.length) return;
+      const freshMatch = freshDrivers.find(
+        (d) =>
+          (booking.driver_id && Number(d.id) === Number(booking.driver_id)) ||
+          (booking.driver_name &&
+            d.name?.trim().toLowerCase() === booking.driver_name.trim().toLowerCase()),
+      );
+      if (!freshMatch) return;
+      setModalData((prev) => {
+        if (prev.bookingId !== booking.id) return prev;
+        return {
+          ...prev,
+          driverId: prev.driverId || String(freshMatch.id),
+          driverName: prev.driverName || freshMatch.name || "",
+          driverPhone: prev.driverPhone || freshMatch.phone || "",
+        };
+      });
+    });
+  }, [loadDrivers]);
+
+  const openDriverModal = (booking, forcedStatus = null, fromHeader = false) => {
+    const isReadOnly = !forcedStatus && !canAssignDriver(booking.status);
+    setIsHeaderModal(fromHeader);
+    setModalMode(isReadOnly ? "view-driver" : "assign");
+    populateAssignModalBooking(booking, forcedStatus);
+    setShowModal(true);
+    syncModalDriverWithFreshList(booking);
+  };
+
+  const handleQuickStatusChange = (booking, nextStatus) => {
+    if (nextStatus === "Driver Assigned" || nextStatus === "Trip in Progress") {
+      openDriverModal(booking, nextStatus, false);
       return;
     }
 
     if (nextStatus === "Cancelled") {
+      setIsHeaderModal(false);
+      setSelectedBookingForModal(booking);
+      setModalMode("cancel");
       setModalData({
         bookingId: booking.id,
         bookingCode: formatBookingId(booking),
@@ -318,6 +413,18 @@ const Orders = ({ statusFilter = "All" }) => {
       return true;
     });
   }, [allBookings, drivers, modalData.bookingId, modalData.driverId, modalData.driverName]);
+
+  const selectedDriverDetails = useMemo(() => {
+    if (!modalData.driverId && !modalData.driverName) return null;
+    return (
+      drivers.find(
+        (driver) =>
+          (modalData.driverId && Number(driver.id) === Number(modalData.driverId)) ||
+          (modalData.driverName &&
+            driver.name?.trim().toLowerCase() === modalData.driverName.trim().toLowerCase()),
+      ) || null
+    );
+  }, [drivers, modalData.driverId, modalData.driverName]);
 
   const handleModalSubmit = (event) => {
     event.preventDefault();
@@ -379,6 +486,42 @@ const Orders = ({ statusFilter = "All" }) => {
   const currentItems = filteredBookings.slice(startIndex, startIndex + itemsPerPage);
 
   const summarySource = allBookings.length > 0 ? allBookings : bookings;
+  const assignableBookings = useMemo(
+    () =>
+      [...summarySource]
+        .filter((b) => canAssignDriver(b.status))
+        .sort((a, b) => Number(Boolean(a.driver_name)) - Number(Boolean(b.driver_name))),
+    [summarySource],
+  );
+  const assignedBookingsList = useMemo(
+    () => summarySource.filter((b) => Boolean(b.driver_name)),
+    [summarySource],
+  );
+
+  const openHeaderAssignedModal = (initialTab = null) => {
+    setIsHeaderModal(true);
+    const targetTab =
+      initialTab || (assignedBookingsList.length > 0 ? "header-assigned" : "assign");
+
+    if (targetTab === "assign") {
+      const firstTarget = assignableBookings[0] || null;
+      setModalMode("assign");
+      populateAssignModalBooking(firstTarget, null);
+      setShowModal(true);
+      if (firstTarget) {
+        syncModalDriverWithFreshList(firstTarget);
+      } else {
+        void loadDrivers();
+      }
+      return;
+    }
+
+    setModalMode("header-assigned");
+    setSelectedBookingForModal(null);
+    setShowModal(true);
+    void loadDrivers();
+  };
+
   const summaryStats = useMemo(
     () => [
       {
@@ -434,6 +577,7 @@ const Orders = ({ statusFilter = "All" }) => {
         <td>${booking.vehicle?.name || "Booked Vehicle"}</td>
         <td>${booking.pickup_location || "—"} → ${booking.drop_location || "—"}</td>
         <td>${formatMoney(booking.total_amount)}</td>
+        <td>${booking.driver_name ? `${booking.driver_name}${booking.driver_phone ? ` (${booking.driver_phone})` : ""}` : "Not Assigned"}</td>
         <td>${STATUS_DISPLAY[booking.status] || booking.status}</td>
         <td>${formatDateTime(booking.pickup_at)}</td>
       </tr>`,
@@ -443,8 +587,8 @@ const Orders = ({ statusFilter = "All" }) => {
     printWindow.document.write(
       `<!doctype html><html><head><title>DriveNow Bookings Report</title><style>body{font-family:Arial,sans-serif;padding:28px;color:#0f172a}h1{color:#004D40;margin:0 0 6px}p{color:#64748b;margin:0 0 20px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #e2e8f0;padding:10px;text-align:left;font-size:12px}th{background:#002F28;color:#F5C45E;text-transform:uppercase;font-size:11px}tr:nth-child(even){background:#f8faf9}</style></head><body><h1>DriveNow — ${
         PAGE_TITLES[activeStatus]?.heading || "Bookings Report"
-      }</h1><p>${filteredBookings.length} booking${filteredBookings.length === 1 ? "" : "s"}</p><table><thead><tr><th>#</th><th>Booking ID</th><th>Customer</th><th>Vehicle</th><th>Route</th><th>Fare</th><th>Status</th><th>Pickup</th></tr></thead><tbody>${
-        rows || '<tr><td colspan="8">No bookings found</td></tr>'
+      }</h1><p>${filteredBookings.length} booking${filteredBookings.length === 1 ? "" : "s"}</p><table><thead><tr><th>#</th><th>Booking ID</th><th>Customer</th><th>Vehicle</th><th>Route</th><th>Fare</th><th>Assigned Driver</th><th>Status</th><th>Pickup</th></tr></thead><tbody>${
+        rows || '<tr><td colspan="9">No bookings found</td></tr>'
       }</tbody></table></body></html>`,
     );
     printWindow.document.close();
@@ -471,15 +615,28 @@ const Orders = ({ statusFilter = "All" }) => {
           <button
             type="button"
             onClick={() => void loadBookings(activeStatus, true)}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
           >
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
             Refresh
           </button>
           <button
             type="button"
+            onClick={() => openHeaderAssignedModal()}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-[#F5C45E]/45 bg-white/15 px-4 py-2.5 text-xs font-extrabold text-white backdrop-blur-sm transition hover:bg-white/25"
+          >
+            <UserCheck size={14} className="text-[#F5C45E]" />
+            Assigned Driver
+            {assignedBookingsList.length > 0 && (
+              <span className="rounded-full bg-[#F5C45E] px-1.5 py-0.5 text-[10px] font-black leading-none text-[#002F28]">
+                {assignedBookingsList.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
             onClick={handlePrintTable}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#D4A017] px-4 py-2.5 text-xs font-extrabold text-[#002F28] shadow-sm transition hover:bg-[#F5C45E]"
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#D4A017] px-4 py-2.5 text-xs font-extrabold text-[#002F28] shadow-sm transition hover:bg-[#F5C45E]"
           >
             <Printer size={14} />
             Print Report
@@ -618,6 +775,9 @@ const Orders = ({ statusFilter = "All" }) => {
                     Total Fare
                   </th>
                   <th className="px-4 py-4 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">
+                    Assigned Driver
+                  </th>
+                  <th className="px-4 py-4 text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">
                     Status
                   </th>
                   <th className="px-5 py-4 text-right text-[11px] font-bold uppercase tracking-wider text-[#F5C45E]">
@@ -628,13 +788,13 @@ const Orders = ({ statusFilter = "All" }) => {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-12 text-center text-sm font-semibold text-slate-400">
+                    <td colSpan={8} className="px-6 py-12 text-center text-sm font-semibold text-slate-400">
                       Loading bookings...
                     </td>
                   </tr>
                 ) : currentItems.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="px-6 py-14 text-center">
+                    <td colSpan={8} className="px-6 py-14 text-center">
                       <CarFront size={32} className="mx-auto text-slate-300" />
                       <p className="mt-3 text-sm font-bold text-slate-600">
                         No bookings found in this view.
@@ -733,6 +893,42 @@ const Orders = ({ statusFilter = "All" }) => {
                         </td>
 
                         <td className="whitespace-nowrap px-4 py-4 align-top">
+                          {booking.driver_name ? (
+                            <button
+                              type="button"
+                              onClick={() => openDriverModal(booking)}
+                              className="group flex w-full max-w-[210px] cursor-pointer items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-left transition hover:border-[#004D40] hover:bg-emerald-50"
+                              title={canAssignDriver(booking.status) ? "Click to view or change assigned driver" : "Click to view assigned driver details"}
+                            >
+                              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#004D40] text-white">
+                                <UserCheck size={14} />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-extrabold text-[#004D40]">
+                                  {booking.driver_name}
+                                </p>
+                                <p className="truncate text-[10px] font-semibold text-slate-500">
+                                  {booking.driver_phone || booking.vehicle_number || (canAssignDriver(booking.status) ? "Click to change" : "Assigned")}
+                                </p>
+                              </div>
+                            </button>
+                          ) : canAssignDriver(booking.status) ? (
+                            <button
+                              type="button"
+                              onClick={() => openDriverModal(booking)}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#004D40]/25 bg-[#F8FAF9] px-3 py-2 text-xs font-extrabold text-[#004D40] shadow-xs transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                            >
+                              <UserPlus size={14} />
+                              Assign Driver
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-500">
+                              Not Assigned
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-4 align-top">
                           <select
                             value={booking.status}
                             onChange={(event) => handleQuickStatusChange(booking, event.target.value)}
@@ -747,11 +943,6 @@ const Orders = ({ statusFilter = "All" }) => {
                               </option>
                             ))}
                           </select>
-                          {booking.driver_name && (
-                            <p className="mt-1 text-[11px] text-slate-500">
-                              Driver: {booking.driver_name}
-                            </p>
-                          )}
                         </td>
 
                         <td className="whitespace-nowrap px-5 py-4 text-right align-top">
@@ -870,6 +1061,43 @@ const Orders = ({ statusFilter = "All" }) => {
                         {formatDateTime(booking.pickup_at)} — {formatDateTime(booking.return_at)}
                       </span>
                     </p>
+                    <div className="pt-1">
+                      {booking.driver_name ? (
+                        <button
+                          type="button"
+                          onClick={() => openDriverModal(booking)}
+                          className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-left transition hover:border-[#004D40]"
+                        >
+                          <div className="flex min-w-0 items-center gap-2">
+                            <UserCheck size={14} className="shrink-0 text-[#004D40]" />
+                            <div className="min-w-0">
+                              <p className="truncate text-xs font-extrabold text-[#004D40]">
+                                {booking.driver_name}
+                              </p>
+                              <p className="truncate text-[10px] font-semibold text-slate-500">
+                                {booking.driver_phone || booking.vehicle_number || "Assigned Driver"}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-[#004D40]">
+                            {canAssignDriver(booking.status) ? "Change" : "View"}
+                          </span>
+                        </button>
+                      ) : canAssignDriver(booking.status) ? (
+                        <button
+                          type="button"
+                          onClick={() => openDriverModal(booking)}
+                          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#004D40]/25 bg-[#F8FAF9] px-3 py-2 text-xs font-extrabold text-[#004D40] transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                        >
+                          <UserPlus size={14} />
+                          Assign Driver
+                        </button>
+                      ) : (
+                        <p className="text-xs font-semibold text-slate-400">
+                          Driver: Not Assigned
+                        </p>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -894,160 +1122,552 @@ const Orders = ({ statusFilter = "All" }) => {
         </div>
       )}
 
-      {/* Dispatch / Cancellation Modal */}
+      {/* Dispatch / Assigned Driver / Cancellation Modal */}
       {showModal &&
         createPortal(
-          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="orders-modal-title"
+          >
             <div
-              className="absolute inset-0 bg-slate-900/50 backdrop-blur-xs"
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
               onClick={() => !modalSubmitting && setShowModal(false)}
             />
-            <div className="relative w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
+            <div className="relative my-auto flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
               <div
-                className={`flex items-start justify-between p-6 text-white ${
-                  modalData.status === "Cancelled"
+                className={`flex shrink-0 items-start justify-between p-6 text-white ${
+                  modalMode === "cancel"
                     ? "bg-rose-600"
                     : "bg-gradient-to-r from-[#002F28] to-[#004D40]"
                 }`}
               >
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-white/75">
-                    {modalData.bookingCode}
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#F5C45E]">
+                    {modalMode === "header-assigned"
+                      ? "Booking Dispatch"
+                      : modalData.bookingCode || "Dispatch Driver"}
                   </p>
-                  <h3 className="mt-1 text-lg font-extrabold">
-                    {modalData.status === "Cancelled"
+                  <h3 id="orders-modal-title" className="mt-1 text-lg font-extrabold">
+                    {modalMode === "cancel"
                       ? "Cancel Booking"
-                      : `Assign Driver (${STATUS_DISPLAY[modalData.status] || modalData.status})`}
+                      : modalMode === "header-assigned"
+                        ? "Assigned Drivers Overview"
+                        : modalMode === "view-driver"
+                          ? "Assigned Driver Details"
+                          : selectedBookingForModal?.driver_name
+                            ? "Update Assigned Driver"
+                            : "Assign Driver"}
                   </h3>
                 </div>
                 <button
                   type="button"
+                  disabled={modalSubmitting}
                   onClick={() => setShowModal(false)}
-                  className="rounded-lg p-1 text-white/80 hover:bg-white/15 hover:text-white"
+                  aria-label="Close popup"
+                  className="cursor-pointer rounded-lg p-1 text-white/80 transition hover:bg-white/15 hover:text-white"
                 >
                   <X size={18} />
                 </button>
               </div>
 
-              <form onSubmit={handleModalSubmit} className="space-y-4 p-6">
-                {modalData.status === "Cancelled" ? (
-                  <div>
-                    <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Cancellation Reason
-                    </label>
-                    <textarea
-                      required
-                      rows={4}
-                      value={modalData.reason}
-                      onChange={(event) =>
-                        setModalData((prev) => ({ ...prev, reason: event.target.value }))
-                      }
-                      placeholder="Explain why this booking is being cancelled..."
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm font-medium outline-none focus:border-rose-500 focus:bg-white"
-                    />
-                  </div>
-                ) : (
-                  <>
-                    <div>
-                      <label
-                        htmlFor="assign-driver-select"
-                        className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500"
-                      >
-                        Select Available Driver
-                      </label>
-                      <select
-                        id="assign-driver-select"
-                        required
-                        value={modalData.driverId || ""}
-                        onChange={(event) => {
-                          const selectedId = event.target.value;
-                          const chosen = selectableDrivers.find(
-                            (d) => String(d.id) === selectedId,
-                          );
-                          setModalData((prev) => ({
-                            ...prev,
-                            driverId: selectedId,
-                            driverName: chosen?.name || "",
-                            driverPhone: chosen?.phone || "",
-                          }));
-                        }}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
-                      >
-                        <option value="">
-                          {selectableDrivers.length === 0
-                            ? "No available drivers right now"
-                            : "Choose an available driver..."}
-                        </option>
-                        {selectableDrivers.map((driver) => (
-                          <option key={driver.id} value={String(driver.id)}>
-                            {driver.name} ({driver.driverCode || `DRV-${driver.id}`})
-                            {driver.phone ? ` · ${driver.phone}` : ""}
-                          </option>
-                        ))}
-                      </select>
-                      {selectableDrivers.length === 0 && (
-                        <p className="mt-1.5 text-[11px] font-semibold text-amber-700">
-                          All active drivers are currently assigned or unavailable.{" "}
-                          <Link to="/admin/drivers" className="underline text-[#004D40]">
-                            Manage drivers
-                          </Link>
-                        </p>
-                      )}
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Driver Contact Phone
-                      </label>
-                      <input
-                        type="text"
-                        value={modalData.driverPhone}
-                        onChange={(event) =>
-                          setModalData((prev) => ({ ...prev, driverPhone: event.target.value }))
-                        }
-                        placeholder="e.g. +91 98765 43210"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Vehicle Registration Number
-                      </label>
-                      <input
-                        required
-                        type="text"
-                        value={modalData.vehicleNumber}
-                        onChange={(event) =>
-                          setModalData((prev) => ({ ...prev, vehicleNumber: event.target.value }))
-                        }
-                        placeholder="e.g. TN 23 AB 4567"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
-                      />
-                    </div>
-                  </>
-                )}
-
-                <div className="flex gap-3 pt-2">
+              {isHeaderModal && modalMode !== "cancel" && modalMode !== "view-driver" && (
+                <div className="flex shrink-0 gap-2 border-b border-slate-100 bg-[#F8FAF9] px-6 py-3">
                   <button
                     type="button"
-                    disabled={modalSubmitting}
-                    onClick={() => setShowModal(false)}
-                    className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={modalSubmitting}
-                    className={`flex-1 rounded-xl py-2.5 text-xs font-extrabold text-white shadow-sm transition ${
-                      modalData.status === "Cancelled"
-                        ? "bg-rose-600 hover:bg-rose-700"
-                        : "bg-[#004D40] hover:bg-[#002F28]"
+                    onClick={() => {
+                      setModalMode("header-assigned");
+                      setSelectedBookingForModal(null);
+                    }}
+                    className={`flex-1 cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                      modalMode === "header-assigned"
+                        ? "bg-[#004D40] text-white shadow-xs"
+                        : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-[#004D40]"
                     }`}
                   >
-                    {modalSubmitting ? "Saving..." : "Confirm Update"}
+                    Assigned List ({assignedBookingsList.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const nextTarget =
+                        selectedBookingForModal || assignableBookings[0] || null;
+                      setModalMode("assign");
+                      populateAssignModalBooking(nextTarget, null);
+                      if (nextTarget) syncModalDriverWithFreshList(nextTarget);
+                    }}
+                    className={`flex-1 cursor-pointer rounded-xl px-3 py-2 text-xs font-extrabold transition ${
+                      modalMode === "assign"
+                        ? "bg-[#004D40] text-white shadow-xs"
+                        : "bg-white text-slate-600 ring-1 ring-slate-200 hover:text-[#004D40]"
+                    }`}
+                  >
+                    Assign Driver ({assignableBookings.length})
                   </button>
                 </div>
-              </form>
+              )}
+
+              {modalMode === "header-assigned" ? (
+                <div className="space-y-3 overflow-y-auto p-6">
+                  {assignedBookingsList.length === 0 ? (
+                    <div className="rounded-2xl border border-dashed border-slate-200 bg-[#F8FAF9] px-5 py-10 text-center">
+                      <UserPlus size={28} className="mx-auto text-slate-300" />
+                      <p className="mt-3 text-sm font-bold text-slate-700">
+                        No drivers assigned yet
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        Assign a chauffeur to any open booking to track trips here.
+                      </p>
+                      {assignableBookings.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const firstTarget = assignableBookings[0];
+                            setModalMode("assign");
+                            populateAssignModalBooking(firstTarget, null);
+                            syncModalDriverWithFreshList(firstTarget);
+                          }}
+                          className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#004D40] px-4 py-2 text-xs font-extrabold text-white transition hover:bg-[#002F28]"
+                        >
+                          <UserPlus size={14} />
+                          Assign Driver Now
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    assignedBookingsList.map((item) => (
+                      <div
+                        key={item.id}
+                        className="rounded-2xl border border-[#E2E8E5] bg-[#F8FAF9] p-4 transition hover:border-[#004D40]/30"
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-xs font-black text-[#004D40]">
+                                {formatBookingId(item)}
+                              </span>
+                              <span
+                                className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${getStatusBadgeClasses(
+                                  item.status,
+                                )}`}
+                              >
+                                {STATUS_DISPLAY[item.status] || item.status}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-sm font-extrabold text-slate-800">
+                              {item.driver_name}
+                              {item.driver_phone ? (
+                                <span className="ml-2 text-xs font-semibold text-slate-500">
+                                  · {item.driver_phone}
+                                </span>
+                              ) : null}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            {canAssignDriver(item.status) && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setModalMode("assign");
+                                  populateAssignModalBooking(item, null);
+                                  syncModalDriverWithFreshList(item);
+                                }}
+                                className="cursor-pointer rounded-lg bg-[#004D40] px-2.5 py-1.5 text-[11px] font-bold text-white transition hover:bg-[#002F28]"
+                              >
+                                Change
+                              </button>
+                            )}
+                            <Link
+                              to={`/admin/orders/${item.id}`}
+                              onClick={() => setShowModal(false)}
+                              className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#004D40] transition hover:border-[#004D40]"
+                            >
+                              Details
+                            </Link>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 grid grid-cols-1 gap-1 text-xs text-slate-600 sm:grid-cols-2">
+                          <p className="truncate">
+                            <span className="font-semibold text-slate-700">Rider:</span>{" "}
+                            {item.customer_name || "Guest Customer"}
+                          </p>
+                          <p className="truncate">
+                            <span className="font-semibold text-slate-700">Vehicle:</span>{" "}
+                            {item.vehicle?.name || "Vehicle"}
+                            {item.vehicle_number ? ` (${item.vehicle_number})` : ""}
+                          </p>
+                          <p className="truncate sm:col-span-2">
+                            <span className="font-semibold text-slate-700">Route:</span>{" "}
+                            {item.pickup_location || "—"} → {item.drop_location || "—"}
+                          </p>
+                        </div>
+                      </div>
+                    ))
+                  )}
+
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowModal(false)}
+                      className="w-full cursor-pointer rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                    >
+                      Close
+                    </button>
+                  </div>
+                </div>
+              ) : modalMode === "view-driver" ? (
+                <div className="space-y-4 overflow-y-auto p-6">
+                  {selectedBookingForModal && (
+                    <div className="rounded-2xl border border-[#E2E8E5] bg-[#F8FAF9] p-4 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-slate-800">
+                          {selectedBookingForModal.customer_name || "Guest Customer"}
+                        </p>
+                        <span
+                          className={`rounded-md border px-2 py-0.5 text-[10px] font-bold ${getStatusBadgeClasses(
+                            selectedBookingForModal.status,
+                          )}`}
+                        >
+                          {STATUS_DISPLAY[selectedBookingForModal.status] ||
+                            selectedBookingForModal.status}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-slate-600">
+                        {selectedBookingForModal.vehicle?.name || "Vehicle"} ·{" "}
+                        {selectedBookingForModal.pickup_location || "—"} →{" "}
+                        {selectedBookingForModal.drop_location || "—"}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-3.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4">
+                    {selectedDriverDetails?.portrait ? (
+                      <img
+                        src={resolveMediaUrl(selectedDriverDetails.portrait)}
+                        alt={modalData.driverName}
+                        className="h-12 w-12 shrink-0 rounded-xl border border-emerald-200 object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#004D40] text-base font-black text-white">
+                        {(modalData.driverName || "D").charAt(0).toUpperCase()}
+                      </div>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                        Assigned Chauffeur
+                      </p>
+                      <p className="truncate text-base font-black text-[#002F28]">
+                        {modalData.driverName || "—"}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-600">
+                        {selectedDriverDetails?.driverCode && (
+                          <span className="font-mono text-[#004D40]">
+                            {selectedDriverDetails.driverCode}
+                          </span>
+                        )}
+                        {modalData.driverPhone && (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone size={12} className="text-[#004D40]" />
+                            {modalData.driverPhone}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <p className="font-bold uppercase tracking-wider text-slate-400">
+                        Vehicle Number
+                      </p>
+                      <p className="mt-1 font-extrabold text-slate-800">
+                        {modalData.vehicleNumber || "—"}
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                      <p className="font-bold uppercase tracking-wider text-slate-400">
+                        Pickup Schedule
+                      </p>
+                      <p className="mt-1 font-extrabold text-slate-800">
+                        {formatDateTime(selectedBookingForModal?.pickup_at)}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowModal(false)}
+                      className="flex-1 cursor-pointer rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                    >
+                      Close
+                    </button>
+                    {selectedBookingForModal && (
+                      <Link
+                        to={`/admin/orders/${selectedBookingForModal.id}`}
+                        onClick={() => setShowModal(false)}
+                        className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#004D40] py-2.5 text-xs font-extrabold text-white shadow-sm hover:bg-[#002F28]"
+                      >
+                        <Eye size={14} />
+                        View Booking
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleModalSubmit} className="space-y-4 overflow-y-auto p-6">
+                  {isHeaderModal && modalMode === "assign" && (
+                    <div>
+                      <label
+                        htmlFor="header-assign-booking-select"
+                        className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500"
+                      >
+                        Select Booking
+                      </label>
+                      {assignableBookings.length === 0 ? (
+                        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-semibold text-amber-800">
+                          No open bookings available for driver assignment right now.
+                        </div>
+                      ) : (
+                        <select
+                          id="header-assign-booking-select"
+                          required
+                          value={modalData.bookingId ? String(modalData.bookingId) : ""}
+                          onChange={(event) => {
+                            const chosenBooking = assignableBookings.find(
+                              (b) => String(b.id) === event.target.value,
+                            );
+                            if (chosenBooking) {
+                              populateAssignModalBooking(chosenBooking, null);
+                              syncModalDriverWithFreshList(chosenBooking);
+                            }
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
+                        >
+                          {assignableBookings.map((item) => (
+                            <option key={item.id} value={String(item.id)}>
+                              {formatBookingId(item)} — {item.customer_name || "Guest"} (
+                              {item.driver_name ? `Driver: ${item.driver_name}` : "Unassigned"})
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                  )}
+
+                  {selectedBookingForModal && modalMode === "assign" && (
+                    <div className="rounded-2xl border border-[#E2E8E5] bg-[#F8FAF9] p-3.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-bold text-slate-800">
+                          {selectedBookingForModal.customer_name || "Guest Customer"}
+                          {selectedBookingForModal.customer_phone
+                            ? ` · ${selectedBookingForModal.customer_phone}`
+                            : ""}
+                        </p>
+                        <span className="font-bold text-[#004D40]">
+                          {formatMoney(selectedBookingForModal.total_amount)}
+                        </span>
+                      </div>
+                      <p className="mt-1 flex items-center gap-1 text-slate-600">
+                        <CarFront size={13} className="shrink-0 text-[#0F766E]" />
+                        <span className="truncate">
+                          {selectedBookingForModal.vehicle?.name || "Booked Vehicle"} ·{" "}
+                          {selectedBookingForModal.pickup_location || "—"} →{" "}
+                          {selectedBookingForModal.drop_location || "—"}
+                        </span>
+                      </p>
+                    </div>
+                  )}
+
+                  {modalMode === "cancel" ? (
+                    <div>
+                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
+                        Cancellation Reason
+                      </label>
+                      <textarea
+                        required
+                        rows={4}
+                        value={modalData.reason}
+                        onChange={(event) =>
+                          setModalData((prev) => ({ ...prev, reason: event.target.value }))
+                        }
+                        placeholder="Explain why this booking is being cancelled..."
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-sm font-medium outline-none focus:border-rose-500 focus:bg-white"
+                      />
+                    </div>
+                  ) : (
+                    <>
+                      <div>
+                        <label
+                          htmlFor="assign-status-select"
+                          className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500"
+                        >
+                          Trip Status
+                        </label>
+                        <select
+                          id="assign-status-select"
+                          value={modalData.status}
+                          onChange={(event) =>
+                            setModalData((prev) => ({ ...prev, status: event.target.value }))
+                          }
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
+                        >
+                          <option value="Driver Assigned">Driver Assigned</option>
+                          <option value="Trip in Progress">Trip in Progress</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <div className="mb-1.5 flex items-center justify-between">
+                          <label
+                            htmlFor="assign-driver-select"
+                            className="block text-xs font-bold uppercase tracking-wider text-slate-500"
+                          >
+                            Select Available Driver
+                          </label>
+                          <span className="text-[11px] font-semibold text-[#004D40]">
+                            {driversLoading ? "Refreshing..." : `${selectableDrivers.length} available`}
+                          </span>
+                        </div>
+                        <select
+                          id="assign-driver-select"
+                          required
+                          value={modalData.driverId || ""}
+                          onChange={(event) => {
+                            const selectedId = event.target.value;
+                            const chosen = selectableDrivers.find(
+                              (d) => String(d.id) === selectedId,
+                            );
+                            setModalData((prev) => ({
+                              ...prev,
+                              driverId: selectedId,
+                              driverName: chosen?.name || "",
+                              driverPhone: chosen?.phone || "",
+                            }));
+                          }}
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
+                        >
+                          <option value="">
+                            {driversLoading && drivers.length === 0
+                              ? "Loading drivers..."
+                              : selectableDrivers.length === 0
+                                ? "No available drivers right now"
+                                : "Choose an available driver..."}
+                          </option>
+                          {selectableDrivers.map((driver) => (
+                            <option key={driver.id} value={String(driver.id)}>
+                              {driver.name} ({driver.driverCode || `DRV-${driver.id}`})
+                              {driver.phone ? ` · ${driver.phone}` : ""}
+                            </option>
+                          ))}
+                        </select>
+                        {!driversLoading && selectableDrivers.length === 0 && (
+                          <p className="mt-1.5 text-[11px] font-semibold text-amber-700">
+                            All active drivers are currently assigned or unavailable.{" "}
+                            <Link to="/admin/drivers" className="text-[#004D40] underline">
+                              Manage drivers
+                            </Link>
+                          </p>
+                        )}
+                      </div>
+
+                      {selectedDriverDetails && (
+                        <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                          {selectedDriverDetails.portrait ? (
+                            <img
+                              src={resolveMediaUrl(selectedDriverDetails.portrait)}
+                              alt={selectedDriverDetails.name}
+                              className="h-10 w-10 shrink-0 rounded-lg border border-emerald-200 object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#004D40] text-xs font-black text-white">
+                              {selectedDriverDetails.name?.charAt(0)?.toUpperCase() || "D"}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1 text-xs">
+                            <p className="truncate font-extrabold text-[#002F28]">
+                              {selectedDriverDetails.name} ·{" "}
+                              <span className="font-mono text-[#004D40]">
+                                {selectedDriverDetails.driverCode || `DRV-${selectedDriverDetails.id}`}
+                              </span>
+                            </p>
+                            <p className="truncate text-[11px] text-slate-600">
+                              {selectedDriverDetails.designation || "Professional Chauffeur"}
+                              {selectedDriverDetails.city ? ` · ${selectedDriverDetails.city}` : ""}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+
+                      <div>
+                        <label
+                          htmlFor="assign-driver-phone"
+                          className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500"
+                        >
+                          Driver Contact Phone
+                        </label>
+                        <input
+                          id="assign-driver-phone"
+                          type="text"
+                          value={modalData.driverPhone}
+                          onChange={(event) =>
+                            setModalData((prev) => ({ ...prev, driverPhone: event.target.value }))
+                          }
+                          placeholder="e.g. +91 98765 43210"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="assign-vehicle-number"
+                          className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500"
+                        >
+                          Vehicle Registration Number
+                        </label>
+                        <input
+                          id="assign-vehicle-number"
+                          required
+                          type="text"
+                          value={modalData.vehicleNumber}
+                          onChange={(event) =>
+                            setModalData((prev) => ({ ...prev, vehicleNumber: event.target.value }))
+                          }
+                          placeholder="e.g. TN 23 AB 4567"
+                          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  <div className="flex gap-3 pt-2">
+                    <button
+                      type="button"
+                      disabled={modalSubmitting}
+                      onClick={() => setShowModal(false)}
+                      className="flex-1 cursor-pointer rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={modalSubmitting}
+                      className={`flex-1 cursor-pointer rounded-xl py-2.5 text-xs font-extrabold text-white shadow-sm transition disabled:opacity-60 ${
+                        modalMode === "cancel"
+                          ? "bg-rose-600 hover:bg-rose-700"
+                          : "bg-[#004D40] hover:bg-[#002F28]"
+                      }`}
+                    >
+                      {modalSubmitting
+                        ? "Saving..."
+                        : modalMode === "cancel"
+                          ? "Confirm Cancel"
+                          : "Save Driver Assignment"}
+                    </button>
+                  </div>
+                </form>
+              )}
             </div>
           </div>,
           document.body,

@@ -197,8 +197,11 @@ function createDashboardRouter(pool) {
       const recentOrders = bookingRows.slice(0, 8).map((row) => {
         const bData = parseJson(row.data, {});
         const bucket = mapAdminStageToBucket(row.status, bData.adminStatus);
+        const bookingCode = bData.bookingCode || "";
         return {
-          id: row.booking_id,
+          id: bookingCode || row.booking_id || `DN-${String(row.id).padStart(5, "0")}`,
+          bookingCode,
+          bookingId: row.booking_id,
           numericId: row.id,
           customer: bData.fullName || "Guest Rider",
           date: row.created_at,
