@@ -44,16 +44,18 @@ function createBookingRouter(pool) {
   const controller = createBookingController(pool);
   const parseBookingUpload = multer({
     storage: multer.memoryStorage(),
-    limits: { fileSize: 5 * 1024 * 1024, files: 3 },
+    limits: { fileSize: 5 * 1024 * 1024, files: 5 },
     fileFilter(request, file, callback) {
       if (["image/jpeg", "image/png", "image/webp"].includes(file.mimetype)) {
         return callback(null, true);
       }
-      return callback(new Error("Licence and profile uploads must be JPG, PNG, or WEBP images."));
+      return callback(new Error("Verification and profile uploads must be JPG, PNG, or WEBP images."));
     },
   }).fields([
     { name: "licenseFront", maxCount: 1 },
     { name: "licenseBack", maxCount: 1 },
+    { name: "aadharFront", maxCount: 1 },
+    { name: "aadharBack", maxCount: 1 },
     { name: "profilePhoto", maxCount: 1 },
   ]);
   const uploadBookingDocuments = (request, response, next) => {

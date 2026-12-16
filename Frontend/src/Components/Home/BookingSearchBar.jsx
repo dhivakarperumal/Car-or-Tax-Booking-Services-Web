@@ -2,76 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarDays, CarFront, Check, ChevronDown, LoaderCircle, LocateFixed, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import api from "../../api";
+import { fetchCurrentLocationLabel } from "../../utils/geolocation";
 
 function getToday() {
   const date = new Date();
   const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
   return localDate.toISOString().slice(0, 10);
-}
-
-function formatPlaceParts(parts) {
-  const seen = new Set();
-  const cleaned = [];
-  for (const part of parts) {
-    const trimmed = typeof part === "string" ? part.trim() : "";
-    if (!trimmed) continue;
-    const key = trimmed.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    cleaned.push(trimmed);
-  }
-  return cleaned.slice(0, 3).join(", ");
-}
-
-async function reverseGeocodeLocation(latitude, longitude) {
-  const lat = encodeURIComponent(latitude);
-  const lon = encodeURIComponent(longitude);
-
-  try {
-    const response = await fetch(
-      `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=en`,
-    );
-    if (response.ok) {
-      const data = await response.json();
-      const label = formatPlaceParts([
-        data.locality,
-        data.city,
-        data.principalSubdivision,
-      ]);
-      if (label) return label;
-    }
-  } catch (error) {
-    console.warn("Primary reverse geocoding failed:", error);
-  }
-
-  try {
-    const response = await fetch(
-      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&accept-language=en`,
-    );
-    if (response.ok) {
-      const data = await response.json();
-      const addr = data?.address || {};
-      const label = formatPlaceParts([
-        addr.suburb || addr.neighbourhood || addr.road,
-        addr.city || addr.town || addr.village || addr.county || addr.state_district,
-        addr.state,
-      ]);
-      if (label) return label;
-      if (typeof data?.display_name === "string" && data.display_name.trim()) {
-        return data.display_name.split(",").slice(0, 3).map((part) => part.trim()).join(", ");
-      }
-    }
-  } catch (error) {
-    console.warn("Fallback reverse geocoding failed:", error);
-  }
-
-  return `${Number(latitude).toFixed(4)}, ${Number(longitude).toFixed(4)}`;
-}
-
-function requestPosition(options) {
-  return new Promise((resolve, reject) => {
-    navigator.geolocation.getCurrentPosition(resolve, reject, options);
-  });
 }
 
 function BookingSearchBar() {
@@ -186,55 +122,14 @@ function BookingSearchBar() {
   };
 
   const handleUseCurrentLocation = async () => {
-    if (!navigator.geolocation) {
-      setLocationError("Location access is not available in this browser.");
-      return;
-    }
-
     setLocationError("");
     setIsLocating(true);
-
-    if (navigator.permissions?.query) {
-      try {
-        const permission = await navigator.permissions.query({ name: "geolocation" });
-        if (permission.state === "denied") {
-          setLocationError("Location access is blocked. Allow it in your browser settings.");
-          setIsLocating(false);
-          return;
-        }
-      } catch (error) {
-        console.warn("Could not check browser location permission:", error);
-      }
-    }
-
     try {
-      let position;
-      try {
-        position = await requestPosition({
-          enableHighAccuracy: true,
-          timeout: 8000,
-          maximumAge: 60000,
-        });
-      } catch (firstError) {
-        if (firstError?.code === 1) throw firstError;
-        position = await requestPosition({
-          enableHighAccuracy: false,
-          timeout: 10000,
-          maximumAge: 300000,
-        });
-      }
-
-      const { latitude, longitude } = position.coords;
+      const { label, latitude, longitude } = await fetchCurrentLocationLabel();
       setPickupCoordinates({ latitude, longitude });
-      const resolvedName = await reverseGeocodeLocation(latitude, longitude);
-      setLocation(resolvedName);
+      setLocation(label);
     } catch (error) {
-      const messages = {
-        1: "Location access is blocked. Allow it in browser settings.",
-        2: "Location unavailable. Enter your pickup city manually.",
-        3: "Location request timed out. Enter it manually.",
-      };
-      setLocationError(messages[error?.code] || "Could not get your location. Enter it manually.");
+      setLocationError(error.message || "Could not get your location. Enter it manually.");
     } finally {
       setIsLocating(false);
     }

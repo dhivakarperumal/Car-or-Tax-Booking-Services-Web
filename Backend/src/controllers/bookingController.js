@@ -126,6 +126,7 @@ function mapBookingRowToAdminOrder(row) {
     customer_email: publicData.email || "",
     customer_phone: publicData.phone || "",
     license_number: publicData.licenseNumber || "",
+    aadhar_number: publicData.aadharNumber || "",
     street_address: publicData.address || "",
     city: publicData.city || "",
     state: publicData.state || "",
@@ -304,6 +305,7 @@ function getBookingDetails(body) {
     phone: cleanText(body?.phone, 32),
     email: cleanText(body?.email, 191).toLowerCase(),
     licenseNumber: cleanText(body?.licenseNumber, 64),
+    aadharNumber: cleanText(body?.aadharNumber, 20).replace(/\s+/g, ""),
     address: cleanText(body?.address, 500),
     city: cleanText(body?.city, 100),
     state: cleanText(body?.state, 100),
@@ -330,10 +332,21 @@ function getBookingDetails(body) {
   if (!booking.pickupLocation || !booking.dropLocation) return { error: "Pickup and drop locations are required." };
   if (!booking.fullName || !/^[0-9+()\-\s]{8,18}$/.test(booking.phone)) return { error: "Enter a valid name and mobile number." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(booking.email)) return { error: "Enter a valid email address." };
-  if (!booking.licenseNumber || !booking.address || !booking.city || !booking.state || !/^\d{6}$/.test(booking.pinCode)) {
-    return { error: "Complete your driving licence and address details." };
-  }
   if (!["self_drive", "with_driver"].includes(booking.driveMode)) return { error: "Choose a valid driving option." };
+  if (booking.driveMode === "self_drive") {
+    if (!booking.licenseNumber) {
+      return { error: "Enter your driving licence number for self-drive bookings." };
+    }
+    if (!/^\d{12}$/.test(booking.aadharNumber)) {
+      return { error: "Enter a valid 12-digit Aadhaar number for self-drive bookings." };
+    }
+  } else {
+    booking.licenseNumber = "";
+    booking.aadharNumber = "";
+  }
+  if (!booking.address || !booking.city || !booking.state || !/^\d{6}$/.test(booking.pinCode)) {
+    return { error: "Complete your address and enter a valid 6-digit PIN code." };
+  }
   if (!["round_trip", "one_way"].includes(booking.tripType)) return { error: "Choose a valid trip type." };
   if (!Array.isArray(booking.accessories)) return { error: "Select valid extra accessories." };
   if (booking.accessories.some((accessory) => !Object.prototype.hasOwnProperty.call(accessoryPrices, accessory))) {
@@ -690,12 +703,22 @@ function createBookingController(pool) {
       const { booking, rentalDays, error: validationError } = getBookingDetails(request.body);
       if (validationError) return response.status(400).json({ message: validationError });
       const files = request.files || {};
-      if (!files.licenseFront?.[0] || !files.licenseBack?.[0]) {
-        return response.status(400).json({ message: "Upload both the front and back of your driving licence." });
+      const isSelfDrive = booking.driveMode === "self_drive";
+      if (isSelfDrive) {
+        if (!files.licenseFront?.[0] || !files.licenseBack?.[0]) {
+          return response.status(400).json({ message: "Upload both the front and back of your driving licence." });
+        }
+        if (!files.aadharFront?.[0] || !files.aadharBack?.[0]) {
+          return response.status(400).json({ message: "Upload both the front and back of your Aadhaar card." });
+        }
       }
       const documentFiles = {
-        licenseFront: files.licenseFront[0],
-        licenseBack: files.licenseBack[0],
+        ...(isSelfDrive ? {
+          licenseFront: files.licenseFront[0],
+          licenseBack: files.licenseBack[0],
+          aadharFront: files.aadharFront[0],
+          aadharBack: files.aadharBack[0],
+        } : {}),
         ...(files.profilePhoto?.[0] ? { profilePhoto: files.profilePhoto[0] } : {}),
       };
       for (const [field, file] of Object.entries(documentFiles)) {

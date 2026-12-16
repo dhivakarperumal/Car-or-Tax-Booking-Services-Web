@@ -2,12 +2,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, CarFront, Check, Clock3,
-  CreditCard, FileText, Fuel, LoaderCircle, MapPin, ShieldCheck, Upload,
+  CreditCard, FileText, Fuel, LoaderCircle, LocateFixed, MapPin, ShieldCheck, Upload,
   UserRound, UsersRound, X,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import api from "../../api";
+import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
+import { fetchCurrentAddressDetails } from "../../utils/geolocation";
 import PageHeader from "../CommenComponents/PageHeader";
 
 const steps = ["Trip details", "Your details", "Options & payment", "Review"];
@@ -50,6 +52,7 @@ function isPickupInFuture(date, time) {
 }
 
 function BookingPage() {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const requestedDriverId = searchParams.get("driverId") || "";
   const requestedDriverName = searchParams.get("driverName") || "";
@@ -66,6 +69,7 @@ function BookingPage() {
   const [previews, setPreviews] = useState({});
   const [uploads, setUploads] = useState({});
   const [availability, setAvailability] = useState(null);
+  const [locatingAddress, setLocatingAddress] = useState(false);
   const previewUrls = useRef({});
   const [form, setForm] = useState({
     vehicleId: searchParams.get("vehicle") || "",
@@ -76,9 +80,9 @@ function BookingPage() {
     returnDate: searchParams.get("returnDate") || "",
     returnTime: "10:00",
     tripType: "round_trip",
-    fullName: "",
-    phone: "",
-    email: "",
+    fullName: user?.username || user?.name || "",
+    phone: user?.phone || "",
+    email: user?.email || "",
     licenseNumber: "",
     address: "",
     city: "",
@@ -94,6 +98,26 @@ function BookingPage() {
     notes: "",
     paymentMethod: "pay_at_pickup",
   });
+
+  useEffect(() => {
+    let active = true;
+    const token = localStorage.getItem("token");
+    if (!token) return () => { active = false; };
+
+    api.get("/users/me")
+      .then(({ data }) => {
+        if (!active || !data) return;
+        setForm((current) => ({
+          ...current,
+          fullName: current.fullName || data.username || data.name || "",
+          phone: current.phone || data.phone || "",
+          email: current.email || data.email || "",
+        }));
+      })
+      .catch(() => {});
+
+    return () => { active = false; };
+  }, [user]);
 
   useEffect(() => {
     let active = true;
@@ -233,6 +257,29 @@ function BookingPage() {
   const update = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
     setError("");
+  };
+
+  const handleFetchLiveAddress = async () => {
+    if (locatingAddress) return;
+    setLocatingAddress(true);
+    setError("");
+    try {
+      const details = await fetchCurrentAddressDetails();
+      setForm((current) => ({
+        ...current,
+        address: details.address || current.address,
+        city: details.city || current.city,
+        state: details.state || current.state,
+        pinCode: details.pinCode || current.pinCode,
+      }));
+      toast.success("Live address details filled.");
+    } catch (locError) {
+      const message = locError.message || "Could not fetch your live location.";
+      toast.error(message);
+      setError(message);
+    } finally {
+      setLocatingAddress(false);
+    }
   };
 
   const validateStep = () => {
@@ -500,7 +547,35 @@ function BookingPage() {
                 <label className={labelClass}>Mobile number<input className={fieldClass} type="tel" autoComplete="tel" value={form.phone} onChange={(event) => update("phone", event.target.value)} placeholder="+91 98765 43210" required /></label>
                 <label className={labelClass}>Email address<input className={fieldClass} type="email" autoComplete="email" value={form.email} onChange={(event) => update("email", event.target.value)} required /></label>
                 <label className={labelClass}>Driving licence number<input className={fieldClass} value={form.licenseNumber} onChange={(event) => update("licenseNumber", event.target.value)} required /></label>
-                <label className={`${labelClass} sm:col-span-2`}>Address<input className={fieldClass} autoComplete="street-address" value={form.address} onChange={(event) => update("address", event.target.value)} required /></label>
+                <div className="sm:col-span-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <label htmlFor="booking-address" className="text-sm font-semibold text-slate-700">
+                      Address
+                    </label>
+                    <button
+                      type="button"
+                      disabled={locatingAddress}
+                      onClick={() => void handleFetchLiveAddress()}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800 transition hover:bg-amber-100 disabled:opacity-60"
+                    >
+                      {locatingAddress ? (
+                        <LoaderCircle size={13} className="animate-spin" />
+                      ) : (
+                        <LocateFixed size={13} />
+                      )}
+                      {locatingAddress ? "Fetching live location…" : "Use live location"}
+                    </button>
+                  </div>
+                  <input
+                    id="booking-address"
+                    className={fieldClass}
+                    autoComplete="street-address"
+                    value={form.address}
+                    onChange={(event) => update("address", event.target.value)}
+                    placeholder="Street, area, landmark"
+                    required
+                  />
+                </div>
                 <label className={labelClass}>City<input className={fieldClass} autoComplete="address-level2" value={form.city} onChange={(event) => update("city", event.target.value)} required /></label>
                 <label className={labelClass}>State<input className={fieldClass} autoComplete="address-level1" value={form.state} onChange={(event) => update("state", event.target.value)} required /></label>
                 <label className={labelClass}>PIN code<input className={fieldClass} inputMode="numeric" maxLength={6} value={form.pinCode} onChange={(event) => update("pinCode", event.target.value.replace(/\D/g, "").slice(0, 6))} required /></label>
