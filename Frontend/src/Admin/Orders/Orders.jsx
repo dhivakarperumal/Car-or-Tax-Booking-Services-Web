@@ -946,13 +946,24 @@ const Orders = ({ statusFilter = "All" }) => {
                         </td>
 
                         <td className="whitespace-nowrap px-5 py-4 text-right align-top">
-                          <Link
-                            to={`/admin/orders/${booking.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#004D40] shadow-xs transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
-                          >
-                            <Eye size={14} />
-                            Details
-                          </Link>
+                          <div className="flex items-center justify-end gap-2">
+                            <Link
+                              to={`/admin/orders/${booking.id}`}
+                              state={{ autoPrint: true }}
+                              aria-label={`Print booking ${formatBookingId(booking)}`}
+                              title="Print booking"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#004D40] shadow-xs transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                            >
+                              <Printer size={15} />
+                            </Link>
+                            <Link
+                              to={`/admin/orders/${booking.id}`}
+                              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#004D40] shadow-xs transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                            >
+                              <Eye size={14} />
+                              Details
+                            </Link>
+                          </div>
                         </td>
                       </tr>
                     );

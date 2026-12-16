@@ -78,12 +78,30 @@ function normalizeAdminStatusFilter(status) {
   return value;
 }
 
+function getImageUrl(image) {
+  if (typeof image === "string") return image.trim();
+  return image && typeof image.url === "string" ? image.url.trim() : "";
+}
+
+function getFirstVehicleImage(images) {
+  if (!Array.isArray(images)) return "";
+  const mainImage = images.find((image) => image && typeof image === "object" && image.isMain);
+  return getImageUrl(mainImage) || images.map(getImageUrl).find(Boolean) || "";
+}
+
 function getVehiclePreviewImage(vehicleData) {
   if (!vehicleData || typeof vehicleData !== "object") return "";
-  if (typeof vehicleData.image === "string" && vehicleData.image.trim()) return vehicleData.image.trim();
-  if (Array.isArray(vehicleData.images) && vehicleData.images[0]) return vehicleData.images[0];
-  if (Array.isArray(vehicleData.variants) && vehicleData.variants[0]?.images?.[0]) {
-    return vehicleData.variants[0].images[0];
+  const directImage = getImageUrl(vehicleData.image);
+  if (directImage) return directImage;
+
+  const image = getFirstVehicleImage(vehicleData.images);
+  if (image) return image;
+
+  if (Array.isArray(vehicleData.variants)) {
+    for (const variant of vehicleData.variants) {
+      const variantImage = getImageUrl(variant?.image) || getFirstVehicleImage(variant?.images);
+      if (variantImage) return variantImage;
+    }
   }
   return "";
 }
@@ -105,7 +123,7 @@ function mapBookingRowToAdminOrder(row) {
   const vehicleName = vehicle.name
     || [vehicle.brand || vehicleData.brand, vehicle.model || vehicleData.model].filter(Boolean).join(" ")
     || "Booked Vehicle";
-  const vehicleImage = vehicle.image || getVehiclePreviewImage(vehicleData);
+  const vehicleImage = getImageUrl(vehicle.image) || getVehiclePreviewImage(vehicleData);
   const mappedStatus = row.status === "cancelled"
     ? "Cancelled"
     : (publicData.adminStatus || "Order Placed");

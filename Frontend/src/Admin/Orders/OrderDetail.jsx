@@ -223,6 +223,7 @@ const OrderDetail = () => {
       <p><strong>Pickup:</strong> ${booking.pickup_location || "—"} (${formatDateTime(booking.pickup_at)})</p>
       <p><strong>Drop:</strong> ${booking.drop_location || "—"} (${formatDateTime(booking.return_at)})</p>
       <p><strong>Mode:</strong> ${booking.drive_mode === "with_driver" ? "With Driver" : "Self Drive"} · ${booking.trip_type === "one_way" ? "One Way" : "Round Trip"}</p>
+      ${(booking.travel_distance || booking.passengers !== null || booking.luggage !== null) ? `<p><strong>Trip Load:</strong> ${booking.travel_distance ? `${booking.travel_distance} km` : "—"} · ${booking.passengers ?? 1} passenger(s) · ${booking.luggage ?? 0} luggage</p>` : ""}
       <p><strong>Status:</strong> <span class="badge">${STATUS_DISPLAY[booking.status] || booking.status}</span></p>
     </div>
   </div>
@@ -344,43 +345,74 @@ const OrderDetail = () => {
   const vehicleImage = booking.vehicle?.image ? resolveMediaUrl(booking.vehicle.image) : "";
 
   return (
-    <div className="space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Header Bar */}
-      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8E5] bg-white p-5 shadow-xs sm:flex-row sm:items-center">
-        <div className="flex items-center gap-4">
+    <div className="mx-auto max-w-[1480px] space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Dark-Emerald Booking Header Banner */}
+      <header className="flex flex-col justify-between gap-5 rounded-2xl border border-[#E2E8E5] bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] p-6 text-white shadow-sm lg:flex-row lg:items-center">
+        <div className="flex items-start gap-4">
           <Link
-            to="/admin/orders/new"
-            className="rounded-xl border border-slate-200 p-2.5 text-slate-500 transition hover:border-[#004D40] hover:text-[#004D40]"
-            aria-label="Back to bookings"
+            to="/admin/orders/all"
+            className="mt-0.5 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/20"
+            aria-label="Back to all bookings"
+            title="Back to All Bookings"
           >
             <ArrowLeft size={18} />
           </Link>
-          <div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-black text-slate-800">{formatBookingId(booking)}</h1>
+
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
+              Booking Dispatch Record
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-black tracking-tight text-white">
+                {formatBookingId(booking)}
+              </h1>
               <span
-                className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${getStatusBadgeClasses(
+                className={`rounded-full border px-3 py-1 text-xs font-extrabold shadow-xs ${getStatusBadgeClasses(
                   booking.status,
                 )}`}
               >
                 {STATUS_DISPLAY[booking.status] || booking.status}
               </span>
             </div>
-            <p className="mt-1 text-xs text-slate-500">
-              Booked on {formatDateTime(booking.created_at)}
-            </p>
+
+            <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-emerald-100/85">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-white/95">
+                <User size={13} className="text-[#F5C45E]" />
+                {booking.customer_name || "Guest Customer"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CarFront size={13} className="text-[#F5C45E]" />
+                {booking.vehicle?.name || "Booked Vehicle"}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CalendarDays size={13} className="text-[#F5C45E]" />
+                Booked {formatDateTime(booking.created_at)}
+              </span>
+              <span className="inline-flex items-center gap-1 rounded-md bg-white/10 px-2 py-0.5 font-bold text-[#F5C45E]">
+                Total: {formatMoney(booking.total_amount)}
+              </span>
+            </div>
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={handlePrint}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#004D40] px-4 py-2.5 text-xs font-extrabold text-white shadow-xs transition hover:bg-[#002F28]"
-        >
-          <Printer size={15} />
-          Print Booking Invoice
-        </button>
-      </div>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/admin/orders/all"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+          >
+            <ArrowLeft size={14} />
+            All Bookings
+          </Link>
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#D4A017] px-4 py-2.5 text-xs font-extrabold text-[#002F28] shadow-sm transition hover:bg-[#F5C45E]"
+          >
+            <Printer size={15} />
+            Print Booking Invoice
+          </button>
+        </div>
+      </header>
 
       {/* Main Content Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
