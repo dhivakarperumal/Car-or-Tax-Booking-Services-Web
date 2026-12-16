@@ -5,6 +5,7 @@ import {
   BadgeCheck,
   CarFront,
   Edit2,
+  Eye,
   Plus,
   RefreshCw,
   Search,
@@ -258,12 +259,15 @@ function DriversAdmin() {
                   return (
                     <tr key={driver.id} className="hover:bg-[#F8FAF9]">
                       <td className="px-5 py-4">
-                        <div className="flex items-center gap-3">
+                        <Link
+                          to={`/admin/drivers/view/${driver.id}`}
+                          className="group flex items-center gap-3"
+                        >
                           {portraitSrc ? (
                             <img
                               src={portraitSrc}
                               alt={driver.name}
-                              className="h-11 w-11 rounded-xl border border-slate-200 object-cover object-top"
+                              className="h-11 w-11 rounded-xl border border-slate-200 object-cover object-top transition group-hover:scale-105"
                             />
                           ) : (
                             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-xs font-extrabold text-[#004D40]">
@@ -271,16 +275,18 @@ function DriversAdmin() {
                             </div>
                           )}
                           <div>
-                            <p className="text-sm font-bold text-slate-800">{driver.name}</p>
+                            <p className="text-sm font-bold text-slate-800 transition group-hover:text-[#004D40]">
+                              {driver.name}
+                            </p>
                             <div className="flex items-center gap-2 text-xs">
                               <span className="font-bold text-[#0F766E]">{driver.driverCode}</span>
-                              <span className="inline-flex items-center gap-0.5 text-amber-700 font-bold">
+                              <span className="inline-flex items-center gap-0.5 font-bold text-amber-700">
                                 <Star size={11} className="fill-[#D4A017] text-[#D4A017]" />
                                 {Number(driver.rating || 4.8).toFixed(1)}
                               </span>
                             </div>
                           </div>
-                        </div>
+                        </Link>
                       </td>
                       <td className="px-4 py-4 text-sm">
                         <p className="font-semibold text-slate-700">{driver.designation}</p>
@@ -313,6 +319,13 @@ function DriversAdmin() {
                       </td>
                       <td className="px-5 py-4 text-right">
                         <div className="inline-flex items-center gap-2">
+                          <Link
+                            to={`/admin/drivers/view/${driver.id}`}
+                            className="inline-flex items-center gap-1 rounded-lg border border-[#004D40]/20 bg-[#F8FAF9] px-2.5 py-1.5 text-xs font-bold text-[#004D40] transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                          >
+                            <Eye size={13} />
+                            View
+                          </Link>
                           <Link
                             to={`/admin/drivers/add/${driver.id}`}
                             aria-label={`Edit ${driver.name}`}
