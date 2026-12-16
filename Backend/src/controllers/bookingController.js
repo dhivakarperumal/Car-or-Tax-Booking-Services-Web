@@ -163,6 +163,7 @@ function mapBookingRowToAdminOrder(row) {
     payment_notes: publicData.paymentNotes || "",
     paid_at: publicData.paidAt || null,
     status: mappedStatus,
+    driver_id: publicData.driverId || null,
     driver_name: publicData.driverName || "",
     driver_phone: publicData.driverPhone || "",
     vehicle_number: publicData.vehicleNumber || vehicleData.registration_number || "",
@@ -379,6 +380,26 @@ async function checkAvailability(connection, vehicleId, pickupAt, returnAt) {
   return rows.length === 0;
 }
 
+async function syncDriverAvailability(pool, { driverId, driverName, availability }) {
+  try {
+    if (Number.isInteger(driverId) && driverId > 0) {
+      await pool.execute("UPDATE drivers SET availability = ? WHERE id = ?", [
+        availability,
+        driverId,
+      ]);
+      return;
+    }
+    if (driverName) {
+      await pool.execute("UPDATE drivers SET availability = ? WHERE LOWER(name) = LOWER(?)", [
+        availability,
+        driverName,
+      ]);
+    }
+  } catch (error) {
+    console.warn("Could not sync driver availability:", error.message);
+  }
+}
+
 function createBookingController(pool) {
   return {
     async listAdmin(request, response, next) {
@@ -439,6 +460,7 @@ function createBookingController(pool) {
         return response.status(400).json({ message: "Choose a valid booking status." });
       }
 
+      const driverId = request.body?.driver_id ? Number(request.body.driver_id) : null;
       const driverName = cleanText(request.body?.driver_name ?? request.body?.courier_name, 120);
       const driverPhone = cleanText(request.body?.driver_phone, 32);
       const vehicleNumber = cleanText(request.body?.vehicle_number ?? request.body?.tracking_number, 64);
@@ -480,15 +502,21 @@ function createBookingController(pool) {
           updatedAt: nowIso,
         };
 
+        if (Number.isInteger(driverId) && driverId > 0) updatedData.driverId = driverId;
         if (driverName) updatedData.driverName = driverName;
         if (driverPhone) updatedData.driverPhone = driverPhone;
         if (vehicleNumber) updatedData.vehicleNumber = vehicleNumber;
-        if (
+        const isDispatchStatus =
           nextStatus === "Driver Assigned"
           || nextStatus === "Trip in Progress"
           || nextStatus === "Delivery"
-          || nextStatus === "Shipped"
-        ) {
+          || nextStatus === "Shipped";
+        const isReleaseStatus =
+          nextStatus === "Completed"
+          || nextStatus === "Delivered"
+          || nextStatus === "Cancelled";
+
+        if (isDispatchStatus) {
           updatedData.dispatchedAt = existingData.dispatchedAt || nowIso;
         }
         if (nextStatus === "Cancelled") {
@@ -504,6 +532,32 @@ function createBookingController(pool) {
           "UPDATE bookings SET status = ?, data = ? WHERE id = ?",
           [sqlStatus, JSON.stringify(updatedData), rows[0].id],
         );
+
+        if (isDispatchStatus) {
+          const prevDriverId = existingData.driverId ? Number(existingData.driverId) : null;
+          const prevDriverName = cleanText(existingData.driverName, 120);
+          const changedDriver =
+            (prevDriverId && driverId && prevDriverId !== driverId) ||
+            (prevDriverName && driverName && prevDriverName.toLowerCase() !== driverName.toLowerCase());
+          if (changedDriver) {
+            await syncDriverAvailability(pool, {
+              driverId: prevDriverId,
+              driverName: prevDriverName,
+              availability: "Available",
+            });
+          }
+          await syncDriverAvailability(pool, {
+            driverId,
+            driverName,
+            availability: "On Trip",
+          });
+        } else if (isReleaseStatus) {
+          await syncDriverAvailability(pool, {
+            driverId: existingData.driverId ? Number(existingData.driverId) : driverId,
+            driverName: existingData.driverName || driverName,
+            availability: "Available",
+          });
+        }
 
         const [updatedRows] = await pool.execute(
           `SELECT b.*, v.data AS vehicle_data

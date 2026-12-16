@@ -126,10 +126,12 @@ const Orders = ({ statusFilter = "All" }) => {
 
   const [showModal, setShowModal] = useState(false);
   const [modalSubmitting, setModalSubmitting] = useState(false);
+  const [drivers, setDrivers] = useState([]);
   const [modalData, setModalData] = useState({
     bookingId: null,
     bookingCode: "",
     status: "",
+    driverId: "",
     driverName: "",
     driverPhone: "",
     vehicleNumber: "",
@@ -173,6 +175,29 @@ const Orders = ({ statusFilter = "All" }) => {
     },
     [ordersCache, setOrdersCache],
   );
+
+  const loadDrivers = useCallback(async () => {
+    try {
+      const { data } = await api.get("/drivers");
+      setDrivers(Array.isArray(data) ? data : []);
+    } catch (error) {
+      console.error("Could not load drivers:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    api.get("/drivers")
+      .then(({ data }) => {
+        if (active) setDrivers(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        console.error("Could not load drivers:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -219,7 +244,7 @@ const Orders = ({ statusFilter = "All" }) => {
       toast.success(`Booking updated to ${STATUS_DISPLAY[updatePayload.status] || updatePayload.status}`);
       invalidateCache("orders");
       invalidateCache("dashboard");
-      await loadBookings(activeStatus, true);
+      await Promise.all([loadBookings(activeStatus, true), loadDrivers()]);
       setShowModal(false);
     } catch (error) {
       console.error("Could not update booking status:", error);
@@ -231,12 +256,20 @@ const Orders = ({ statusFilter = "All" }) => {
 
   const handleQuickStatusChange = (booking, nextStatus) => {
     if (nextStatus === "Driver Assigned" || nextStatus === "Trip in Progress") {
+      void loadDrivers();
+      const matchedDriver = drivers.find(
+        (d) =>
+          (booking.driver_id && Number(d.id) === Number(booking.driver_id)) ||
+          (booking.driver_name &&
+            d.name?.trim().toLowerCase() === booking.driver_name.trim().toLowerCase()),
+      );
       setModalData({
         bookingId: booking.id,
         bookingCode: formatBookingId(booking),
         status: nextStatus,
+        driverId: matchedDriver ? String(matchedDriver.id) : (booking.driver_id ? String(booking.driver_id) : ""),
         driverName: booking.driver_name || "",
-        driverPhone: booking.driver_phone || "",
+        driverPhone: booking.driver_phone || matchedDriver?.phone || "",
         vehicleNumber: booking.vehicle_number || booking.vehicle?.registration_number || "",
         reason: "",
       });
@@ -249,6 +282,7 @@ const Orders = ({ statusFilter = "All" }) => {
         bookingId: booking.id,
         bookingCode: formatBookingId(booking),
         status: "Cancelled",
+        driverId: "",
         driverName: "",
         driverPhone: "",
         vehicleNumber: "",
@@ -260,6 +294,30 @@ const Orders = ({ statusFilter = "All" }) => {
 
     void performStatusUpdate(booking.id, { status: nextStatus });
   };
+
+  const selectableDrivers = useMemo(() => {
+    const busyIds = new Set();
+    const busyNames = new Set();
+    for (const item of allBookings) {
+      if (item.id === modalData.bookingId) continue;
+      if (!isActiveRideStatus(item.status)) continue;
+      if (item.driver_id) busyIds.add(Number(item.driver_id));
+      if (item.driver_name) busyNames.add(item.driver_name.trim().toLowerCase());
+    }
+
+    return drivers.filter((driver) => {
+      const isCurrentDriver =
+        (modalData.driverId && Number(driver.id) === Number(modalData.driverId)) ||
+        (modalData.driverName &&
+          driver.name?.trim().toLowerCase() === modalData.driverName.trim().toLowerCase());
+      if (isCurrentDriver) return true;
+      if (driver.status !== "Active") return false;
+      if (driver.availability && driver.availability !== "Available") return false;
+      if (busyIds.has(Number(driver.id))) return false;
+      if (driver.name && busyNames.has(driver.name.trim().toLowerCase())) return false;
+      return true;
+    });
+  }, [allBookings, drivers, modalData.bookingId, modalData.driverId, modalData.driverName]);
 
   const handleModalSubmit = (event) => {
     event.preventDefault();
@@ -278,12 +336,13 @@ const Orders = ({ statusFilter = "All" }) => {
     }
 
     if (!modalData.driverName.trim() || !modalData.vehicleNumber.trim()) {
-      toast.error("Enter the assigned driver name and vehicle registration number.");
+      toast.error("Select an available driver and enter the vehicle registration number.");
       return;
     }
 
     void performStatusUpdate(modalData.bookingId, {
       status: modalData.status,
+      driver_id: modalData.driverId ? Number(modalData.driverId) : undefined,
       driver_name: modalData.driverName.trim(),
       driver_phone: modalData.driverPhone.trim(),
       vehicle_number: modalData.vehicleNumber.trim(),
@@ -890,19 +949,50 @@ const Orders = ({ statusFilter = "All" }) => {
                 ) : (
                   <>
                     <div>
-                      <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">
-                        Assigned Driver / Handler Name
+                      <label
+                        htmlFor="assign-driver-select"
+                        className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500"
+                      >
+                        Select Available Driver
                       </label>
-                      <input
+                      <select
+                        id="assign-driver-select"
                         required
-                        type="text"
-                        value={modalData.driverName}
-                        onChange={(event) =>
-                          setModalData((prev) => ({ ...prev, driverName: event.target.value }))
-                        }
-                        placeholder="e.g. Karthik Sundaram"
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
-                      />
+                        value={modalData.driverId || ""}
+                        onChange={(event) => {
+                          const selectedId = event.target.value;
+                          const chosen = selectableDrivers.find(
+                            (d) => String(d.id) === selectedId,
+                          );
+                          setModalData((prev) => ({
+                            ...prev,
+                            driverId: selectedId,
+                            driverName: chosen?.name || "",
+                            driverPhone: chosen?.phone || "",
+                          }));
+                        }}
+                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
+                      >
+                        <option value="">
+                          {selectableDrivers.length === 0
+                            ? "No available drivers right now"
+                            : "Choose an available driver..."}
+                        </option>
+                        {selectableDrivers.map((driver) => (
+                          <option key={driver.id} value={String(driver.id)}>
+                            {driver.name} ({driver.driverCode || `DRV-${driver.id}`})
+                            {driver.phone ? ` · ${driver.phone}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                      {selectableDrivers.length === 0 && (
+                        <p className="mt-1.5 text-[11px] font-semibold text-amber-700">
+                          All active drivers are currently assigned or unavailable.{" "}
+                          <Link to="/admin/drivers" className="underline text-[#004D40]">
+                            Manage drivers
+                          </Link>
+                        </p>
+                      )}
                     </div>
                     <div>
                       <label className="mb-1.5 block text-xs font-bold uppercase tracking-wider text-slate-500">

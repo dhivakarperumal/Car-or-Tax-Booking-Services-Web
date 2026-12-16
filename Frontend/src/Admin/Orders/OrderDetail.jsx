@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import {
@@ -95,21 +95,39 @@ const OrderDetail = () => {
   const [updating, setUpdating] = useState(false);
 
   const [selectedStatus, setSelectedStatus] = useState("");
+  const [driverId, setDriverId] = useState("");
   const [driverName, setDriverName] = useState("");
   const [driverPhone, setDriverPhone] = useState("");
   const [vehicleNumber, setVehicleNumber] = useState("");
   const [cancellationReason, setCancellationReason] = useState("");
+  const [drivers, setDrivers] = useState([]);
+  const [allBookings, setAllBookings] = useState([]);
 
   useEffect(() => {
     let active = true;
 
-    api.get(`/orders/${id}`)
-      .then(({ data }) => {
+    Promise.all([
+      api.get(`/orders/${id}`),
+      api.get("/drivers").catch(() => ({ data: [] })),
+      api.get("/orders", { params: { status: "All" } }).catch(() => ({ data: [] })),
+    ])
+      .then(([detailRes, driversRes, ordersRes]) => {
         if (!active) return;
+        const data = detailRes.data;
+        const driverList = Array.isArray(driversRes.data) ? driversRes.data : [];
+        const matched = driverList.find(
+          (d) =>
+            (data.driver_id && Number(d.id) === Number(data.driver_id)) ||
+            (data.driver_name &&
+              d.name?.trim().toLowerCase() === data.driver_name.trim().toLowerCase()),
+        );
         setBooking(data);
+        setDrivers(driverList);
+        setAllBookings(Array.isArray(ordersRes.data) ? ordersRes.data : []);
         setSelectedStatus(data.status || "Order Placed");
+        setDriverId(matched ? String(matched.id) : (data.driver_id ? String(data.driver_id) : ""));
         setDriverName(data.driver_name || "");
-        setDriverPhone(data.driver_phone || "");
+        setDriverPhone(data.driver_phone || matched?.phone || "");
         setVehicleNumber(data.vehicle_number || data.vehicle?.registration_number || "");
         setCancellationReason(data.cancellation_reason || "");
       })
@@ -127,6 +145,31 @@ const OrderDetail = () => {
       active = false;
     };
   }, [id]);
+
+  const selectableDrivers = useMemo(() => {
+    const busyIds = new Set();
+    const busyNames = new Set();
+    const activeStatuses = new Set(["Driver Assigned", "Trip in Progress", "Delivery", "Shipped"]);
+    for (const item of allBookings) {
+      if (String(item.id) === String(booking?.id || id)) continue;
+      if (!activeStatuses.has(item.status)) continue;
+      if (item.driver_id) busyIds.add(Number(item.driver_id));
+      if (item.driver_name) busyNames.add(item.driver_name.trim().toLowerCase());
+    }
+
+    return drivers.filter((driver) => {
+      const isCurrentDriver =
+        (driverId && Number(driver.id) === Number(driverId)) ||
+        (booking?.driver_name &&
+          driver.name?.trim().toLowerCase() === booking.driver_name.trim().toLowerCase());
+      if (isCurrentDriver) return true;
+      if (driver.status !== "Active") return false;
+      if (driver.availability && driver.availability !== "Available") return false;
+      if (busyIds.has(Number(driver.id))) return false;
+      if (driver.name && busyNames.has(driver.name.trim().toLowerCase())) return false;
+      return true;
+    });
+  }, [allBookings, booking, driverId, drivers, id]);
 
   const handlePrint = useCallback(() => {
     if (!booking) return;
@@ -243,6 +286,7 @@ const OrderDetail = () => {
     try {
       const payload = {
         status: selectedStatus,
+        driver_id: driverId ? Number(driverId) : undefined,
         driver_name: driverName.trim(),
         driver_phone: driverPhone.trim(),
         vehicle_number: vehicleNumber.trim(),
@@ -250,6 +294,12 @@ const OrderDetail = () => {
       };
       const { data } = await api.put(`/orders/${id}/status`, payload);
       setBooking(data);
+      const [driversRes, ordersRes] = await Promise.all([
+        api.get("/drivers").catch(() => null),
+        api.get("/orders", { params: { status: "All" } }).catch(() => null),
+      ]);
+      if (Array.isArray(driversRes?.data)) setDrivers(driversRes.data);
+      if (Array.isArray(ordersRes?.data)) setAllBookings(ordersRes.data);
       invalidateCache("orders");
       invalidateCache("dashboard");
       toast.success(`Booking status updated to ${STATUS_DISPLAY[selectedStatus] || selectedStatus}.`);
@@ -559,16 +609,38 @@ const OrderDetail = () => {
               ) : (
                 <>
                   <div>
-                    <label className="mb-1.5 block text-xs font-bold text-slate-600">
-                      Assigned Driver / Coordinator
+                    <label
+                      htmlFor="detail-driver-select"
+                      className="mb-1.5 block text-xs font-bold text-slate-600"
+                    >
+                      Select Available Driver
                     </label>
-                    <input
-                      type="text"
-                      value={driverName}
-                      onChange={(event) => setDriverName(event.target.value)}
-                      placeholder="Driver full name"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
-                    />
+                    <select
+                      id="detail-driver-select"
+                      value={driverId || ""}
+                      onChange={(event) => {
+                        const selectedId = event.target.value;
+                        const chosen = selectableDrivers.find(
+                          (d) => String(d.id) === selectedId,
+                        );
+                        setDriverId(selectedId);
+                        setDriverName(chosen?.name || "");
+                        setDriverPhone(chosen?.phone || "");
+                      }}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
+                    >
+                      <option value="">
+                        {selectableDrivers.length === 0
+                          ? "No available drivers right now"
+                          : "Choose an available driver..."}
+                      </option>
+                      {selectableDrivers.map((driver) => (
+                        <option key={driver.id} value={String(driver.id)}>
+                          {driver.name} ({driver.driverCode || `DRV-${driver.id}`})
+                          {driver.phone ? ` · ${driver.phone}` : ""}
+                        </option>
+                      ))}
+                    </select>
                   </div>
                   <div>
                     <label className="mb-1.5 block text-xs font-bold text-slate-600">
