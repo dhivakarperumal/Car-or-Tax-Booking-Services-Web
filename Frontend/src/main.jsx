@@ -42,6 +42,7 @@ const VideoManagement = React.lazy(() => import("./Admin/Banners/VideoManagement
 const Reviews = React.lazy(() => import("./Admin/Reviews/Reviews.jsx"));
 const DriversAdmin = React.lazy(() => import("./Admin/Drivers/DriversAdmin.jsx"));
 const AddDriver = React.lazy(() => import("./Admin/Drivers/AddDriver.jsx"));
+const DriverAssigned = React.lazy(() => import("./Admin/Drivers/DriverAssigned.jsx"));
 const Expenses = React.lazy(() => import("./Admin/Expenses/Expenses.jsx"));
 const FundManagement = React.lazy(() => import("./Admin/Funds/FundManagement.jsx"));
 const Reports = React.lazy(() => import("./Admin/Reports/Reports.jsx"));
@@ -114,6 +115,7 @@ const router = createBrowserRouter([
       { path: "videos", element: <VideoManagement /> },
       { path: "reviews", element: <Reviews /> },
       { path: "drivers", element: <DriversAdmin /> },
+      { path: "drivers/assigned", element: <DriverAssigned /> },
       { path: "drivers/add/:id?", element: <AddDriver /> },
       { path: "expenses", element: <Expenses /> },
       { path: "funds", element: <FundManagement /> },

@@ -23,6 +23,7 @@ import {
   Receipt,
   Wallet,
   Settings,
+  UserCheck,
   LogOut,
   ExternalLink,
 } from "lucide-react";
@@ -67,6 +68,7 @@ const navSections = [
         icon: Users,
         children: [
           { path: "/admin/drivers", label: "All Drivers", icon: List, exact: true },
+          { path: "/admin/drivers/assigned", label: "Driver Assigned", icon: UserCheck },
           { path: "/admin/drivers/add", label: "Add New Driver", icon: PlusCircle },
         ],
       },
