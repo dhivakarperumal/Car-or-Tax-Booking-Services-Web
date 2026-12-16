@@ -11,6 +11,9 @@ const CODE_TYPES = [
   { key: "category", label: "Category", hint: "Vehicle segments" },
   { key: "driver", label: "Driver", hint: "Chauffeurs & staff" },
   { key: "expense", label: "Expense / Billing", hint: "Operating costs & invoices" },
+  { key: "banner", label: "Banner", hint: "Promotional banners" },
+  { key: "video", label: "Video", hint: "Fleet and promotional videos" },
+  { key: "review", label: "Review", hint: "Customer feedback" },
 ];
 
 function getSettingsPayload(settings) {

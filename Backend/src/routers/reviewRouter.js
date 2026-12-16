@@ -1,8 +1,29 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const { generateRecordCode } = require("../modules/recordCodes");
 
 const REVIEW_STATUSES = new Set(["Pending", "Published", "Flagged"]);
 const PUBLIC_LIMIT = 6;
+
+async function insertReviewWithCode(pool, query, values) {
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const ReviewId = await generateRecordCode(connection, "review");
+    const [result] = await connection.execute(query, [ReviewId, ...values]);
+    await connection.commit();
+    return { id: result.insertId, ReviewId };
+  } catch (error) {
+    try {
+      await connection.rollback();
+    } catch (rollbackError) {
+      console.error("Failed to roll back review creation:", rollbackError);
+    }
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
 
 function requireAuthentication(request, response, next) {
   const authorization = request.get("authorization") || "";
@@ -82,7 +103,7 @@ function createReviewRouter(pool) {
         "SELECT COUNT(*) AS total FROM reviews WHERE status = 'Published'",
       );
       const [reviews] = await pool.execute(
-        `SELECT r.id, r.rating, r.title, r.content, r.created_at,
+        `SELECT r.id, r.ReviewId, r.rating, r.title, r.content, r.created_at,
           COALESCE(u.username, r.customer_name, 'DriveNow Rider') AS user_name,
           u.profile_image,
           COALESCE(NULLIF(${locationSql}, ''), r.customer_location, '') AS user_location,
@@ -125,7 +146,7 @@ function createReviewRouter(pool) {
   router.get("/mine", requireAuthentication, async (request, response, next) => {
     try {
       const [reviews] = await pool.execute(
-        `SELECT r.id, r.booking_id, r.rating, r.title, r.content, r.status, r.created_at,
+        `SELECT r.id, r.ReviewId, r.booking_id, r.rating, r.title, r.content, r.status, r.created_at,
           ${vehicleNameSql} AS vehicle_name
          FROM reviews r JOIN bookings b ON b.booking_id = r.booking_id
          WHERE r.user_id = ? ORDER BY r.created_at DESC, r.id DESC`,
@@ -172,15 +193,26 @@ function createReviewRouter(pool) {
     if (status) { conditions.push("r.status = ?"); values.push(status); }
     if (rating !== null) { conditions.push("r.rating = ?"); values.push(rating); }
     if (search) {
-      conditions.push("(COALESCE(u.username, r.customer_name, '') LIKE ? OR r.title LIKE ? OR r.content LIKE ? OR COALESCE(b.booking_id, r.vehicle_name, '') LIKE ?)");
+      conditions.push(`(
+        r.ReviewId LIKE ?
+        OR COALESCE(r.booking_id, '') LIKE ?
+        OR COALESCE(JSON_UNQUOTE(JSON_EXTRACT(b.data, '$.bookingCode')), '') LIKE ?
+        OR COALESCE(u.username, r.customer_name, '') LIKE ?
+        OR COALESCE(u.email, r.customer_email, '') LIKE ?
+        OR r.title LIKE ?
+        OR r.content LIKE ?
+        OR COALESCE(NULLIF(r.vehicle_name, ''), ${vehicleNameSql}) LIKE ?
+      )`);
       const term = `%${search}%`;
-      values.push(term, term, term, term);
+      values.push(term, term, term, term, term, term, term, term);
     }
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
 
     try {
       const [reviews] = await pool.execute(
-        `SELECT r.id, r.booking_id, r.rating, r.title, r.content, r.content AS comment,
+        `SELECT r.id, r.ReviewId, r.booking_id,
+          COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(b.data, '$.bookingCode')), ''), r.booking_id) AS booking_code,
+          r.rating, r.title, r.content, r.content AS comment,
           r.status, r.admin_reply, r.created_at, r.updated_at,
           r.user_id,
           COALESCE(u.username, r.customer_name, 'DriveNow Rider') AS user_name,
@@ -206,16 +238,20 @@ function createReviewRouter(pool) {
       );
       const [[summary]] = await pool.execute(
         `SELECT COUNT(*) AS total_reviews, COALESCE(AVG(rating), 0) AS average_rating,
-          SUM(status = 'Pending') AS pending_count
+          SUM(status = 'Pending') AS pending_count,
+          SUM(status = 'Published') AS published_count,
+          SUM(status = 'Flagged') AS flagged_count
          FROM reviews`,
       );
       const total = Number(count.total);
       return response.json({
         reviews,
         stats: {
-          total_reviews: Number(summary.total_reviews),
-          average_rating: Number(Number(summary.average_rating).toFixed(1)),
+          total_reviews: Number(summary.total_reviews) || 0,
+          average_rating: Number(Number(summary.average_rating || 0).toFixed(1)),
           pending_count: Number(summary.pending_count) || 0,
+          published_count: Number(summary.published_count) || 0,
+          flagged_count: Number(summary.flagged_count) || 0,
         },
         pagination: {
           page: pagination.page,
@@ -233,6 +269,7 @@ function createReviewRouter(pool) {
     try {
       const [bookings] = await pool.execute(
         `SELECT b.booking_id,
+          COALESCE(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(b.data, '$.bookingCode')), ''), b.booking_id) AS booking_code,
           COALESCE(u.username, JSON_UNQUOTE(JSON_EXTRACT(b.data, '$.fullName')), 'Guest Rider') AS customer_name,
           COALESCE(u.email, JSON_UNQUOTE(JSON_EXTRACT(b.data, '$.email')), '') AS customer_email,
           b.return_at, ${vehicleNameSql} AS vehicle_name
@@ -272,11 +309,11 @@ function createReviewRouter(pool) {
           ? JSON.parse(bookings[0].data)
           : (bookings[0].data || {});
 
-        await pool.execute(
+        const created = await insertReviewWithCode(pool,
           `INSERT INTO reviews (
-            booking_id, user_id, customer_name, customer_email, customer_location,
+            ReviewId, booking_id, user_id, customer_name, customer_email, customer_location,
             vehicle_name, rating, title, content, status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             bookingId,
             bookings[0].customer_user_id || null,
@@ -290,7 +327,7 @@ function createReviewRouter(pool) {
             requestedStatus,
           ],
         );
-        return response.status(201).json({ message: "Review added successfully." });
+        return response.status(201).json({ message: "Review added successfully.", ...created });
       }
 
       const customerName = typeof request.body?.customer_name === "string"
@@ -313,11 +350,11 @@ function createReviewRouter(pool) {
         return response.status(400).json({ message: "Select or enter the vehicle name." });
       }
 
-      await pool.execute(
+      const created = await insertReviewWithCode(pool,
         `INSERT INTO reviews (
-          booking_id, user_id, customer_name, customer_email, customer_location,
+          ReviewId, booking_id, user_id, customer_name, customer_email, customer_location,
           vehicle_name, rating, title, content, status
-        ) VALUES (NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ) VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           customerName,
           customerEmail || null,
@@ -329,7 +366,7 @@ function createReviewRouter(pool) {
           requestedStatus,
         ],
       );
-      return response.status(201).json({ message: "Customer review added successfully." });
+      return response.status(201).json({ message: "Customer review added successfully.", ...created });
     } catch (error) {
       if (error.code === "ER_DUP_ENTRY") {
         return response.status(409).json({ message: "This booking already has a review." });
@@ -354,12 +391,12 @@ function createReviewRouter(pool) {
       if (!bookings[0]) {
         return response.status(403).json({ message: "Only your completed bookings can be reviewed." });
       }
-      await pool.execute(
-        `INSERT INTO reviews (booking_id, user_id, rating, title, content)
-         VALUES (?, ?, ?, ?, ?)`,
+      const created = await insertReviewWithCode(pool,
+        `INSERT INTO reviews (ReviewId, booking_id, user_id, rating, title, content)
+         VALUES (?, ?, ?, ?, ?, ?)`,
         [bookingId, request.auth.user_id, review.rating, review.title, review.content],
       );
-      return response.status(201).json({ message: "Review submitted for moderation." });
+      return response.status(201).json({ message: "Review submitted for moderation.", ...created });
     } catch (error) {
       if (error.code === "ER_DUP_ENTRY") {
         return response.status(409).json({ message: "You have already reviewed this booking. Edit your existing review instead." });

@@ -9,7 +9,11 @@ import toast from "react-hot-toast";
 import api from "../../api";
 import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
-import { fetchCurrentAddressDetails } from "../../utils/geolocation";
+import {
+  calculateRouteDistanceKm,
+  fetchCurrentAddressDetails,
+  fetchCurrentLocationLabel,
+} from "../../utils/geolocation";
 import PageHeader from "../CommenComponents/PageHeader";
 
 const steps = ["Trip details", "Your details", "Options & payment", "Review"];
@@ -70,6 +74,12 @@ function BookingPage() {
   const [uploads, setUploads] = useState({});
   const [availability, setAvailability] = useState(null);
   const [locatingAddress, setLocatingAddress] = useState(false);
+  const [locatingPickup, setLocatingPickup] = useState(false);
+  const [distanceManualOverride, setDistanceManualOverride] = useState(
+    () => Boolean(searchParams.get("distance")),
+  );
+  const [distanceLookup, setDistanceLookup] = useState({ status: "idle", oneWayKm: null, method: "" });
+  const [distanceRefreshTick, setDistanceRefreshTick] = useState(0);
   const previewUrls = useRef({});
   const [form, setForm] = useState({
     vehicleId: searchParams.get("vehicle") || "",
@@ -213,6 +223,56 @@ function BookingPage() {
     };
   }, [availabilityKey, form.pickupDate, form.pickupTime, form.returnDate, form.returnTime, form.vehicleId, pickupIsInPast, rentalDays]);
 
+  const trimmedPickupLocation = form.pickupLocation.trim();
+  const trimmedDropLocation = form.dropLocation.trim();
+  const shouldAutoCalculateDistance = (
+    !distanceManualOverride &&
+    trimmedPickupLocation.length >= 2 &&
+    trimmedDropLocation.length >= 2
+  );
+
+  useEffect(() => {
+    if (!shouldAutoCalculateDistance) return undefined;
+
+    let active = true;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      setDistanceLookup((current) => ({ ...current, status: "calculating" }));
+      calculateRouteDistanceKm(trimmedPickupLocation, trimmedDropLocation, controller.signal)
+        .then((result) => {
+          if (!active) return;
+          if (!result) {
+            setDistanceLookup({ status: "not_found", oneWayKm: null, method: "" });
+            return;
+          }
+          const computedKm = form.tripType === "round_trip" ? result.oneWayKm * 2 : result.oneWayKm;
+          setForm((current) => ({ ...current, travelDistance: String(computedKm) }));
+          setDistanceLookup({
+            status: "calculated",
+            oneWayKm: result.oneWayKm,
+            method: result.method,
+          });
+        })
+        .catch((lookupError) => {
+          if (!active || lookupError?.name === "AbortError") return;
+          console.warn("Could not auto-calculate travel distance:", lookupError);
+          setDistanceLookup({ status: "error", oneWayKm: null, method: "" });
+        });
+    }, 650);
+
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [
+    distanceRefreshTick,
+    form.tripType,
+    shouldAutoCalculateDistance,
+    trimmedDropLocation,
+    trimmedPickupLocation,
+  ]);
+
   const amounts = useMemo(() => {
     const daily = Number(vehicle?.price_per_day) || 0;
     const base = daily * rentalDays;
@@ -261,6 +321,23 @@ function BookingPage() {
   const update = (key, value) => {
     setForm((current) => ({ ...current, [key]: value }));
     setError("");
+  };
+
+  const handleUsePickupGps = async () => {
+    if (locatingPickup) return;
+    setLocatingPickup(true);
+    setError("");
+    try {
+      const { label } = await fetchCurrentLocationLabel();
+      setDistanceManualOverride(false);
+      setDistanceLookup({ status: "idle", oneWayKm: null, method: "" });
+      setForm((current) => ({ ...current, pickupLocation: label }));
+      toast.success("Pickup location filled from GPS.");
+    } catch (locError) {
+      toast.error(locError.message || "Could not get your live location.");
+    } finally {
+      setLocatingPickup(false);
+    }
   };
 
   const handleFetchLiveAddress = async () => {
@@ -572,17 +649,103 @@ function BookingPage() {
                 </div>
               )}
               <div className="grid gap-4 sm:grid-cols-2">
-                <label className={labelClass}><span className="inline-flex items-center gap-2"><MapPin size={15} className="text-amber-600" /> Pickup location</span><input className={fieldClass} value={form.pickupLocation} onChange={(event) => update("pickupLocation", event.target.value)} placeholder="Where should we deliver?" required /></label>
-                <label className={labelClass}><span className="inline-flex items-center gap-2"><MapPin size={15} className="text-amber-600" /> Drop location</span><input className={fieldClass} value={form.dropLocation} onChange={(event) => update("dropLocation", event.target.value)} placeholder="Where will you return it?" required /></label>
+                <label className={labelClass}>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2"><MapPin size={15} className="text-amber-600" /> Pickup location</span>
+                    <button
+                      type="button"
+                      onClick={handleUsePickupGps}
+                      disabled={locatingPickup}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-amber-700 hover:text-amber-800 disabled:opacity-60"
+                    >
+                      {locatingPickup ? <LoaderCircle size={12} className="animate-spin" /> : <LocateFixed size={12} />}
+                      {locatingPickup ? "Locating..." : "Use GPS"}
+                    </button>
+                  </span>
+                  <input
+                    className={fieldClass}
+                    value={form.pickupLocation}
+                    onChange={(event) => {
+                      setDistanceManualOverride(false);
+                      setDistanceLookup({ status: "idle", oneWayKm: null, method: "" });
+                      update("pickupLocation", event.target.value);
+                    }}
+                    placeholder="City, area, or pickup point"
+                    required
+                  />
+                </label>
+                <label className={labelClass}>
+                  <span className="inline-flex items-center gap-2"><MapPin size={15} className="text-amber-600" /> Drop location</span>
+                  <input
+                    className={fieldClass}
+                    value={form.dropLocation}
+                    onChange={(event) => {
+                      setDistanceManualOverride(false);
+                      setDistanceLookup({ status: "idle", oneWayKm: null, method: "" });
+                      update("dropLocation", event.target.value);
+                    }}
+                    placeholder="City, area, or drop point"
+                    required
+                  />
+                </label>
                 <label className={labelClass}><span className="inline-flex items-center gap-2"><CalendarDays size={15} className="text-amber-600" /> Pickup date</span><input className={fieldClass} type="date" min={today()} value={form.pickupDate} onChange={(event) => { update("pickupDate", event.target.value); if (form.returnDate && event.target.value > form.returnDate) update("returnDate", ""); }} required /></label>
                 <label className={labelClass}><span className="inline-flex items-center gap-2"><Clock3 size={15} className="text-amber-600" /> Pickup time</span><input className={fieldClass} type="time" value={form.pickupTime} onChange={(event) => update("pickupTime", event.target.value)} required /></label>
                 <label className={labelClass}><span className="inline-flex items-center gap-2"><CalendarDays size={15} className="text-amber-600" /> Return date</span><input className={fieldClass} type="date" min={form.pickupDate || today()} value={form.returnDate} onChange={(event) => update("returnDate", event.target.value)} required /></label>
                 <label className={labelClass}><span className="inline-flex items-center gap-2"><Clock3 size={15} className="text-amber-600" /> Return time</span><input className={fieldClass} type="time" value={form.returnTime} onChange={(event) => update("returnTime", event.target.value)} required /></label>
-                <label className={`${labelClass} sm:col-span-2`}>Trip type<select className={fieldClass} value={form.tripType} onChange={(event) => update("tripType", event.target.value)}><option value="round_trip">Round trip</option><option value="one_way">One way</option></select></label>
+                <label className={`${labelClass} sm:col-span-2`}>
+                  Trip type
+                  <select
+                    className={fieldClass}
+                    value={form.tripType}
+                    onChange={(event) => {
+                      const nextTripType = event.target.value;
+                      update("tripType", nextTripType);
+                      if (!distanceManualOverride && distanceLookup.oneWayKm) {
+                        const updatedDistance = nextTripType === "round_trip"
+                          ? distanceLookup.oneWayKm * 2
+                          : distanceLookup.oneWayKm;
+                        setForm((current) => ({
+                          ...current,
+                          tripType: nextTripType,
+                          travelDistance: String(updatedDistance),
+                        }));
+                      }
+                    }}
+                  >
+                    <option value="round_trip">Round trip</option>
+                    <option value="one_way">One way</option>
+                  </select>
+                </label>
                 <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
                   <label className={labelClass}>
-                    <span className="inline-flex items-center gap-2"><Route size={15} className="text-amber-600" /> Travel Distance (km)</span>
-                    <input className={fieldClass} type="number" min="1" step="1" value={form.travelDistance} onChange={(event) => update("travelDistance", event.target.value)} placeholder="e.g. 120" required />
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2"><Route size={15} className="text-amber-600" /> Travel Distance (km)</span>
+                      {trimmedPickupLocation.length >= 2 && trimmedDropLocation.length >= 2 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDistanceManualOverride(false);
+                            setDistanceRefreshTick((tick) => tick + 1);
+                          }}
+                          className="text-xs font-semibold text-amber-700 hover:text-amber-800"
+                        >
+                          Auto
+                        </button>
+                      )}
+                    </span>
+                    <input
+                      className={fieldClass}
+                      type="number"
+                      min="1"
+                      step="1"
+                      value={form.travelDistance}
+                      onChange={(event) => {
+                        setDistanceManualOverride(true);
+                        update("travelDistance", event.target.value);
+                      }}
+                      placeholder={distanceLookup.status === "calculating" ? "Calculating..." : "Auto or enter km"}
+                      required
+                    />
                   </label>
                   <label className={labelClass}>
                     <span className="inline-flex items-center gap-2"><UsersRound size={15} className="text-amber-600" /> Number of Passengers</span>
@@ -594,6 +757,30 @@ function BookingPage() {
                     <input className={fieldClass} type="number" min="0" max="50" step="1" value={form.luggage} onChange={(event) => update("luggage", event.target.value)} placeholder="e.g. 2" required />
                   </label>
                 </div>
+                {trimmedPickupLocation.length >= 2 && trimmedDropLocation.length >= 2 && (
+                  <div className="sm:col-span-2 -mt-2 text-xs">
+                    {distanceLookup.status === "calculating" && (
+                      <p role="status" className="inline-flex items-center gap-1.5 font-medium text-slate-500">
+                        <LoaderCircle size={13} className="animate-spin text-amber-600" />
+                        Calculating driving distance between pickup and drop locations…
+                      </p>
+                    )}
+                    {distanceLookup.status === "calculated" && distanceLookup.oneWayKm && (
+                      <p className="font-medium text-emerald-700">
+                        {distanceManualOverride
+                          ? `Route estimate: ~${distanceLookup.oneWayKm} km each way (manually adjusted to ${form.travelDistance || 0} km).`
+                          : form.tripType === "round_trip"
+                            ? `Auto-calculated ${distanceLookup.method === "route" ? "driving distance" : "estimated distance"}: ~${distanceLookup.oneWayKm} km each way × 2 = ${distanceLookup.oneWayKm * 2} km (Round trip).`
+                            : `Auto-calculated ${distanceLookup.method === "route" ? "driving distance" : "estimated distance"}: ~${distanceLookup.oneWayKm} km (One way).`}
+                      </p>
+                    )}
+                    {(distanceLookup.status === "not_found" || distanceLookup.status === "error") && (
+                      <p className="font-medium text-amber-700">
+                        Could not auto-detect route for these locations — enter Travel Distance manually.
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
               {checkingAvailability && <p role="status" className="flex items-center gap-2 text-sm font-medium text-slate-500"><LoaderCircle size={16} className="animate-spin" /> Checking vehicle availability…</p>}
               {!checkingAvailability && pickupIsInPast && <p role="status" className="text-sm font-semibold text-rose-600">Pickup date and time must be in the future. Choose a later time.</p>}

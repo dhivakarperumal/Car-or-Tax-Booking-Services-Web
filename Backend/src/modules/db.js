@@ -191,6 +191,7 @@ async function initializeBannersTable(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS banners (
       id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      BannerId VARCHAR(32) NULL UNIQUE,
       title VARCHAR(191) NOT NULL,
       subtitle VARCHAR(255) NOT NULL DEFAULT '',
       description TEXT NULL,
@@ -213,6 +214,7 @@ async function initializeBannersTable(pool) {
   );
   const existingColumns = new Set(columns.map((column) => column.COLUMN_NAME));
   const migrations = [
+    ["BannerId", "ALTER TABLE banners ADD COLUMN BannerId VARCHAR(32) NULL AFTER id"],
     ["subtitle", "ALTER TABLE banners ADD COLUMN subtitle VARCHAR(255) NOT NULL DEFAULT '' AFTER title"],
     ["mobile_image", "ALTER TABLE banners ADD COLUMN mobile_image VARCHAR(2048) NULL AFTER image_url"],
     ["type", "ALTER TABLE banners ADD COLUMN type VARCHAR(16) NOT NULL DEFAULT 'hero' AFTER link_url"],
@@ -221,12 +223,29 @@ async function initializeBannersTable(pool) {
   for (const [column, statement] of migrations) {
     if (!existingColumns.has(column)) await pool.query(statement);
   }
+
+  await pool.query(
+    "UPDATE banners SET BannerId = CONCAT('BAR', LPAD(id, 3, '0')) WHERE BannerId IS NULL OR BannerId = ''",
+  );
+
+  const [indexes] = await pool.execute(
+    `SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SEQ_IN_INDEX
+     FROM INFORMATION_SCHEMA.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'banners'`,
+  );
+  const bannerIdHasUniqueIndex = indexes.some(
+    (index) => index.COLUMN_NAME.toLowerCase() === "bannerid" && index.SEQ_IN_INDEX === 1 && index.NON_UNIQUE === 0,
+  );
+  if (!bannerIdHasUniqueIndex) {
+    await pool.query("ALTER TABLE banners ADD UNIQUE KEY banners_banner_id_unique (BannerId)");
+  }
 }
 
 async function initializeVideosTable(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS videos (
       id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      VideoId VARCHAR(32) NULL UNIQUE,
       title VARCHAR(191) NOT NULL,
       video_id VARCHAR(2048) NOT NULL,
       thumbnail VARCHAR(2048) NULL,
@@ -238,6 +257,28 @@ async function initializeVideosTable(pool) {
       KEY videos_active_created_index (active, created_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+  const [columns] = await pool.execute(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'videos'`,
+  );
+  const existingColumns = new Set(columns.map((column) => column.COLUMN_NAME));
+  if (!existingColumns.has("VideoId")) {
+    await pool.query("ALTER TABLE videos ADD COLUMN VideoId VARCHAR(32) NULL AFTER id");
+  }
+  await pool.query(
+    "UPDATE videos SET VideoId = CONCAT('VID', LPAD(id, 3, '0')) WHERE VideoId IS NULL OR VideoId = ''",
+  );
+  const [indexes] = await pool.execute(
+    `SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SEQ_IN_INDEX
+     FROM INFORMATION_SCHEMA.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'videos'`,
+  );
+  const videoIdHasUniqueIndex = indexes.some(
+    (index) => index.COLUMN_NAME.toLowerCase() === "videoid" && index.SEQ_IN_INDEX === 1 && index.NON_UNIQUE === 0,
+  );
+  if (!videoIdHasUniqueIndex) {
+    await pool.query("ALTER TABLE videos ADD UNIQUE KEY videos_video_id_unique (VideoId)");
+  }
 }
 
 async function initializeBookingsTable(pool) {
@@ -282,6 +323,7 @@ async function initializeReviewsTable(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS reviews (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      ReviewId VARCHAR(32) NULL UNIQUE,
       booking_id VARCHAR(48) NULL,
       user_id VARCHAR(255) NULL,
       customer_name VARCHAR(120) NULL,
@@ -320,6 +362,7 @@ async function initializeReviewsTable(pool) {
     await pool.query("ALTER TABLE reviews MODIFY COLUMN user_id VARCHAR(255) NULL");
   }
   const extraColumns = [
+    ["ReviewId", "ALTER TABLE reviews ADD COLUMN ReviewId VARCHAR(32) NULL AFTER id"],
     ["customer_name", "ALTER TABLE reviews ADD COLUMN customer_name VARCHAR(120) NULL AFTER user_id"],
     ["customer_email", "ALTER TABLE reviews ADD COLUMN customer_email VARCHAR(191) NULL AFTER customer_name"],
     ["customer_location", "ALTER TABLE reviews ADD COLUMN customer_location VARCHAR(120) NULL AFTER customer_email"],
@@ -327,6 +370,21 @@ async function initializeReviewsTable(pool) {
   ];
   for (const [col, sql] of extraColumns) {
     if (!existing.has(col)) await pool.query(sql);
+  }
+
+  await pool.query(
+    "UPDATE reviews SET ReviewId = CONCAT('REV', LPAD(id, 3, '0')) WHERE ReviewId IS NULL OR ReviewId = ''",
+  );
+  const [indexes] = await pool.execute(
+    `SELECT INDEX_NAME, NON_UNIQUE, COLUMN_NAME, SEQ_IN_INDEX
+     FROM INFORMATION_SCHEMA.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'reviews'`,
+  );
+  const reviewIdHasUniqueIndex = indexes.some(
+    (index) => index.COLUMN_NAME.toLowerCase() === "reviewid" && index.SEQ_IN_INDEX === 1 && index.NON_UNIQUE === 0,
+  );
+  if (!reviewIdHasUniqueIndex) {
+    await pool.query("ALTER TABLE reviews ADD UNIQUE KEY reviews_review_id_unique (ReviewId)");
   }
 }
 
@@ -397,6 +455,9 @@ async function initializeCodeSettingsTable(pool) {
     ["customer", "SELECT customer_code AS code_value FROM users WHERE customer_code IS NOT NULL AND customer_code != ''"],
     ["vehicle", "SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.vehicle_code')) AS code_value FROM vehicles WHERE JSON_EXTRACT(data, '$.vehicle_code') IS NOT NULL AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.vehicle_code')) NOT IN ('', 'null')"],
     ["booking", "SELECT JSON_UNQUOTE(JSON_EXTRACT(data, '$.bookingCode')) AS code_value FROM bookings WHERE JSON_EXTRACT(data, '$.bookingCode') IS NOT NULL AND JSON_UNQUOTE(JSON_EXTRACT(data, '$.bookingCode')) NOT IN ('', 'null')"],
+    ["banner", "SELECT BannerId AS code_value FROM banners WHERE BannerId IS NOT NULL AND BannerId != ''"],
+    ["video", "SELECT VideoId AS code_value FROM videos WHERE VideoId IS NOT NULL AND VideoId != ''"],
+    ["review", "SELECT ReviewId AS code_value FROM reviews WHERE ReviewId IS NOT NULL AND ReviewId != ''"],
   ];
   for (const [codeType, select] of existingCodes) {
     const [rows] = await pool.query(select);

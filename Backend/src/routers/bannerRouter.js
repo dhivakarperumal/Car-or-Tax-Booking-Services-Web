@@ -1,5 +1,6 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const { generateRecordCode } = require("../modules/recordCodes");
 
 function requireAuthentication(request, response, next) {
   const authorization = request.get("authorization") || "";
@@ -22,6 +23,10 @@ function requireAdmin(request, response, next) {
     return response.status(403).json({ message: "Administrator access is required to manage banners." });
   }
   return next();
+}
+
+function formatBannerId(id) {
+  return `BAR${String(id).padStart(3, "0")}`;
 }
 
 function normalizeBanner(value, userId) {
@@ -89,6 +94,7 @@ function normalizeBanner(value, userId) {
 function mapBanner(row) {
   return {
     id: row.id,
+    BannerId: row.BannerId || formatBannerId(row.id),
     title: row.title,
     subtitle: row.subtitle || "",
     description: row.description || "",
@@ -121,7 +127,7 @@ function createBannerRouter(pool) {
       }
 
       const [rows] = await pool.query(
-        `SELECT id, title, subtitle, description, image_url, mobile_image, link_url, type, status, user_id, created_at, updated_at
+        `SELECT id, BannerId, title, subtitle, description, image_url, mobile_image, link_url, type, status, user_id, created_at, updated_at
          FROM banners
          ${whereClause}
          ORDER BY display_order, id DESC`,
@@ -138,7 +144,7 @@ function createBannerRouter(pool) {
   const listBanners = async (request, response, next) => {
     try {
       const [rows] = await pool.query(
-        "SELECT id, title, subtitle, description, image_url, mobile_image, link_url, type, status, user_id, created_at, updated_at FROM banners ORDER BY display_order, id DESC",
+        "SELECT id, BannerId, title, subtitle, description, image_url, mobile_image, link_url, type, status, user_id, created_at, updated_at FROM banners ORDER BY display_order, id DESC",
       );
       return response.json(rows.map(mapBanner));
     } catch (error) {
@@ -152,11 +158,13 @@ function createBannerRouter(pool) {
     if (error) return response.status(400).json({ message: error });
 
     try {
+      const BannerId = await generateRecordCode(pool, "banner");
       const [result] = await pool.execute(
         `INSERT INTO banners
-         (title, subtitle, description, image_url, mobile_image, link_url, type, status, display_order, user_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+         (BannerId, title, subtitle, description, image_url, mobile_image, link_url, type, status, display_order, user_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
         [
+          BannerId,
           banner.title,
           banner.subtitle,
           banner.description,
@@ -168,7 +176,7 @@ function createBannerRouter(pool) {
           banner.user_id,
         ],
       );
-      return response.status(201).json({ id: result.insertId, ...banner });
+      return response.status(201).json({ id: result.insertId, BannerId, ...banner });
     } catch (error) {
       return next(error);
     }
@@ -181,7 +189,7 @@ function createBannerRouter(pool) {
     if (error) return response.status(400).json({ message: error });
 
     try {
-      const [result] = await pool.execute(
+      await pool.execute(
         `UPDATE banners
          SET title = ?, subtitle = ?, description = ?, image_url = ?, mobile_image = ?,
              link_url = ?, type = ?, status = ?, user_id = ?
@@ -199,11 +207,9 @@ function createBannerRouter(pool) {
           id,
         ],
       );
-      if (result.affectedRows === 0) {
-        const [existing] = await pool.execute("SELECT id FROM banners WHERE id = ?", [id]);
-        if (!existing[0]) return response.status(404).json({ message: "Banner not found." });
-      }
-      return response.json({ id, ...banner });
+      const [[existing]] = await pool.execute("SELECT BannerId FROM banners WHERE id = ?", [id]);
+      if (!existing) return response.status(404).json({ message: "Banner not found." });
+      return response.json({ id, BannerId: existing.BannerId, ...banner });
     } catch (error) {
       return next(error);
     }

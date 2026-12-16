@@ -1,5 +1,6 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
+const { generateRecordCode } = require("../modules/recordCodes");
 
 function requireAuthentication(request, response, next) {
   const authorization = request.get("authorization") || "";
@@ -22,6 +23,10 @@ function requireAdmin(request, response, next) {
     return response.status(403).json({ message: "Administrator access is required to manage videos." });
   }
   return next();
+}
+
+function formatVideoId(id) {
+  return `VID${String(id).padStart(3, "0")}`;
 }
 
 function isYouTubeVideo(value) {
@@ -82,6 +87,7 @@ function normalizeVideo(value, userId) {
 function mapVideo(row) {
   return {
     id: row.id,
+    VideoId: row.VideoId || formatVideoId(row.id),
     title: row.title,
     videoId: row.video_id,
     thumbnail: row.thumbnail || "",
@@ -99,7 +105,7 @@ function createVideoRouter(pool) {
   router.get("/public", async (request, response, next) => {
     try {
       const [rows] = await pool.query(
-        `SELECT id, title, video_id, thumbnail, type, active, user_id, created_at, updated_at
+        `SELECT id, VideoId, title, video_id, thumbnail, type, active, user_id, created_at, updated_at
          FROM videos WHERE active = 1 ORDER BY created_at DESC, id DESC LIMIT 6`,
       );
       return response.json(rows.map(mapVideo));
@@ -113,7 +119,7 @@ function createVideoRouter(pool) {
   router.get("/", async (request, response, next) => {
     try {
       const [rows] = await pool.query(
-        "SELECT id, title, video_id, thumbnail, type, active, user_id, created_at, updated_at FROM videos ORDER BY created_at DESC, id DESC",
+        "SELECT id, VideoId, title, video_id, thumbnail, type, active, user_id, created_at, updated_at FROM videos ORDER BY created_at DESC, id DESC",
       );
       return response.json(rows.map(mapVideo));
     } catch (error) {
@@ -126,11 +132,12 @@ function createVideoRouter(pool) {
     if (error) return response.status(400).json({ message: error });
 
     try {
+      const VideoId = await generateRecordCode(pool, "video");
       const [result] = await pool.execute(
-        "INSERT INTO videos (title, video_id, thumbnail, type, active, user_id) VALUES (?, ?, ?, ?, ?, ?)",
-        [video.title, video.videoId, video.thumbnail, video.type, video.active, video.user_id],
+        "INSERT INTO videos (VideoId, title, video_id, thumbnail, type, active, user_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [VideoId, video.title, video.videoId, video.thumbnail, video.type, video.active, video.user_id],
       );
-      return response.status(201).json({ id: result.insertId, ...video });
+      return response.status(201).json({ id: result.insertId, VideoId, ...video });
     } catch (error) {
       return next(error);
     }
@@ -143,15 +150,13 @@ function createVideoRouter(pool) {
     if (error) return response.status(400).json({ message: error });
 
     try {
-      const [result] = await pool.execute(
+      await pool.execute(
         "UPDATE videos SET title = ?, video_id = ?, thumbnail = ?, type = ?, active = ?, user_id = ? WHERE id = ?",
         [video.title, video.videoId, video.thumbnail, video.type, video.active, video.user_id, id],
       );
-      if (result.affectedRows === 0) {
-        const [existing] = await pool.execute("SELECT id FROM videos WHERE id = ?", [id]);
-        if (!existing[0]) return response.status(404).json({ message: "Video not found." });
-      }
-      return response.json({ id, ...video });
+      const [[existing]] = await pool.execute("SELECT VideoId FROM videos WHERE id = ?", [id]);
+      if (!existing) return response.status(404).json({ message: "Video not found." });
+      return response.json({ id, VideoId: existing.VideoId, ...video });
     } catch (error) {
       return next(error);
     }

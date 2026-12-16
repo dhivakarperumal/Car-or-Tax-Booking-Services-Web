@@ -291,7 +291,7 @@ const BannerManagement = () => {
                         <table className="w-full text-left border-collapse block md:table">
                             <thead className="hidden md:table-header-group">
                                 <tr className="bg-gradient-to-r from-[#003B3B] to-[#008577]">
-                                    <th className="text-xs font-black text-white uppercase tracking-wider text-center px-4 py-4">S No</th>
+                                    <th className="text-xs font-black text-white uppercase tracking-wider text-center px-4 py-4">Banner ID</th>
                                     <th className="text-xs font-black text-white uppercase tracking-wider px-4 py-4">Visual Assets</th>
                                     <th className="text-xs font-black text-white uppercase tracking-wider px-4 py-4">Promotion Details</th>
                                     <th className="text-xs font-black text-white uppercase tracking-wider px-4 py-4">Configuration</th>
@@ -299,9 +299,9 @@ const BannerManagement = () => {
                                 </tr>
                             </thead>
                             <tbody className="block md:table-row-group divide-y divide-gray-50 text-slate-800 px-3 py-4 md:p-0">
-                                {filteredBanners.map((banner, index) => (
+                                {filteredBanners.map((banner) => (
                                         <tr key={banner.id} className="hover:bg-emerald-50/30 transition-colors group block md:table-row bg-white md:bg-transparent border border-gray-100 md:border-0 rounded-2xl md:rounded-none mb-4 md:mb-0 shadow-sm md:shadow-none">
-                                            <td className="block md:table-cell border-b border-gray-50 md:border-b-0 text-center px-4 py-4"><span className="md:hidden text-[10px] font-black text-gray-400 uppercase tracking-widest mr-3">S No</span><span className="text-sm font-bold text-gray-400">{index + 1}</span></td>
+                                            <td className="block md:table-cell border-b border-gray-50 md:border-b-0 text-center px-4 py-4"><span className="md:hidden text-[10px] font-black text-gray-400 uppercase tracking-widest mr-3">Banner ID</span><span className="text-sm font-bold text-gray-700">{banner.BannerId || `BAR${String(banner.id).padStart(3, "0")}`}</span></td>
                                             <td className="block md:table-cell border-b border-gray-50 md:border-b-0 px-4 py-4">
                                                 <div className="flex md:block items-center justify-between w-full">
                                                     <span className="md:hidden text-[10px] font-black text-gray-400 uppercase tracking-widest">Visual Assets</span>

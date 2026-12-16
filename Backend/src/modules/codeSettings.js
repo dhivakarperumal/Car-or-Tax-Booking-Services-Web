@@ -5,6 +5,9 @@ const CODE_TYPES = [
   { key: "category", prefix: "CA" },
   { key: "driver", prefix: "DR" },
   { key: "expense", prefix: "EX" },
+  { key: "banner", prefix: "BAR" },
+  { key: "video", prefix: "VID" },
+  { key: "review", prefix: "REV" },
 ];
 
 const LEGACY_KEYS = {

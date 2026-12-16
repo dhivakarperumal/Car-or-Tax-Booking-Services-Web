@@ -1,6 +1,16 @@
 const { normalizeCodeSettings } = require("./codeSettings");
 
-const CODE_TYPE_KEYS = new Set(["vehicle", "booking", "customer", "category", "driver", "expense"]);
+const CODE_TYPE_KEYS = new Set([
+  "vehicle",
+  "booking",
+  "customer",
+  "category",
+  "driver",
+  "expense",
+  "banner",
+  "video",
+  "review",
+]);
 
 function formatCode(settings, codeType, sequence) {
   const config = settings.codes[codeType];
