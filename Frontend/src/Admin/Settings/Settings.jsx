@@ -7,9 +7,12 @@ import {
     FiDatabase,
     FiShield,
     FiUsers,
-    FiCheck
+    FiCheck,
+    FiHash,
+    FiArrowRight
 } from "react-icons/fi";
 import { FaRupeeSign } from "react-icons/fa";
+import { Link } from "react-router-dom";
 
 const Settings = () => {
     return (
@@ -19,6 +22,20 @@ const Settings = () => {
                 <h1 className="text-2xl font-bold text-slate-800">System Preferences</h1>
                 <p className="text-sm text-gray-500 font-medium mt-1">Configure your car and taxi booking administration experience</p>
             </div>
+
+            <Link
+                to="/admin/settings/code-generation"
+                className="group flex items-center gap-4 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md"
+            >
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-xl text-blue-600">
+                    <FiHash />
+                </span>
+                <span className="min-w-0 flex-1">
+                    <span className="block font-bold text-slate-800">Code Generation</span>
+                    <span className="mt-1 block text-sm text-gray-500">Configure prefixes, separators, and generated code lengths.</span>
+                </span>
+                <FiArrowRight className="shrink-0 text-gray-400 transition group-hover:translate-x-1 group-hover:text-blue-600" />
+            </Link>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 {/* Navigation Menu */}

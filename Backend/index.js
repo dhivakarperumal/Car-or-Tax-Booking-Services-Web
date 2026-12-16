@@ -20,6 +20,7 @@ const createExpenseRouter = require("./src/routers/expenseRouter");
 const createDashboardRouter = require("./src/routers/dashboardRouter");
 const createReportsRouter = require("./src/routers/reportsRouter");
 const createProductRouter = require("./src/routers/productRouter");
+const createCodeSettingsRouter = require("./src/routers/codeSettingsRouter");
 
 const port = Number(process.env.PORT || 5000);
 
@@ -61,6 +62,7 @@ app.use("/api/expenses", createExpenseRouter(pool));
 app.use("/api/dashboard", createDashboardRouter(pool));
 app.use("/api/reports", createReportsRouter(pool));
 app.use("/api/products", createProductRouter(pool));
+app.use("/api/code-settings", createCodeSettingsRouter(pool));
 
 app.use((error, request, response, next) => {
   console.error("Backend request failed:", error);

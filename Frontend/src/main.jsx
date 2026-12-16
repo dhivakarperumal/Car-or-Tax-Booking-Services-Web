@@ -46,6 +46,7 @@ const Expenses = React.lazy(() => import("./Admin/Expenses/Expenses.jsx"));
 const Reports = React.lazy(() => import("./Admin/Reports/Reports.jsx"));
 const Profile = React.lazy(() => import("./Admin/Settings/Profile.jsx"));
 const Settings = React.lazy(() => import("./Admin/Settings/Settings.jsx"));
+const CodeSettings = React.lazy(() => import("./Admin/Settings/CodeSettings.jsx"));
 const Users = React.lazy(() => import("./Admin/Customers/Users.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
@@ -110,7 +111,9 @@ const router = createBrowserRouter([
       { path: "drivers", element: <DriversAdmin /> },
       { path: "drivers/add/:id?", element: <AddDriver /> },
       { path: "expenses", element: <Expenses /> },
+      { path: "reports", element: <Reports /> },
       { path: "settings", element: <Settings /> },
+      { path: "settings/code-generation", element: <CodeSettings /> },
       { path: "profile", element: <Profile /> },
       { path: "settings/profile", element: <Profile /> },
       { path: "users/all", element: <Users key="all" initialTab="All" /> },

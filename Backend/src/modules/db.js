@@ -2,6 +2,7 @@ const mysql = require("mysql2/promise");
 const { randomUUID } = require("node:crypto");
 const { getDatabaseConfig } = require("../config/db");
 const { initializeExpenseTables } = require("./expenseDb");
+const { getDefaultCodeSettings } = require("./codeSettings");
 
 function createPool() {
   return mysql.createPool(getDatabaseConfig());
@@ -344,6 +345,20 @@ async function initializeContactMessagesTable(pool) {
   `);
 }
 
+async function initializeCodeSettingsTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS code_settings (
+      id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+      settings JSON NOT NULL,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  await pool.execute(
+    "INSERT IGNORE INTO code_settings (id, settings) VALUES (1, ?)",
+    [JSON.stringify(getDefaultCodeSettings())],
+  );
+}
+
 async function initializeDatabase(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS users (
@@ -438,6 +453,7 @@ async function initializeDatabase(pool) {
   await initializeContactMessagesTable(pool);
   await initializeDriversTable(pool);
   await initializeExpenseTables(pool);
+  await initializeCodeSettingsTable(pool);
 }
 
 async function initializeDriversTable(pool) {
