@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   ArrowLeft,
@@ -262,6 +263,23 @@ export default function AddVehicle() {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!previewOpen) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setPreviewOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [previewOpen]);
   const [categoryOptions, setCategoryOptions] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState(false);
@@ -504,23 +522,51 @@ export default function AddVehicle() {
   }
 
   return (
-    <div className="mx-auto max-w-[1480px] pb-10">
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-3">
-          <button onClick={() => navigate("/admin/products/all")} className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 shadow-sm transition hover:border-[#1AA728]/40 hover:text-[#159323]" aria-label="Back to vehicles">
+    <div className="mx-auto max-w-[1480px] space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+      {/* Page Intro Banner Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8E5] bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] p-6 text-white shadow-sm sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3.5">
+          <button
+            type="button"
+            onClick={() => navigate("/admin/products/all")}
+            aria-label="Back to vehicles"
+            className="mt-0.5 flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/20"
+          >
             <ArrowLeft size={18} />
           </button>
           <div>
-            <div className="mb-1 flex flex-wrap items-center gap-2 text-[11px] font-semibold text-slate-400">
-              <span>Dashboard</span><span>/</span><span>Vehicles</span><span>/</span><span className="text-[#159323]">{id ? "Edit Vehicle" : "Add Vehicle"}</span>
-            </div>
-            <h1 className="text-2xl font-extrabold tracking-tight text-[#11161D] sm:text-[28px]">{id ? "Edit vehicle" : "Add new vehicle"}</h1>
-            <p className="mt-1 text-sm text-slate-500">Add a new vehicle to your rental inventory.</p>
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
+              Fleet Management
+            </p>
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight">
+              {id ? "Edit Vehicle" : "Add New Vehicle"}
+            </h1>
+            <p className="mt-1 text-sm text-emerald-100/85">
+              {id
+                ? "Update vehicle details, rental rates, availability, and fleet documents."
+                : "Register a new vehicle into your rental and taxi fleet inventory."}
+            </p>
           </div>
         </div>
-        <button onClick={() => setPreviewOpen(true)} className="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-[#1AA728]/40 hover:text-[#159323] sm:self-auto">
-          <Sparkles size={16} /> Preview vehicle
-        </button>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate("/admin/products/all")}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+          >
+            <CarFront size={14} />
+            All Vehicles
+          </button>
+          <button
+            type="button"
+            onClick={() => setPreviewOpen(true)}
+            className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#D4A017] px-4 py-2.5 text-xs font-extrabold text-[#002F28] shadow-sm transition hover:bg-[#F5C45E]"
+          >
+            <Sparkles size={15} />
+            Preview Vehicle
+          </button>
+        </div>
       </div>
 
       <form onSubmit={handleSubmit(submitVehicle)} noValidate>
@@ -735,25 +781,92 @@ export default function AddVehicle() {
         </div>
       </form>
 
-      {previewOpen && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onMouseDown={(event) => { if (event.target === event.currentTarget) setPreviewOpen(false); }}>
-          <div role="dialog" aria-modal="true" aria-labelledby="vehicle-preview-title" className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#159323]">Listing preview</p><h2 id="vehicle-preview-title" className="mt-1 text-lg font-bold text-slate-900">{values.name || "New vehicle"}</h2></div>
-              <button onClick={() => setPreviewOpen(false)} className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-500 hover:bg-slate-200" aria-label="Close preview"><X size={18} /></button>
-            </div>
-            {images.length > 0 ? <img src={(images.find((image) => image.isMain) || images[0]).url} alt="Vehicle listing" className="aspect-[16/8] w-full bg-slate-100 object-cover" /> : <div className="flex aspect-[16/8] items-center justify-center bg-slate-100 text-slate-400"><ImagePlus size={32} /></div>}
-            <div className="p-5 sm:p-6">
-              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
-                <div><p className="text-xl font-bold text-slate-900">{[values.brand, values.model, values.variant].filter(Boolean).join(" ") || "Brand · Model"}</p><p className="mt-1 flex items-center gap-1 text-xs text-slate-500"><MapPin size={13} /> {values.vehicle_location || "Location not specified"}</p></div>
-                <p className="text-lg font-extrabold text-[#159323]">{money(dailyFinal)}<span className="text-xs font-medium text-slate-400"> / day</span></p>
+      {previewOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setPreviewOpen(false);
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="vehicle-preview-title"
+              className="my-auto max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl"
+            >
+              <div className="flex items-center justify-between bg-gradient-to-r from-[#002F28] to-[#004D40] px-6 py-4 text-white">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#F5C45E]">
+                    Listing preview
+                  </p>
+                  <h2 id="vehicle-preview-title" className="mt-1 text-lg font-extrabold">
+                    {values.name || "New vehicle"}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(false)}
+                  className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-white/10 text-white transition hover:bg-white/20"
+                  aria-label="Close preview"
+                >
+                  <X size={18} />
+                </button>
               </div>
-              <p className="mt-4 text-sm leading-relaxed text-slate-600">{values.short_description || values.description || "Vehicle description will appear here."}</p>
-              <div className="mt-4 flex flex-wrap gap-2">{[values.category, values.fuel_type, values.transmission, values.seating_capacity ? `${values.seating_capacity} seats` : ""].filter(Boolean).map((tag) => <span key={tag} className="rounded-lg bg-[#F1FBF2] px-3 py-1.5 text-xs font-semibold text-[#168522]">{tag}</span>)}</div>
+              {images.length > 0 ? (
+                <img
+                  src={resolveMediaUrl((images.find((image) => image.isMain) || images[0]).url)}
+                  alt="Vehicle listing"
+                  className="aspect-[16/8] w-full bg-slate-100 object-cover"
+                />
+              ) : (
+                <div className="flex aspect-[16/8] items-center justify-center bg-slate-100 text-slate-400">
+                  <ImagePlus size={32} />
+                </div>
+              )}
+              <div className="p-5 sm:p-6">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+                  <div>
+                    <p className="text-xl font-bold text-slate-900">
+                      {[values.brand, values.model, values.variant].filter(Boolean).join(" ") ||
+                        "Brand · Model"}
+                    </p>
+                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+                      <MapPin size={13} /> {values.vehicle_location || "Location not specified"}
+                    </p>
+                  </div>
+                  <p className="text-lg font-extrabold text-[#159323]">
+                    {money(dailyFinal)}
+                    <span className="text-xs font-medium text-slate-400"> / day</span>
+                  </p>
+                </div>
+                <p className="mt-4 text-sm leading-relaxed text-slate-600">
+                  {values.short_description ||
+                    values.description ||
+                    "Vehicle description will appear here."}
+                </p>
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {[
+                    values.category,
+                    values.fuel_type,
+                    values.transmission,
+                    values.seating_capacity ? `${values.seating_capacity} seats` : "",
+                  ]
+                    .filter(Boolean)
+                    .map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-lg bg-[#F1FBF2] px-3 py-1.5 text-xs font-semibold text-[#168522]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

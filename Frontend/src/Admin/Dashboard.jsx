@@ -882,7 +882,7 @@ const Dashboard = () => {
                         key={order.numericId || order.id || i}
                         className="hover:bg-green-light/25 transition-colors group"
                       >
-                        <td className="py-3.5 px-3 font-extrabold text-[#004D40] text-xs whitespace-nowrap tracking-wide">
+                        <td className="py-3.5 px-4 font-extrabold text-[#004D40] text-xs whitespace-nowrap tracking-wide">
                           <button
                             type="button"
                             onClick={() => navigate(`/admin/orders/${order.numericId || orderIdSlug}`)}
@@ -940,7 +940,8 @@ const Dashboard = () => {
                   </tr>
                 )}
               </tbody>
-            </table>
+              </table>
+            </div>
           </div>
         </div>
 
