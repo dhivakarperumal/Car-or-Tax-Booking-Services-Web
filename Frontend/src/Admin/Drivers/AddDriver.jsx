@@ -461,51 +461,63 @@ function AddDriver() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-16 animate-in fade-in slide-in-from-bottom-4 duration-500">
-      {/* Page Header */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-[0_8px_28px_rgba(0,47,40,0.05)]">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+      {/* Page Intro Banner Header */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8E5] bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] p-6 text-white shadow-sm sm:flex-row sm:items-center">
+        <div className="flex items-start gap-3.5">
+          <Link
+            to="/admin/drivers"
+            aria-label="Back to drivers"
+            className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/10 text-white backdrop-blur-sm transition hover:bg-white/20"
+          >
+            <ArrowLeft size={18} aria-hidden="true" />
+          </Link>
           <div>
-            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs font-semibold text-slate-400">
-              <Link to="/admin" className="transition hover:text-[#004D40]">
-                Dashboard
-              </Link>
-              <span>/</span>
-              <Link to="/admin/drivers" className="transition hover:text-[#004D40]">
-                Drivers
-              </Link>
-              <span>/</span>
-              <span className="font-bold text-[#004D40]">
-                {isEditing ? "Edit Driver" : "Add Driver"}
-              </span>
-            </nav>
-
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-black tracking-tight text-slate-900 sm:text-3xl">
+            <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
+              Employees &amp; Chauffeurs
+            </p>
+            <div className="mt-1 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-2xl font-extrabold tracking-tight">
                 {isEditing ? "Edit Driver Profile" : "Add New Driver"}
               </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#004D40]/20 bg-[#004D40] px-3 py-1 text-xs font-extrabold tracking-wider text-[#F5C45E]">
+              <span className="inline-flex items-center rounded-full border border-[#F5C45E]/40 bg-white/10 px-3 py-0.5 text-xs font-extrabold tracking-wider text-[#F5C45E]">
                 ID: {form.driverCode}
               </span>
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold ${verificationBadge.classes}`}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold ${verificationBadge.classes}`}
               >
-                <VerificationIcon size={13} aria-hidden="true" />
+                <VerificationIcon size={12} aria-hidden="true" />
                 {form.availabilitySection.verificationStatus}
               </span>
             </div>
+            <p className="mt-1 text-sm text-emerald-100/85">
+              {isEditing
+                ? "Update chauffeur profile, KYC documents, bank details, and availability."
+                : "Onboard a new chauffeur with licence verification, KYC documents, and payout details."}
+            </p>
           </div>
-
-          <Link
-            to="/admin/drivers"
-            className="inline-flex w-fit items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-[#004D40] hover:bg-white hover:text-[#004D40]"
-          >
-            <ArrowLeft size={15} aria-hidden="true" />
-            Back to Drivers
-          </Link>
         </div>
 
-        {/* Profile Overview / Completion Banner */}
-        <div className="mt-6 flex flex-col items-start justify-between gap-5 rounded-2xl border border-slate-100 bg-slate-50/90 p-5 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            to="/admin/drivers"
+            className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20"
+          >
+            <ArrowLeft size={14} aria-hidden="true" />
+            All Drivers
+          </Link>
+          <Link
+            to="/admin/drivers/assigned"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#D4A017] px-4 py-2.5 text-xs font-extrabold text-[#002F28] shadow-sm transition hover:bg-[#F5C45E]"
+          >
+            <UserCheck size={14} aria-hidden="true" />
+            Driver Assigned
+          </Link>
+        </div>
+      </div>
+
+      {/* Profile Overview / Completion Banner */}
+      <div className="rounded-2xl border border-[#E2E8E5] bg-white p-5 shadow-xs">
+        <div className="flex flex-col items-start justify-between gap-5 sm:flex-row sm:items-center">
           <div className="flex items-center gap-4">
             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border-2 border-[#D4A017]/50 bg-[#002F28] shadow-sm">
               {profilePreviewUrl ? (

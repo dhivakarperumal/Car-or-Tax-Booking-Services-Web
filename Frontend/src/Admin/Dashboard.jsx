@@ -491,43 +491,55 @@ const Dashboard = () => {
     {
       label: "Add Vehicle",
       desc: "Expand fleet",
-      icon: <FiBox size={18} />,
-      iconBg: "bg-primary/15 text-primary border-primary/25",
+      icon: <FaCar size={17} />,
+      iconGradient: "from-[#002F28] to-[#004D40] shadow-emerald-950/20",
+      hoverRing: "hover:border-[#004D40]/40 hover:bg-emerald-50/40",
+      badgeText: "Fleet",
       path: "/admin/products/add",
     },
     {
       label: "New Bookings",
       desc: "Pending requests",
-      icon: <FiShoppingBag size={18} />,
-      iconBg: "bg-sky-50 text-sky-600 border-sky-200",
+      icon: <FiShoppingBag size={17} />,
+      iconGradient: "from-sky-500 to-blue-600 shadow-sky-500/25",
+      hoverRing: "hover:border-sky-300 hover:bg-sky-50/40",
+      badgeText: "Queue",
       path: "/admin/orders/new",
     },
     {
       label: "All Bookings",
-      desc: "Track trips",
-      icon: <FaTruck size={18} />,
-      iconBg: "bg-emerald-50 text-emerald-600 border-emerald-200",
+      desc: "Track & dispatch",
+      icon: <FaTruck size={17} />,
+      iconGradient: "from-[#1AA728] to-emerald-600 shadow-emerald-500/25",
+      hoverRing: "hover:border-emerald-300 hover:bg-emerald-50/40",
+      badgeText: "Trips",
       path: "/admin/orders/all",
+    },
+    {
+      label: "Drivers",
+      desc: "Manage chauffeurs",
+      icon: <FiCheckCircle size={17} />,
+      iconGradient: "from-teal-500 to-emerald-700 shadow-teal-500/25",
+      hoverRing: "hover:border-teal-300 hover:bg-teal-50/40",
+      badgeText: "Team",
+      path: "/admin/drivers",
     },
     {
       label: "Customers",
       desc: "Riders list",
-      icon: <FiUsers size={18} />,
-      iconBg: "bg-amber-50 text-amber-600 border-amber-200",
+      icon: <FiUsers size={17} />,
+      iconGradient: "from-amber-500 to-orange-500 shadow-amber-500/25",
+      hoverRing: "hover:border-amber-300 hover:bg-amber-50/40",
+      badgeText: "Riders",
       path: "/admin/users/all",
-    },
-  {
-      label: "Partners",
-      desc: "Fleet dealers",
-      icon: <FiTrendingUp size={18} />,
-      iconBg: "bg-indigo-50 text-indigo-600 border-indigo-200",
-      path: "/admin/dealers",
     },
     {
       label: "Expenses",
       desc: "Fleet spending",
-      icon: <FaRupeeSign size={18} />,
-      iconBg: "bg-rose-50 text-rose-600 border-rose-200",
+      icon: <FaRupeeSign size={16} />,
+      iconGradient: "from-rose-500 to-red-600 shadow-rose-500/25",
+      hoverRing: "hover:border-rose-300 hover:bg-rose-50/40",
+      badgeText: "Finance",
       path: "/admin/expenses",
     },
   ];
@@ -643,39 +655,56 @@ const Dashboard = () => {
       </section>
 
       {/* QUICK ACTIONS */}
-      <section className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
-        <div className="flex items-center justify-between mb-4">
-          <div>
-            <h3 className="text-sm font-extrabold text-slate-900 uppercase tracking-wider">
-              Quick Actions
-            </h3>
-            <p className="text-xs text-slate-400 mt-0.5">
-              Jump directly to common admin workflows
-            </p>
+      <section className="overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#F8FAF9] via-white to-[#F8FAF9] px-5 py-4">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#002F28] to-[#004D40] text-[#F5C45E] shadow-xs">
+              <FiBox size={16} />
+            </span>
+            <div>
+              <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-900">
+                Quick Actions
+              </h3>
+              <p className="text-xs text-slate-500">
+                Jump directly to common admin workflows
+              </p>
+            </div>
           </div>
-          <span className="text-[10px] font-bold uppercase tracking-widest px-2.5 py-1 rounded-full bg-green-light text-primary-dark">
-            Shortcuts
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#004D40]/15 bg-[#EAFBEE] px-3 py-1 text-[10px] font-extrabold uppercase tracking-widest text-[#004D40]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#1AA728]" />
+            6 Shortcuts
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-1 gap-3.5 p-5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
           {quickActions.map((action) => (
             <button
               key={action.label}
               type="button"
               onClick={() => navigate(action.path)}
-              className="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 hover:bg-white hover:border-primary/40 hover:shadow-md transition-all duration-200 group text-left cursor-pointer"
+              className={`group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 text-left shadow-[0_4px_16px_rgba(16,41,37,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${action.hoverRing}`}
             >
-              <div
-                className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 group-hover:scale-105 transition-transform ${action.iconBg}`}
-              >
-                {action.icon}
+              <div className="flex items-start justify-between gap-2">
+                <div
+                  className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white shadow-md transition-transform duration-200 group-hover:scale-105 ${action.iconGradient}`}
+                >
+                  {action.icon}
+                </div>
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-slate-100/80 text-slate-400 transition-all duration-200 group-hover:translate-x-0.5 group-hover:bg-[#004D40] group-hover:text-[#F5C45E]">
+                  <FiArrowRight size={13} />
+                </span>
               </div>
-              <div className="min-w-0">
-                <p className="text-xs font-bold text-slate-800 group-hover:text-primary-dark truncate">
+
+              <div className="mt-4">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {action.badgeText}
+                </span>
+                <p className="mt-0.5 truncate text-sm font-extrabold text-slate-800 group-hover:text-[#004D40]">
                   {action.label}
                 </p>
-                <p className="text-[10px] text-slate-400 truncate mt-0.5">{action.desc}</p>
+                <p className="mt-0.5 truncate text-xs text-slate-500">
+                  {action.desc}
+                </p>
               </div>
             </button>
           ))}
