@@ -83,10 +83,10 @@ const formatInr = (amount) =>
   `₹${Math.round(Number(amount) || 0).toLocaleString("en-IN")}`;
 
 const bookingStatusLabels = {
-  "Order Placed": "Booking Requested",
+  "Order Placed": "New Booking",
   Confirmed: "Confirmed",
-  Packed: "Vehicle Assigned",
-  Shipped: "Driver Assigned",
+  Packed: "Driver Assigned",
+  Shipped: "Trip in Progress",
   "Out for Delivery": "Trip in Progress",
   Delivered: "Completed",
   Cancelled: "Cancelled",
@@ -146,10 +146,10 @@ const buildDummyDashboardData = (range = "week") => ({
     Cancelled: 38,
   },
   lowStockAlerts: [
-    { name: "Toyota Innova Hycross", stock: 1, img: "" },
-    { name: "Kia Carens Luxury", stock: 0, img: "" },
-    { name: "Maruti Swift Dzire", stock: 2, img: "" },
-    { name: "Mahindra XUV700", stock: 2, img: "" },
+    { id: 3, name: "Toyota Fortuner", vehicleCode: "CB-VH-003", registrationNumber: "TN01AB1003", category: "Luxury", status: "Booked", publishStatus: "Published", alertType: "Booked", stock: 0, img: "" },
+    { id: 7, name: "Mahindra Thar", vehicleCode: "CB-VH-007", registrationNumber: "TN01AB1007", category: "SUV", status: "Booked", publishStatus: "Published", alertType: "Booked", stock: 0, img: "" },
+    { id: 12, name: "Maruti Ertiga", vehicleCode: "CB-VH-012", registrationNumber: "TN01AB1012", category: "MUV", status: "Maintenance", publishStatus: "Published", alertType: "Maintenance", stock: 0, img: "" },
+    { id: 23, name: "Mahindra Scorpio N", vehicleCode: "CB-VH-023", registrationNumber: "TN01AB1022", category: "SUV", status: "Booked", publishStatus: "Published", alertType: "Booked", stock: 0, img: "" },
   ],
   recentOrders: [
     { id: "CB-BK-006", bookingCode: "CB-BK-006", customer: "Arjun Menon", date: "2026-12-12", amount: "₹4,850", status: "Order Placed" },
@@ -479,6 +479,14 @@ const Dashboard = () => {
       ? Math.round(((driverSummary.available || 0) / driverSummary.total) * 100)
       : 0;
 
+  const revenueValues = revenueTrends.map((t) => Number(t.revenue) || 0);
+  const periodRevenueTotal = revenueValues.reduce((sum, val) => sum + val, 0);
+  const periodRevenueAvg =
+    revenueValues.length > 0 ? Math.round(periodRevenueTotal / revenueValues.length) : 0;
+  const peakRevenueValue = revenueValues.length > 0 ? Math.max(...revenueValues) : 0;
+  const peakBucket =
+    revenueTrends.find((t) => (Number(t.revenue) || 0) === peakRevenueValue) || null;
+
   const barChartData = {
     labels:
       revenueTrends.length > 0
@@ -489,14 +497,20 @@ const Dashboard = () => {
         label: "Revenue",
         data:
           revenueTrends.length > 0
-            ? revenueTrends.map((t) => t.revenue)
+            ? revenueValues
             : [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        backgroundColor: "#1AA728",
+        backgroundColor:
+          revenueTrends.length > 0
+            ? revenueValues.map((val) =>
+                val > 0 && val === peakRevenueValue ? "#1AA728" : "#0F766E",
+              )
+            : "#0F766E",
         hoverBackgroundColor: "#2ADB79",
-        borderRadius: 8,
+        borderRadius: 10,
         borderSkipped: false,
-        categoryPercentage: 0.65,
-        barPercentage: 0.75,
+        maxBarThickness: 38,
+        categoryPercentage: 0.68,
+        barPercentage: 0.78,
       },
     ],
   };
@@ -507,13 +521,14 @@ const Dashboard = () => {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: "#071210",
-        titleColor: "#2ADB79",
+        backgroundColor: "#002F28",
+        titleColor: "#F5C45E",
         bodyColor: "#FFFFFF",
-        borderColor: "rgba(42,219,121,0.3)",
+        borderColor: "rgba(245,196,94,0.35)",
         borderWidth: 1,
-        padding: 10,
-        cornerRadius: 10,
+        padding: 12,
+        cornerRadius: 12,
+        displayColors: false,
         callbacks: {
           label: (context) => `Revenue: ₹${Number(context.parsed.y || 0).toLocaleString("en-IN")}`,
         },
@@ -522,15 +537,20 @@ const Dashboard = () => {
     scales: {
       y: {
         beginAtZero: true,
+        border: { display: false, dash: [4, 4] },
         ticks: {
-          callback: (value) => `₹${(value / 1000).toFixed(0)}k`,
-          color: "#94a3b8",
+          callback: (value) =>
+            value >= 1000
+              ? `₹${(value / 1000).toFixed(value % 1000 === 0 ? 0 : 1)}k`
+              : `₹${value}`,
+          color: "#64748b",
           font: { size: 11, weight: "600" },
         },
-        grid: { color: "#f1f5f9", drawBorder: false },
+        grid: { color: "#eef2f1", drawBorder: false },
       },
       x: {
-        ticks: { color: "#64748b", font: { size: 11, weight: "600" } },
+        border: { display: false },
+        ticks: { color: "#475569", font: { size: 11, weight: "700" } },
         grid: { display: false, drawBorder: false },
       },
     },
@@ -564,14 +584,18 @@ const Dashboard = () => {
   const totalOrders = statusCounts.reduce((a, b) => a + b, 0);
 
   const doughnutData = {
-    labels: statusLabels.map((status) => bookingStatusLabels[status] || status),
+    labels:
+      totalOrders > 0
+        ? statusLabels.map((status) => bookingStatusLabels[status] || status)
+        : ["No Bookings"],
     datasets: [
       {
-        data: statusCounts,
-        backgroundColor: statusColors,
+        data: totalOrders > 0 ? statusCounts : [1],
+        backgroundColor: totalOrders > 0 ? statusColors : ["#e2e8f0"],
         borderWidth: 2,
         borderColor: "#ffffff",
-        cutout: "72%",
+        hoverOffset: totalOrders > 0 ? 4 : 0,
+        cutout: "74%",
       },
     ],
   };
@@ -582,21 +606,35 @@ const Dashboard = () => {
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: "#071210",
-        titleColor: "#2ADB79",
+        enabled: totalOrders > 0,
+        backgroundColor: "#002F28",
+        titleColor: "#F5C45E",
         bodyColor: "#FFFFFF",
+        borderColor: "rgba(245,196,94,0.35)",
+        borderWidth: 1,
         padding: 10,
         cornerRadius: 10,
+        callbacks: {
+          label: (context) => {
+            const count = Number(context.parsed || 0);
+            const pct = totalOrders > 0 ? ((count / totalOrders) * 100).toFixed(1) : "0";
+            return ` ${count} bookings (${pct}%)`;
+          },
+        },
       },
     },
   };
 
-  const orderStats = statusLabels.map((label, i) => ({
-    label: bookingStatusLabels[label] || label,
-    count: statusCounts[i],
-    pct: totalOrders > 0 ? `${((statusCounts[i] / totalOrders) * 100).toFixed(1)}%` : "0%",
-    color: statusBgCols[i],
-  }));
+  const orderStats = statusLabels.map((label, i) => {
+    const pctNum = totalOrders > 0 ? (statusCounts[i] / totalOrders) * 100 : 0;
+    return {
+      label: bookingStatusLabels[label] || label,
+      count: statusCounts[i],
+      pctNum,
+      pct: `${pctNum.toFixed(1)}%`,
+      color: statusBgCols[i],
+    };
+  });
 
   const quickActions = [
     {
@@ -825,16 +863,21 @@ const Dashboard = () => {
       {/* ANALYTICS & LOW AVAILABILITY */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Booking Revenue Bar Chart */}
-        <div className="lg:col-span-6 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
-          <div className="flex flex-wrap justify-between items-center gap-3 mb-5">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900">Booking Revenue</h3>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Revenue trend across the selected period
-              </p>
+        <div className="lg:col-span-6 overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs flex flex-col">
+          <div className="flex flex-wrap justify-between items-center gap-3 border-b border-slate-100 bg-gradient-to-r from-[#F8FAF9] via-white to-[#F8FAF9] px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#002F28] to-[#004D40] text-[#F5C45E] shadow-xs">
+                <FaRupeeSign size={15} />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Booking Revenue</h3>
+                <p className="text-xs text-slate-500">
+                  Revenue trend across the selected period
+                </p>
+              </div>
             </div>
 
-            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/70">
+            <div className="inline-flex items-center p-1 rounded-xl bg-slate-100 border border-slate-200/80">
               {salesRangeOptions.map((option) => {
                 const active = salesRange === option.value;
                 return (
@@ -847,8 +890,8 @@ const Dashboard = () => {
                     }}
                     className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
                       active
-                        ? "bg-white text-primary-dark shadow-sm"
-                        : "text-slate-500 hover:text-slate-800"
+                        ? "bg-[#004D40] text-white shadow-xs"
+                        : "text-slate-600 hover:text-[#004D40]"
                     }`}
                   >
                     {option.label}
@@ -858,121 +901,200 @@ const Dashboard = () => {
             </div>
           </div>
 
-          <div className="flex-1 min-h-[260px]">
-            <Bar data={barChartData} options={barChartOptions} />
+          <div className="p-5 flex-1 flex flex-col">
+            <div className="grid grid-cols-3 gap-3 mb-5">
+              <div className="rounded-xl border border-[#E2E8E5] bg-[#F8FAF9] px-3.5 py-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Period Total
+                </p>
+                <p className="mt-1 text-sm sm:text-base font-black text-[#004D40] truncate">
+                  {formatInr(periodRevenueTotal)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-200/70 bg-[#EAFBEE]/60 px-3.5 py-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Peak {peakBucket ? `(${peakBucket.month})` : ""}
+                </p>
+                <p className="mt-1 text-sm sm:text-base font-black text-[#168522] truncate">
+                  {formatInr(peakRevenueValue)}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E2E8E5] bg-[#F8FAF9] px-3.5 py-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Average
+                </p>
+                <p className="mt-1 text-sm sm:text-base font-black text-slate-800 truncate">
+                  {formatInr(periodRevenueAvg)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex-1 min-h-[240px]">
+              <Bar data={barChartData} options={barChartOptions} />
+            </div>
           </div>
         </div>
 
         {/* Bookings Overview Doughnut */}
-        <div className="lg:col-span-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
-          <div className="mb-4">
-            <h3 className="text-base font-extrabold text-slate-900">Bookings Overview</h3>
-            <p className="text-xs text-slate-400 mt-0.5">Status distribution</p>
-          </div>
-
-          <div className="relative h-44 flex items-center justify-center mb-5">
-            <Doughnut data={doughnutData} options={doughnutOptions} />
-            <div className="absolute flex flex-col items-center pointer-events-none">
-              <span className="text-2xl font-black text-slate-900 leading-none">
-                {totalOrders.toLocaleString("en-IN")}
+        <div className="lg:col-span-3 overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs flex flex-col">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#F8FAF9] via-white to-[#F8FAF9] px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F766E] to-[#1AA728] text-white shadow-xs">
+                <FiShoppingBag size={15} />
               </span>
-              <span className="text-[11px] font-semibold text-slate-400 mt-1">
-                Total Bookings
-              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Bookings Overview</h3>
+                <p className="text-xs text-slate-500">Status distribution</p>
+              </div>
             </div>
           </div>
 
-          <div className="space-y-2.5 mt-auto">
-            {orderStats.map((item) => (
-              <div
-                key={item.label}
-                className="flex items-center justify-between text-xs py-1 px-2 rounded-lg hover:bg-slate-50 transition-colors"
-              >
-                <div className="flex items-center gap-2 text-slate-600 font-medium min-w-0">
-                  <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.color}`} />
-                  <span className="truncate">{item.label}</span>
-                </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <span className="font-bold text-slate-800">{item.count}</span>
-                  <span className="text-[11px] text-slate-400">({item.pct})</span>
-                </div>
+          <div className="p-5 flex-1 flex flex-col">
+            <div className="relative h-44 flex items-center justify-center mb-5">
+              <Doughnut data={doughnutData} options={doughnutOptions} />
+              <div className="absolute flex flex-col items-center pointer-events-none">
+                <span className="text-2xl font-black text-[#002F28] leading-none">
+                  {totalOrders.toLocaleString("en-IN")}
+                </span>
+                <span className="mt-1 rounded-full bg-[#EAFBEE] px-2 py-0.5 text-[10px] font-bold text-[#004D40]">
+                  Total Bookings
+                </span>
               </div>
-            ))}
+            </div>
+
+            <div className="space-y-2.5 mt-auto">
+              {orderStats.map((item) => (
+                <div
+                  key={item.label}
+                  className="rounded-xl border border-slate-100 bg-[#F8FAF9]/70 px-3 py-2 transition-colors hover:border-[#004D40]/20 hover:bg-[#F8FAF9]"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2 text-slate-700 font-bold min-w-0">
+                      <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${item.color}`} />
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <span className="font-extrabold text-slate-900">{item.count}</span>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        ({item.pct})
+                      </span>
+                    </div>
+                  </div>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200/70">
+                    <div
+                      className={`h-full rounded-full ${item.color} transition-all duration-500`}
+                      style={{ width: `${Math.min(100, item.pctNum)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
         {/* Low Vehicle Availability */}
-        <div className="lg:col-span-3 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col">
-          <div className="flex justify-between items-center mb-4">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900">Low Availability</h3>
-              <p className="text-xs text-slate-400 mt-0.5">Vehicles running low</p>
+        <div className="lg:col-span-3 overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs flex flex-col">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 bg-gradient-to-r from-[#F8FAF9] via-white to-[#F8FAF9] px-5 py-4">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-xs">
+                <FiAlertTriangle size={15} />
+              </span>
+              <div className="min-w-0">
+                <h3 className="text-base font-extrabold text-slate-900 truncate">Low Availability</h3>
+                <p className="text-xs text-slate-500 truncate">Booked, maintenance &amp; draft fleet</p>
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/products/all")}
+              className="shrink-0 inline-flex items-center gap-1 text-xs font-bold text-[#004D40] hover:underline cursor-pointer"
+            >
+              <span>Fleet</span>
+              <FiArrowRight size={12} />
+            </button>
           </div>
 
-          <div className="flex-1 space-y-3 overflow-y-auto max-h-[320px] pr-0.5">
+          <div className="p-5 flex-1 flex flex-col justify-between gap-4">
             {lowStockAlerts.length > 0 ? (
-              lowStockAlerts.map((item, i) => {
-                const isOut = Number(item.stock) <= 0;
-                const imageUrl = getDashboardImageUrl(item.img);
-                return (
-                  <div
-                    key={i}
-                    className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-100"
-                  >
-                    {imageUrl ? (
-                      <img
-                        src={imageUrl}
-                        alt={item.name}
-                        className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
-                        onError={(event) => {
-                          event.currentTarget.onerror = null;
-                          event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                            item.name || "Vehicle"
-                          )}&background=EAFBEE&color=1AA728`;
-                        }}
-                      />
-                    ) : (
-                      <div className="w-10 h-10 rounded-xl bg-green-light text-primary border border-green-soft flex items-center justify-center shrink-0">
-                        <FaCar size={16} />
-                      </div>
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-slate-800 truncate">{item.name}</p>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        Available:{" "}
-                        <span
-                          className={`font-bold ${
-                            isOut ? "text-rose-600" : "text-amber-600"
-                          }`}
-                        >
-                          {item.stock}
-                        </span>
-                      </p>
-                    </div>
-                    <span
-                      className={`text-[10px] px-2 py-1 rounded-lg font-bold whitespace-nowrap ${
-                        isOut
-                          ? "bg-rose-50 text-rose-600 border border-rose-200"
-                          : "bg-amber-50 text-amber-700 border border-amber-200"
-                      }`}
+              <div className="space-y-2.5 overflow-y-auto max-h-[340px]">
+                {lowStockAlerts.map((item, i) => {
+                  const imageUrl = getDashboardImageUrl(item.img);
+                  const badgeLabel =
+                    item.alertType ||
+                    (Number(item.stock) <= 0 ? "Unavailable" : "Draft");
+                  const isMaintenance = badgeLabel === "Maintenance" || badgeLabel === "Unavailable";
+                  const isBooked = badgeLabel === "Booked";
+                  const badgeClasses = isMaintenance
+                    ? "bg-rose-50 text-rose-700 border-rose-200"
+                    : isBooked
+                      ? "bg-amber-50 text-amber-800 border-amber-200"
+                      : "bg-slate-100 text-slate-600 border-slate-200";
+                  const subMeta = [item.registrationNumber || item.vehicleCode, item.category]
+                    .filter(Boolean)
+                    .join(" · ");
+
+                  return (
+                    <button
+                      key={item.id || i}
+                      type="button"
+                      onClick={() =>
+                        navigate(item.id ? `/admin/products/add/${item.id}` : "/admin/products/all")
+                      }
+                      className="w-full flex items-center gap-3 rounded-xl border border-slate-100 bg-[#F8FAF9]/60 p-3 text-left transition hover:border-[#004D40]/25 hover:bg-white hover:shadow-xs cursor-pointer group"
                     >
-                      {isOut ? "Out" : "Low"}
-                    </span>
-                  </div>
-                );
-              })
+                      {imageUrl ? (
+                        <img
+                          src={imageUrl}
+                          alt={item.name}
+                          className="h-10 w-12 rounded-xl object-cover border border-slate-200 shrink-0"
+                          onError={(event) => {
+                            event.currentTarget.onerror = null;
+                            event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                              item.name || "Vehicle"
+                            )}&background=EAFBEE&color=004D40`;
+                          }}
+                        />
+                      ) : (
+                        <div className="h-10 w-12 rounded-xl bg-[#002F28] text-[#F5C45E] flex items-center justify-center shrink-0">
+                          <FaCar size={16} />
+                        </div>
+                      )}
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-extrabold text-slate-800 group-hover:text-[#004D40] truncate">
+                          {item.name}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                          {subMeta || (Number(item.stock) <= 0 ? "Not bookable right now" : "Draft listing")}
+                        </p>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-lg border px-2 py-1 text-[10px] font-bold whitespace-nowrap ${badgeClasses}`}
+                      >
+                        {badgeLabel}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             ) : (
-              <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center px-4">
-                <div className="w-11 h-11 rounded-2xl bg-green-light text-primary flex items-center justify-center mb-2.5">
-                  <FiCheckCircle size={20} />
+              <div className="h-full min-h-[240px] flex flex-col items-center justify-center text-center px-4">
+                <div className="w-12 h-12 rounded-2xl bg-[#EAFBEE] text-[#004D40] flex items-center justify-center mb-3">
+                  <FiCheckCircle size={22} />
                 </div>
-                <p className="text-xs font-bold text-slate-700">All vehicles available</p>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  No low-availability alerts right now.
+                <p className="text-xs font-extrabold text-slate-800">All vehicles available</p>
+                <p className="text-[11px] text-slate-500 mt-1">
+                  Every vehicle in your fleet is published and ready for booking.
                 </p>
               </div>
             )}
+
+            <button
+              type="button"
+              onClick={() => navigate("/admin/products/all")}
+              className="w-full rounded-xl border border-slate-200 bg-[#F8FAF9] py-2 text-xs font-bold text-[#004D40] transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white cursor-pointer"
+            >
+              Manage Fleet Availability
+            </button>
           </div>
         </div>
       </section>

@@ -216,9 +216,24 @@ function createDashboardRouter(pool) {
         if (isReady) {
           activeFleetCount += 1;
         } else {
+          const vehicleStatus = vData.status || "Available";
+          const publishStatus = vData.publish_status || "Draft";
+          const alertType =
+            vehicleStatus === "Maintenance"
+              ? "Maintenance"
+              : vehicleStatus === "Booked"
+                ? "Booked"
+                : publishStatus;
           lowStockAlerts.push({
+            id: vRow.id,
             name: getVehicleName(vData, vRow.id),
-            stock: vData.status === "Available" ? 1 : 0,
+            vehicleCode: vData.vehicle_code || "",
+            registrationNumber: vData.registration_number || "",
+            category: vData.category || "Fleet",
+            status: vehicleStatus,
+            publishStatus,
+            alertType,
+            stock: vehicleStatus === "Available" ? 1 : 0,
             img: getVehicleImage(vData),
           });
         }
