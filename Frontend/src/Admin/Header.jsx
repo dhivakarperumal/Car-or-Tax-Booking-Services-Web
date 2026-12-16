@@ -35,6 +35,18 @@ import {
 import { useAuth } from "../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../utils/media";
 
+const extractList = (payload) => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+};
+
+const formatBookingCode = (order) =>
+  order?.booking_code ||
+  order?.booking_id ||
+  order?.order_id ||
+  `DN-${String(order?.id || "").padStart(5, "0")}`;
+
 const pageMeta = {
   "/admin": { title: "Dashboard", subtitle: "Fleet & booking overview", icon: LayoutDashboard },
   "/admin/products/all": { title: "All Vehicles", subtitle: "Manage fleet catalog", icon: CarFront },
@@ -224,7 +236,33 @@ const Header = ({ onMenuClick }) => {
     loadAllOrders();
   }, []);
 
-  const handleSearchInput = (e) => {
+  const filterMatchedOrders = (ordersList, rawQuery) => {
+    const lower = rawQuery.toLowerCase().trim();
+    if (!lower) return [];
+    return ordersList
+      .filter((o) => {
+        const bookingCode = formatBookingCode(o).toLowerCase();
+        const legacyId = `ord-0${o.id}`;
+        return [
+          bookingCode,
+          legacyId,
+          String(o.id),
+          o.customer_name,
+          o.customer_phone,
+          o.customer_email,
+          o.vehicle?.name,
+          o.vehicle_number,
+          o.driver_name,
+          o.pickup_location,
+          o.drop_location,
+        ]
+          .filter(Boolean)
+          .some((val) => String(val).toLowerCase().includes(lower));
+      })
+      .slice(0, 6);
+  };
+
+  const handleSearchInput = async (e) => {
     const q = e.target.value;
     setSearchQuery(q);
     if (!q.trim()) {
@@ -232,23 +270,25 @@ const Header = ({ onMenuClick }) => {
       setShowSearchResults(false);
       return;
     }
-    setSearchLoading(true);
-    const lower = q.toLowerCase().trim();
-    const matched = allOrders
-      .filter((o) => {
-        const orderId = `ORD-0${o.id}`;
-        const name = (o.customer_name || "").toLowerCase();
-        const phone = (o.customer_phone || "").toLowerCase();
-        return (
-          orderId.toLowerCase().includes(lower) ||
-          String(o.id).includes(lower) ||
-          name.includes(lower) ||
-          phone.includes(lower)
-        );
-      })
-      .slice(0, 6);
-    setSearchResults(matched);
+
     setShowSearchResults(true);
+    if (allOrders.length === 0) {
+      setSearchLoading(true);
+      try {
+        const res = await api.get("/orders", { params: { status: "All" } });
+        const list = extractList(res.data);
+        setAllOrders(list);
+        setSearchResults(filterMatchedOrders(list, q));
+      } catch (err) {
+        console.error("Failed to search orders:", err);
+        setSearchResults([]);
+      } finally {
+        setSearchLoading(false);
+      }
+      return;
+    }
+
+    setSearchResults(filterMatchedOrders(allOrders, q));
     setSearchLoading(false);
   };
 
@@ -347,7 +387,7 @@ const Header = ({ onMenuClick }) => {
                       {order.customer_name || "Unknown"}
                     </p>
                     <span className="text-[10px] font-bold text-primary-light bg-primary/20 px-1.5 py-0.5 rounded-md shrink-0">
-                      ORD-0{order.id}
+                      {formatBookingCode(order)}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
@@ -533,7 +573,7 @@ const Header = ({ onMenuClick }) => {
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between mb-0.5">
                                   <p className="text-xs font-bold text-white">
-                                    ORD-0{order.id}
+                                    {formatBookingCode(order)}
                                   </p>
                                   <p className="text-xs text-primary-light font-bold">
                                     ₹{Number(order.total_amount || 0).toLocaleString("en-IN")}
@@ -577,7 +617,7 @@ const Header = ({ onMenuClick }) => {
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-0.5">
                                     <p className="text-xs font-bold text-white">
-                                      #ORD-0{order.id}
+                                      {formatBookingCode(order)}
                                     </p>
                                     <p className="text-xs text-white/80 font-bold">
                                       ₹{Number(order.total_amount || 0).toLocaleString("en-IN")}

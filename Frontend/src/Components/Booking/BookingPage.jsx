@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, CarFront, Check, Clock3,
-  CreditCard, FileText, Fuel, LoaderCircle, LocateFixed, MapPin, ShieldCheck, Upload,
+  ArrowLeft, ArrowRight, BadgeCheck, Briefcase, CalendarDays, CarFront, Check, Clock3,
+  CreditCard, FileText, Fuel, LoaderCircle, LocateFixed, MapPin, Route, ShieldCheck, Upload,
   UserRound, UsersRound, X,
 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -80,6 +80,9 @@ function BookingPage() {
     returnDate: searchParams.get("returnDate") || "",
     returnTime: "10:00",
     tripType: "round_trip",
+    travelDistance: searchParams.get("distance") || "",
+    passengers: searchParams.get("passengers") || "1",
+    luggage: searchParams.get("luggage") || "0",
     fullName: user?.username || user?.name || "",
     phone: user?.phone || "",
     email: user?.email || "",
@@ -291,6 +294,22 @@ function BookingPage() {
       if (form.pickupDate < today()) return "Pickup date cannot be in the past.";
       if (!isPickupInFuture(form.pickupDate, form.pickupTime)) return "Pickup date and time must be in the future.";
       if (!rentalDays) return "Return date and time must be after pickup.";
+      const distance = Number(form.travelDistance);
+      if (!form.travelDistance || !Number.isFinite(distance) || distance <= 0) {
+        return "Enter your estimated travel distance in km.";
+      }
+      const passengersCount = Number(form.passengers);
+      if (!Number.isInteger(passengersCount) || passengersCount < 1) {
+        return "Enter a valid number of passengers.";
+      }
+      const maxSeats = Number(vehicle?.seating_capacity);
+      if (Number.isInteger(maxSeats) && maxSeats > 0 && passengersCount > maxSeats) {
+        return `This vehicle fits up to ${maxSeats} passenger${maxSeats === 1 ? "" : "s"}.`;
+      }
+      const luggageCount = Number(form.luggage);
+      if (form.luggage === "" || !Number.isInteger(luggageCount) || luggageCount < 0) {
+        return "Enter a valid luggage count (0 or more).";
+      }
       if (checkingAvailability) return "Checking availability. Please wait a moment.";
       if (availabilityForCurrentDates !== true) return "This vehicle is not available for those dates. Choose another period.";
     }
@@ -377,6 +396,9 @@ function BookingPage() {
         vehicleId: Number(form.vehicleId),
         pickupAt: new Date(`${form.pickupDate}T${form.pickupTime}`).toISOString(),
         returnAt: new Date(`${form.returnDate}T${form.returnTime}`).toISOString(),
+        travelDistance: Number(form.travelDistance),
+        passengers: Number(form.passengers),
+        luggage: Number(form.luggage),
         accessories: JSON.stringify(form.accessories),
       }).forEach(([key, value]) => payload.append(key, String(value)));
       Object.entries(uploads).forEach(([key, file]) => {
@@ -445,6 +467,7 @@ function BookingPage() {
             <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Vehicle</p><p className="mt-1 font-bold text-slate-800">{getVehicleName(vehicle)}</p></div>
             <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Rental period</p><p className="mt-1 font-semibold text-slate-800">{booking.rentalDays} day{booking.rentalDays === 1 ? "" : "s"}</p></div>
             <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Pickup & return</p><p className="mt-1 text-sm font-semibold text-slate-800">{form.pickupLocation} → {form.dropLocation}</p></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Trip details</p><p className="mt-1 text-sm font-semibold text-slate-800">{form.travelDistance} km · {form.passengers} passenger{Number(form.passengers) === 1 ? "" : "s"} · {form.luggage} luggage</p></div>
             <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total due</p><p className="mt-1 text-lg font-black text-[#101b36]">{money(booking.pricing?.total)}</p></div>
           </div>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
@@ -556,6 +579,21 @@ function BookingPage() {
                 <label className={labelClass}><span className="inline-flex items-center gap-2"><CalendarDays size={15} className="text-amber-600" /> Return date</span><input className={fieldClass} type="date" min={form.pickupDate || today()} value={form.returnDate} onChange={(event) => update("returnDate", event.target.value)} required /></label>
                 <label className={labelClass}><span className="inline-flex items-center gap-2"><Clock3 size={15} className="text-amber-600" /> Return time</span><input className={fieldClass} type="time" value={form.returnTime} onChange={(event) => update("returnTime", event.target.value)} required /></label>
                 <label className={`${labelClass} sm:col-span-2`}>Trip type<select className={fieldClass} value={form.tripType} onChange={(event) => update("tripType", event.target.value)}><option value="round_trip">Round trip</option><option value="one_way">One way</option></select></label>
+                <div className="grid gap-4 sm:col-span-2 sm:grid-cols-3">
+                  <label className={labelClass}>
+                    <span className="inline-flex items-center gap-2"><Route size={15} className="text-amber-600" /> Travel Distance (km)</span>
+                    <input className={fieldClass} type="number" min="1" step="1" value={form.travelDistance} onChange={(event) => update("travelDistance", event.target.value)} placeholder="e.g. 120" required />
+                  </label>
+                  <label className={labelClass}>
+                    <span className="inline-flex items-center gap-2"><UsersRound size={15} className="text-amber-600" /> Number of Passengers</span>
+                    <input className={fieldClass} type="number" min="1" max={Number(vehicle?.seating_capacity) > 0 ? Number(vehicle.seating_capacity) : 50} step="1" value={form.passengers} onChange={(event) => update("passengers", event.target.value)} placeholder="e.g. 2" required />
+                    {Number(vehicle?.seating_capacity) > 0 && <span className="mt-1 block text-xs font-normal text-slate-400">Max {vehicle.seating_capacity} seats</span>}
+                  </label>
+                  <label className={labelClass}>
+                    <span className="inline-flex items-center gap-2"><Briefcase size={15} className="text-amber-600" /> Luggage (Bags)</span>
+                    <input className={fieldClass} type="number" min="0" max="50" step="1" value={form.luggage} onChange={(event) => update("luggage", event.target.value)} placeholder="e.g. 2" required />
+                  </label>
+                </div>
               </div>
               {checkingAvailability && <p role="status" className="flex items-center gap-2 text-sm font-medium text-slate-500"><LoaderCircle size={16} className="animate-spin" /> Checking vehicle availability…</p>}
               {!checkingAvailability && pickupIsInPast && <p role="status" className="text-sm font-semibold text-rose-600">Pickup date and time must be in the future. Choose a later time.</p>}
@@ -700,7 +738,7 @@ function BookingPage() {
               <div><p className="text-xs font-bold uppercase tracking-widest text-amber-600">Step 4 of 4</p><h2 className="mt-1 text-2xl font-black text-[#101b36]">Review your booking</h2><p className="mt-2 text-sm text-slate-500">Check your details before confirming.</p></div>
               <div className="rounded-2xl border border-slate-100 p-5">
                 <div className="flex items-start justify-between"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">Vehicle</p><p className="mt-1 font-bold text-[#101b36]">{getVehicleName(vehicle)}</p></div><button type="button" onClick={() => setStep(0)} className="text-xs font-bold text-amber-700">Edit trip</button></div>
-                <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2"><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Pickup</span>{form.pickupLocation}<br />{form.pickupDate} at {form.pickupTime}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Return</span>{form.dropLocation}<br />{form.returnDate} at {form.returnTime}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Customer</span>{form.fullName}<br />{form.phone} · {form.email}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Payment</span>Pay at pickup</p></div>
+                <div className="mt-4 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2"><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Pickup</span>{form.pickupLocation}<br />{form.pickupDate} at {form.pickupTime}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Return</span>{form.dropLocation}<br />{form.returnDate} at {form.returnTime}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Trip & Load</span>{form.travelDistance} km · {form.passengers} passenger{Number(form.passengers) === 1 ? "" : "s"} · {form.luggage} luggage bag{Number(form.luggage) === 1 ? "" : "s"}</p><p className="text-sm text-slate-600"><span className="block text-xs font-semibold text-slate-400">Customer</span>{form.fullName}<br />{form.phone} · {form.email}</p><p className="text-sm text-slate-600 sm:col-span-2"><span className="block text-xs font-semibold text-slate-400">Payment</span>Pay at pickup</p></div>
               </div>
               <div className="rounded-2xl bg-slate-50 p-5"><h3 className="font-bold text-[#101b36]">Price breakdown · {rentalDays} day{rentalDays === 1 ? "" : "s"}</h3><div className="mt-3 space-y-2 text-sm">{[[`Rental · ${money(amounts.daily)} × ${rentalDays}`, amounts.base], ["Driver charges", amounts.driver], ["Additional driver", amounts.additionalDriver], ["Insurance", amounts.insurance], ["Extra services", amounts.service], ["Discount", -amounts.discount], [`GST (${amounts.gstRatePct}%${amounts.taxMode === "Inclusive" ? " incl." : ""})`, amounts.gst], ["Refundable security deposit", amounts.deposit]].filter(([, amount]) => amount).map(([label, amount]) => <div key={label} className="flex justify-between gap-4 text-slate-600"><span>{label}</span><span className="font-semibold">{money(amount)}</span></div>)}<div className="flex justify-between border-t border-slate-200 pt-3 text-base font-black text-[#101b36]"><span>Total payable</span><span>{money(amounts.total)}</span></div></div></div>
               <p className="flex items-start gap-2 text-xs leading-5 text-slate-500"><ShieldCheck size={16} className="mt-0.5 shrink-0 text-emerald-600" />By confirming, you agree that the booking is subject to vehicle availability and rental terms. Payment is due at pickup.</p>
@@ -722,6 +760,13 @@ function BookingPage() {
             <div className="p-5">
               <h2 className="text-lg font-black text-[#101b36]">{vehicle ? getVehicleName(vehicle) : "Booking summary"}</h2>
               {vehicle && <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500"><span className="inline-flex items-center gap-1"><Fuel size={13} />{vehicle.fuel_type || "Fuel"}</span><span className="inline-flex items-center gap-1"><UsersRound size={13} />{vehicle.seating_capacity || "—"} seats</span><span>{vehicle.transmission || "Transmission"}</span></div>}
+              {(form.travelDistance || Number(form.passengers) > 0 || Number(form.luggage) >= 0) && (
+                <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold text-slate-600">
+                  {form.travelDistance && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><Route size={12} className="text-amber-600" />{form.travelDistance} km</span>}
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><UsersRound size={12} className="text-amber-600" />{form.passengers || 1} passenger{Number(form.passengers) === 1 ? "" : "s"}</span>
+                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-1"><Briefcase size={12} className="text-amber-600" />{form.luggage || 0} luggage</span>
+                </div>
+              )}
               <div className="my-5 border-t border-slate-100" />
               <div className="space-y-3 text-sm">{[[`Rental (${rentalDays || 0} days)`, amounts.base], ["Driver", amounts.driver], ["Additional driver", amounts.additionalDriver], ["Insurance", amounts.insurance], ["Extras", amounts.service], [`GST (${amounts.gstRatePct}%${amounts.taxMode === "Inclusive" ? " incl." : ""})`, amounts.gst], ["Deposit", amounts.deposit]].filter(([, amount]) => amount).map(([label, amount]) => <div key={label} className="flex justify-between text-slate-500"><span>{label}</span><span className="font-semibold text-slate-700">{money(amount)}</span></div>)}</div>
               <div className="mt-5 flex items-end justify-between border-t border-slate-100 pt-4"><span className="text-sm font-bold text-[#101b36]">Estimated total</span><span className="text-xl font-black text-[#101b36]">{money(amounts.total)}</span></div>

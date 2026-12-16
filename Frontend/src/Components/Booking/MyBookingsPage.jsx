@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, CalendarDays, CarFront, LoaderCircle, MapPin, Printer } from "lucide-react";
+import { ArrowLeft, Briefcase, CalendarDays, CarFront, LoaderCircle, MapPin, Printer, Route, UsersRound } from "lucide-react";
 import api from "../../api";
 
 const money = (amount) => new Intl.NumberFormat("en-IN", {
@@ -82,6 +82,13 @@ function MyBookingsPage() {
             <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
               <p className="flex items-start gap-2 text-sm text-slate-600"><MapPin size={16} className="mt-0.5 shrink-0 text-amber-600" /><span>{booking.pickupLocation} → {booking.dropLocation}</span></p>
               <p className="flex items-start gap-2 text-sm text-slate-600"><CalendarDays size={16} className="mt-0.5 shrink-0 text-amber-600" /><span>{new Date(booking.pickupAt).toLocaleString()} – {new Date(booking.returnAt).toLocaleString()}</span></p>
+              {(booking.travelDistance || booking.passengers !== undefined || booking.luggage !== undefined) && (
+                <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-600 sm:col-span-2">
+                  {booking.travelDistance && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1"><Route size={13} className="text-amber-600" />{booking.travelDistance} km</span>}
+                  {booking.passengers !== undefined && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1"><UsersRound size={13} className="text-amber-600" />{booking.passengers} passenger{Number(booking.passengers) === 1 ? "" : "s"}</span>}
+                  {booking.luggage !== undefined && <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1"><Briefcase size={13} className="text-amber-600" />{booking.luggage} luggage</span>}
+                </div>
+              )}
             </div>
           </article>
         ))}</div>}

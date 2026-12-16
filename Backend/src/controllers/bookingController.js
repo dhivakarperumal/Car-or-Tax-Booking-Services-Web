@@ -137,6 +137,9 @@ function mapBookingRowToAdminOrder(row) {
     pickup_at: row.pickup_at,
     return_at: row.return_at,
     trip_type: publicData.tripType || "round_trip",
+    travel_distance: publicData.travelDistance ?? null,
+    passengers: publicData.passengers ?? null,
+    luggage: publicData.luggage ?? null,
     drive_mode: publicData.driveMode || "self_drive",
     additional_driver: Boolean(publicData.additionalDriver),
     insurance: Boolean(publicData.insurance),
@@ -295,6 +298,28 @@ function calculatePricing(vehicle, booking, rentalDays, gstSettings = DEFAULT_GS
 }
 
 function getBookingDetails(body) {
+  const rawDistance = body?.travelDistance;
+  const rawPassengers = body?.passengers;
+  const rawLuggage = body?.luggage;
+
+  const hasDistance = rawDistance !== undefined && rawDistance !== null && String(rawDistance).trim() !== "";
+  const travelDistance = hasDistance ? Number(rawDistance) : null;
+  if (hasDistance && (!Number.isFinite(travelDistance) || travelDistance <= 0 || travelDistance > 100000)) {
+    return { error: "Enter a valid travel distance in km." };
+  }
+
+  const hasPassengers = rawPassengers !== undefined && rawPassengers !== null && String(rawPassengers).trim() !== "";
+  const passengers = hasPassengers ? Number(rawPassengers) : 1;
+  if (!Number.isInteger(passengers) || passengers < 1 || passengers > 100) {
+    return { error: "Enter a valid number of passengers." };
+  }
+
+  const hasLuggage = rawLuggage !== undefined && rawLuggage !== null && String(rawLuggage).trim() !== "";
+  const luggage = hasLuggage ? Number(rawLuggage) : 0;
+  if (!Number.isInteger(luggage) || luggage < 0 || luggage > 100) {
+    return { error: "Enter a valid luggage count (0 or more)." };
+  }
+
   const booking = {
     vehicleId: Number(body?.vehicleId),
     pickupAt: body?.pickupAt,
@@ -302,6 +327,9 @@ function getBookingDetails(body) {
     pickupLocation: cleanText(body?.pickupLocation, 250),
     dropLocation: cleanText(body?.dropLocation, 250),
     tripType: body?.tripType,
+    travelDistance: travelDistance !== null ? Math.round(travelDistance * 100) / 100 : null,
+    passengers,
+    luggage,
     fullName: cleanText(body?.fullName, 150),
     phone: cleanText(body?.phone, 32),
     email: cleanText(body?.email, 191).toLowerCase(),

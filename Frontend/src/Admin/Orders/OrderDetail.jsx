@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import {
   ArrowLeft,
+  Briefcase,
   CalendarDays,
   CarFront,
   CheckCircle2,
@@ -11,8 +12,10 @@ import {
   MapPin,
   Phone,
   Printer,
+  Route,
   ShieldCheck,
   User,
+  UsersRound,
 } from "lucide-react";
 import api from "../../api";
 import { useAdmin } from "../../PrivateRouter/AdminContext";
@@ -414,6 +417,24 @@ const OrderDetail = () => {
                   <span className="rounded-full bg-amber-50 px-3 py-1 text-amber-800">
                     {booking.rental_days || 1} Day{(booking.rental_days || 1) > 1 ? "s" : ""}
                   </span>
+                  {booking.travel_distance !== null && booking.travel_distance !== undefined && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F8FAF9] px-3 py-1 text-slate-700 ring-1 ring-[#E2E8E5]">
+                      <Route size={12} className="text-[#0F766E]" />
+                      {booking.travel_distance} km
+                    </span>
+                  )}
+                  {booking.passengers !== null && booking.passengers !== undefined && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F8FAF9] px-3 py-1 text-slate-700 ring-1 ring-[#E2E8E5]">
+                      <UsersRound size={12} className="text-[#0F766E]" />
+                      {booking.passengers} Passenger{Number(booking.passengers) === 1 ? "" : "s"}
+                    </span>
+                  )}
+                  {booking.luggage !== null && booking.luggage !== undefined && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#F8FAF9] px-3 py-1 text-slate-700 ring-1 ring-[#E2E8E5]">
+                      <Briefcase size={12} className="text-[#0F766E]" />
+                      {booking.luggage} Luggage
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
