@@ -101,8 +101,29 @@ function BannerManagement() {
   }, []);
 
   useEffect(() => {
-    refreshBanners(false).catch((error) => console.error("Could not load admin banners:", error));
-  }, [refreshBanners]);
+    let active = true;
+    api
+      .get("/banners/manage")
+      .then((response) => {
+        if (!Array.isArray(response.data)) {
+          throw new Error("The server returned invalid banner data.");
+        }
+        if (active) {
+          setBanners(response.data);
+          setBannersError(false);
+        }
+      })
+      .catch((error) => {
+        console.error("Could not load admin banners:", error);
+        if (active) setBannersError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
