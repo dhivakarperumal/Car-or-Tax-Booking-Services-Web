@@ -4,6 +4,7 @@ import { useAdmin } from "../PrivateRouter/AdminContext";
 import api from "../api";
 import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
+import { resolveMediaUrl } from "../utils/media";
 import {
   FiShoppingBag,
   FiUsers,
@@ -33,11 +34,10 @@ import {
   Filler,
 } from "chart.js";
 
-const backendUrl = (import.meta.env.VITE_BACKEND_URL || "http://localhost:5000").replace(/\/$/, "");
-
 const getDashboardImageUrl = (image) => {
-  if (!image || /^(https?:|data:|blob:)/i.test(image)) return image;
-  return `${backendUrl}${image.startsWith("/") ? image : `/${image}`}`;
+  const imageValue = Array.isArray(image) ? image[0] : image;
+  const imagePath = imageValue && typeof imageValue === "object" ? imageValue.url : imageValue;
+  return typeof imagePath === "string" ? resolveMediaUrl(imagePath.trim()) : "";
 };
 
 const formatOrderDate = (value) => {
@@ -516,12 +516,19 @@ const Dashboard = () => {
       iconBg: "bg-amber-50 text-amber-600 border-amber-200",
       path: "/admin/users/all",
     },
-    {
+  {
       label: "Partners",
       desc: "Fleet dealers",
       icon: <FiTrendingUp size={18} />,
       iconBg: "bg-indigo-50 text-indigo-600 border-indigo-200",
       path: "/admin/dealers",
+    },
+    {
+      label: "Expenses",
+      desc: "Fleet spending",
+      icon: <FaRupeeSign size={18} />,
+      iconBg: "bg-rose-50 text-rose-600 border-rose-200",
+      path: "/admin/expenses",
     },
   ];
 
@@ -544,13 +551,15 @@ const Dashboard = () => {
             <div className="flex flex-wrap items-center gap-2">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary/25 backdrop-blur-md border border-primary-light/40 text-[10px] font-bold uppercase tracking-wider text-primary-light">
                 <span className="w-1.5 h-1.5 rounded-full bg-primary-light animate-pulse" />
-                DriveNow Operations Pulse
+                {isDemo ? "Demo Preview" : "Live MySQL Operations"}
               </div>
-              {isDemo && (
-                <span className="inline-flex items-center px-3 py-1 rounded-full bg-amber-500/20 backdrop-blur-md border border-amber-400/40 text-[10px] font-bold uppercase tracking-wider text-amber-200">
-                  Demo Data
-                </span>
-              )}
+              <button
+                type="button"
+                onClick={() => fetchDashboardData(salesRange, true)}
+                className="inline-flex items-center px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/20 text-[10px] font-bold uppercase tracking-wider text-white transition cursor-pointer"
+              >
+                Refresh Live Data
+              </button>
             </div>
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight leading-tight drop-shadow-sm">
               Welcome back, <span className="text-primary-light">{adminDisplayName}</span>
@@ -765,14 +774,15 @@ const Dashboard = () => {
             {lowStockAlerts.length > 0 ? (
               lowStockAlerts.map((item, i) => {
                 const isOut = Number(item.stock) <= 0;
+                const imageUrl = getDashboardImageUrl(item.img);
                 return (
                   <div
                     key={i}
                     className="w-full flex items-center gap-3 p-2.5 rounded-xl border border-slate-100"
                   >
-                    {item.img ? (
+                    {imageUrl ? (
                       <img
-                        src={getDashboardImageUrl(item.img)}
+                        src={imageUrl}
                         alt={item.name}
                         className="w-10 h-10 rounded-xl object-cover border border-slate-200 shrink-0"
                         onError={(event) => {
@@ -898,7 +908,7 @@ const Dashboard = () => {
                         <td className="py-3.5 px-3 text-center">
                           <button
                             type="button"
-                            onClick={() => navigate(`/admin/orders/${orderIdSlug}`)}
+                            onClick={() => navigate(`/admin/orders/${order.numericId || orderIdSlug}`)}
                             aria-label={`View booking ${order.id}`}
                             className="w-8 h-8 rounded-xl bg-green-light text-primary-dark flex items-center justify-center mx-auto hover:bg-primary hover:text-white transition-all cursor-pointer"
                           >
@@ -942,55 +952,58 @@ const Dashboard = () => {
 
           <div className="space-y-3 flex-1">
             {topProducts.length > 0 ? (
-              topProducts.map((item, i) => (
-                <div
-                  key={i}
-                  className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-100 hover:border-primary/30 hover:bg-green-light/20 transition-all"
-                >
-                  <div className="relative shrink-0">
-                    {item.img ? (
-                      <img
-                        src={getDashboardImageUrl(item.img)}
-                        alt={item.name}
-                        className="w-12 h-12 rounded-xl object-cover border border-slate-200"
-                        onError={(event) => {
-                          event.currentTarget.onerror = null;
-                          event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                            item.name || "Vehicle"
-                          )}&background=EAFBEE&color=1AA728`;
-                        }}
-                      />
-                    ) : (
-                      <div className="w-12 h-12 rounded-xl bg-green-light text-primary border border-green-soft flex items-center justify-center">
-                        <FaCar size={18} />
-                      </div>
-                    )}
-                    <span
-                      className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shadow ${
-                        i === 0
-                          ? "bg-primary-light text-[#071210]"
-                          : "bg-[#0a1915] text-white"
-                      }`}
-                    >
-                      {i + 1}
-                    </span>
-                  </div>
+              topProducts.map((item, i) => {
+                const imageUrl = getDashboardImageUrl(item.img);
+                return (
+                  <div
+                    key={i}
+                    className="flex items-center gap-3 p-2.5 rounded-xl border border-slate-100 hover:border-primary/30 hover:bg-green-light/20 transition-all"
+                  >
+                    <div className="relative shrink-0">
+                      {imageUrl ? (
+                        <img
+                          src={imageUrl}
+                          alt={item.name}
+                          className="w-12 h-12 rounded-xl object-cover border border-slate-200"
+                          onError={(event) => {
+                            event.currentTarget.onerror = null;
+                            event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
+                              item.name || "Vehicle"
+                            )}&background=EAFBEE&color=1AA728`;
+                          }}
+                        />
+                      ) : (
+                        <div className="w-12 h-12 rounded-xl bg-green-light text-primary border border-green-soft flex items-center justify-center">
+                          <FaCar size={18} />
+                        </div>
+                      )}
+                      <span
+                        className={`absolute -top-1.5 -left-1.5 w-5 h-5 rounded-full text-[10px] font-black flex items-center justify-center shadow ${
+                          i === 0
+                            ? "bg-primary-light text-[#071210]"
+                            : "bg-[#0a1915] text-white"
+                        }`}
+                      >
+                        {i + 1}
+                      </span>
+                    </div>
 
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs font-bold text-slate-900 truncate">{item.name}</p>
-                    <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">
-                      {item.cat}
-                    </p>
-                  </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs font-bold text-slate-900 truncate">{item.name}</p>
+                      <p className="text-[11px] text-slate-400 font-medium truncate mt-0.5">
+                        {item.cat}
+                      </p>
+                    </div>
 
-                  <div className="text-right shrink-0">
-                    <p className="text-sm font-black text-primary leading-none">
-                      {item.sales}
-                    </p>
-                    <p className="text-[10px] text-slate-400 font-medium mt-1">bookings</p>
+                    <div className="text-right shrink-0">
+                      <p className="text-sm font-black text-primary leading-none">
+                        {item.sales}
+                      </p>
+                      <p className="text-[10px] text-slate-400 font-medium mt-1">bookings</p>
+                    </div>
                   </div>
-                </div>
-              ))
+                );
+              })
             ) : (
               <p className="text-center text-slate-400 text-sm font-semibold py-10">
                 No vehicle booking data yet

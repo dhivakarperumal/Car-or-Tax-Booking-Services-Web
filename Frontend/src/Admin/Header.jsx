@@ -11,7 +11,6 @@ import {
   ShoppingBag,
   Package,
   X,
-  AlertTriangle,
   ArrowRight,
   LayoutDashboard,
   CarFront,
@@ -30,43 +29,6 @@ import {
 
 import { useAuth } from "../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../utils/media";
-
-const backendUrl = (import.meta.env.VITE_BACKEND_URL || "http://localhost:5000").replace(/\/$/, "");
-
-const extractList = (payload) => {
-  if (Array.isArray(payload)) return payload;
-  if (Array.isArray(payload?.data)) return payload.data;
-  return [];
-};
-
-const getHeaderProductImage = (product) => {
-  const getFirstImage = (value) => {
-    if (!value) return "";
-    if (Array.isArray(value)) return value[0] || "";
-    if (typeof value !== "string") return "";
-
-    try {
-      const parsed = JSON.parse(value);
-      return Array.isArray(parsed) ? parsed[0] || "" : parsed || "";
-    } catch {
-      return value;
-    }
-  };
-
-  let variants = product.variants;
-  if (typeof variants === "string") {
-    try {
-      variants = JSON.parse(variants);
-    } catch {
-      variants = [];
-    }
-  }
-  const image = getFirstImage(variants?.[0]?.images) || getFirstImage(product.images);
-  const fallback = `https://ui-avatars.com/api/?name=${encodeURIComponent(product.name || "Vehicle")}&background=102925&color=2ADB79`;
-
-  if (!image || /^(https?:|data:|blob:)/i.test(image)) return image || fallback;
-  return `${backendUrl}${image.startsWith("/") ? image : `/${image}`}`;
-};
 
 const pageMeta = {
   "/admin": { title: "Dashboard", subtitle: "Fleet & booking overview", icon: LayoutDashboard },
@@ -132,11 +94,6 @@ const Header = ({ onMenuClick }) => {
   const mobileSearchRef = useRef(null);
   const mobileSearchInputRef = useRef(null);
 
-  // Low stock state
-  const [lowStockItems, setLowStockItems] = useState([]);
-  const [showLowStock, setShowLowStock] = useState(false);
-  const lowStockRef = useRef(null);
-
   const notifRef = useRef(null);
   const profileRef = useRef(null);
 
@@ -163,7 +120,6 @@ const Header = ({ onMenuClick }) => {
       if (e.key === "Escape") {
         setShowSearchResults(false);
         setShowNotifications(false);
-        setShowLowStock(false);
         setShowDropdown(false);
       }
     };
@@ -304,9 +260,6 @@ const Header = ({ onMenuClick }) => {
       if (!clickedInsideDesktopSearch && !clickedInsideMobileSearch) {
         setShowSearchResults(false);
       }
-      if (lowStockRef.current && !lowStockRef.current.contains(e.target)) {
-        setShowLowStock(false);
-      }
       if (notifRef.current && !notifRef.current.contains(e.target)) {
         setShowNotifications(false);
       }
@@ -319,54 +272,19 @@ const Header = ({ onMenuClick }) => {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  useEffect(() => {
-    const fetchLowStockProducts = async () => {
-      try {
-        const res = await api.get("/products");
-        const products = extractList(res.data);
-        const alerts = products
-          .filter((p) => {
-            const stock = parseInt(p.total_stock ?? p.stock ?? 0, 10);
-            return stock <= 10;
-          })
-          .sort((a, b) => {
-            const sa = parseInt(a.total_stock ?? a.stock ?? 0, 10);
-            const sb = parseInt(b.total_stock ?? b.stock ?? 0, 10);
-            return sa - sb;
-          });
-        setLowStockItems(alerts);
-      } catch (e) {
-        console.error("Failed to fetch low stock", e);
-      }
-    };
-
-    fetchLowStockProducts();
-    const interval = setInterval(fetchLowStockProducts, 60000);
-    return () => clearInterval(interval);
-  }, []);
-
   const handleNotificationClick = (orderId) => {
     navigate(`/admin/orders/${orderId}`);
     setShowNotifications(false);
   };
 
-  const toggleLowStock = () => {
-    setShowLowStock((prev) => !prev);
-    setShowNotifications(false);
-    setShowDropdown(false);
-    setShowSearchResults(false);
-  };
-
   const toggleNotifications = () => {
     setShowNotifications((prev) => !prev);
-    setShowLowStock(false);
     setShowDropdown(false);
     setShowSearchResults(false);
   };
 
   const toggleProfileDropdown = () => {
     setShowDropdown((prev) => !prev);
-    setShowLowStock(false);
     setShowNotifications(false);
     setShowSearchResults(false);
   };
@@ -541,110 +459,6 @@ const Header = ({ onMenuClick }) => {
           >
             <Search className="w-[18px] h-[18px]" />
           </button>
-
-          {/* LOW AVAILABILITY ALERT */}
-          <div className="relative" ref={lowStockRef}>
-            <button
-              type="button"
-              onClick={toggleLowStock}
-              title="Low Vehicle Availability Alerts"
-              aria-label="Low Vehicle Availability Alerts"
-              className={`relative flex items-center justify-center w-10 h-10 rounded-xl border transition-all active:scale-95 cursor-pointer ${
-                showLowStock
-                  ? "bg-amber-500/20 text-amber-300 border-amber-400/50 ring-2 ring-amber-400/20"
-                  : "bg-white/[0.06] text-amber-300/90 border-white/10 hover:bg-amber-500/15 hover:border-amber-400/35"
-              }`}
-            >
-              <AlertTriangle className="w-[18px] h-[18px]" />
-              {lowStockItems.length > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 px-1 items-center justify-center rounded-full bg-amber-500 text-[10px] font-bold text-slate-950 ring-2 ring-[#081512] shadow-sm">
-                  {lowStockItems.length > 9 ? "9+" : lowStockItems.length}
-                </span>
-              )}
-            </button>
-
-            {showLowStock && (
-              <div className="absolute right-0 mt-3 w-[min(20rem,calc(100vw-2rem))] bg-[#0b1915] border border-white/15 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.45)] z-50 overflow-hidden">
-                <div className="px-4 py-3.5 border-b border-white/10 flex items-center justify-between bg-amber-500/10">
-                  <div className="flex items-center gap-2">
-                    <span className="w-7 h-7 rounded-lg bg-amber-500/20 flex items-center justify-center text-amber-300">
-                      <AlertTriangle className="w-4 h-4" />
-                    </span>
-                    <h3 className="text-xs font-bold text-white uppercase tracking-wide">
-                      Low Availability
-                    </h3>
-                  </div>
-                  <span className="text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full">
-                    {lowStockItems.length} Alert{lowStockItems.length !== 1 ? "s" : ""}
-                  </span>
-                </div>
-
-                <div className="max-h-[360px] overflow-y-auto divide-y divide-white/[0.07]">
-                  {lowStockItems.length > 0 ? (
-                    lowStockItems.map((product) => {
-                      const stock = parseInt(product.total_stock ?? product.stock ?? 0, 10);
-                      const isOut = stock <= 0;
-                      const img = getHeaderProductImage(product);
-                      return (
-                        <div
-                          key={product.id}
-                          className="w-full px-4 py-3 flex items-center gap-3"
-                        >
-                          <div className="w-10 h-10 rounded-xl overflow-hidden bg-white/5 border border-white/10 shrink-0">
-                            <img
-                              src={img}
-                              alt={product.name}
-                              className="w-full h-full object-cover"
-                              onError={(event) => {
-                                event.currentTarget.onerror = null;
-                                event.currentTarget.src = `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                                  product.name || "Vehicle"
-                                )}&background=102925&color=2ADB79`;
-                              }}
-                            />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <p className="text-xs font-bold text-white truncate">
-                              {product.name}
-                            </p>
-                            <p className="text-[10px] text-white/45 font-semibold uppercase tracking-wider truncate mt-0.5">
-                              {product.category || product.product_code || "—"}
-                            </p>
-                          </div>
-                          <div className="text-right shrink-0">
-                            <p
-                              className={`text-sm font-bold leading-none ${
-                                isOut ? "text-rose-400" : "text-amber-300"
-                              }`}
-                            >
-                              {stock}
-                            </p>
-                            <span
-                              className={`inline-block mt-1 text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${
-                                isOut
-                                  ? "bg-rose-500/20 text-rose-300"
-                                  : "bg-amber-500/20 text-amber-300"
-                              }`}
-                            >
-                              {isOut ? "Out" : "Low"}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })
-                  ) : (
-                    <div className="px-6 py-10 text-center">
-                      <Package className="mx-auto w-9 h-9 text-white/25 mb-2" />
-                      <p className="text-xs font-semibold text-white/60">
-                        All fleet stock is healthy
-                      </p>
-                    </div>
-                  )}
-                </div>
-
-              </div>
-            )}
-          </div>
 
           {/* NOTIFICATIONS */}
           <div className="relative" ref={notifRef}>

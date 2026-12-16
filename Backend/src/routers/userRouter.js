@@ -24,6 +24,54 @@ function requireAdmin(request, response, next) {
   return next();
 }
 
+function validateAdminUserPayload(body, { requirePassword }) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return { error: "User details must be an object." };
+  }
+
+  const username = typeof body.username === "string" ? body.username.trim() : "";
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const rawRole = body.role === undefined ? "customer" : String(body.role).trim().toLowerCase();
+  const rawStatus = body.status === undefined ? "active" : String(body.status).trim().toLowerCase();
+
+  if (username.length < 2 || username.length > 120) {
+    return { error: "Enter a name between 2 and 120 characters." };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 191) {
+    return { error: "Enter a valid email address." };
+  }
+  if (phone && (!/^[+\d\s()-]{6,24}$/.test(phone) || phone.replace(/\D/g, "").length < 7)) {
+    return { error: "Enter a valid phone number." };
+  }
+  if (requirePassword) {
+    if (password.length < 8 || password.length > 72) {
+      return { error: "Password must be between 8 and 72 characters." };
+    }
+  } else if (password && (password.length < 8 || password.length > 72)) {
+    return { error: "New password must be between 8 and 72 characters." };
+  }
+
+  if (!["customer", "user", "admin"].includes(rawRole)) {
+    return { error: "Select a valid user role." };
+  }
+  if (!["active", "inactive"].includes(rawStatus)) {
+    return { error: "Select a valid account status." };
+  }
+
+  return {
+    data: {
+      username,
+      email,
+      phone: phone || null,
+      password: password || undefined,
+      role: rawRole === "admin" ? "admin" : "customer",
+      status: rawStatus === "inactive" ? "inactive" : "active",
+    },
+  };
+}
+
 function createUserRouter(authService) {
   const router = express.Router();
 
@@ -113,6 +161,74 @@ function createUserRouter(authService) {
   router.get("/", requireAuthentication, requireAdmin, async (request, response, next) => {
     try {
       return response.json(await authService.listUsers());
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post("/", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const { data, error } = validateAdminUserPayload(request.body, { requirePassword: true });
+    if (error) {
+      return response.status(400).json({ message: error });
+    }
+
+    try {
+      const created = await authService.adminCreateUser(data);
+      return response.status(201).json(created);
+    } catch (err) {
+      if (err.code === "ER_DUP_ENTRY") {
+        return response.status(409).json({ message: "Email or phone is already registered." });
+      }
+      return next(err);
+    }
+  });
+
+  router.put("/:id", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const targetId = Number(request.params.id);
+    if (!Number.isInteger(targetId) || targetId < 1) {
+      return response.status(400).json({ message: "Invalid user ID." });
+    }
+
+    const { data, error } = validateAdminUserPayload(request.body, { requirePassword: false });
+    if (error) {
+      return response.status(400).json({ message: error });
+    }
+    if (targetId === Number(request.auth.id) && data.status === "inactive") {
+      return response.status(400).json({ message: "You cannot deactivate your own active admin account." });
+    }
+    if (targetId === Number(request.auth.id) && data.role !== "admin") {
+      return response.status(400).json({ message: "You cannot remove administrator access from your own signed-in account." });
+    }
+
+    try {
+      const updated = await authService.adminUpdateUser(targetId, data);
+      if (!updated) {
+        return response.status(404).json({ message: "User not found." });
+      }
+      return response.json(updated);
+    } catch (err) {
+      if (err.code === "ER_DUP_ENTRY") {
+        return response.status(409).json({ message: "Email or phone is already used by another account." });
+      }
+      return next(err);
+    }
+  });
+
+  router.delete("/:id", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const targetId = Number(request.params.id);
+    if (!Number.isInteger(targetId) || targetId < 1) {
+      return response.status(400).json({ message: "Invalid user ID." });
+    }
+    if (targetId === Number(request.auth.id)) {
+      return response.status(400).json({ message: "You cannot delete your own signed-in admin account." });
+    }
+
+    try {
+      const deleted = await authService.adminDeleteUser(targetId);
+      if (!deleted) {
+        return response.status(404).json({ message: "User not found." });
+      }
+      return response.json({ message: "User deleted successfully." });
     } catch (error) {
       return next(error);
     }

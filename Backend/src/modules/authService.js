@@ -6,6 +6,14 @@ const { OAuth2Client } = require("google-auth-library");
 const USER_COLUMNS = "id, user_id, username, email, phone, profile_image, role, status, created_at, updated_at";
 const AUTH_USER_COLUMNS = `${USER_COLUMNS}, password_hash`;
 
+function normalizeRole(role) {
+  return String(role || "").trim().toLowerCase() === "admin" ? "admin" : "customer";
+}
+
+function normalizeStatus(status) {
+  return String(status || "").trim().toLowerCase() === "inactive" ? "inactive" : "active";
+}
+
 function toPublicUser(user) {
   return {
     id: user.id,
@@ -15,8 +23,9 @@ function toPublicUser(user) {
     email: user.email,
     phone: user.phone,
     profile_image: user.profile_image || null,
-    role: user.role,
-    status: user.status,
+    role: normalizeRole(user.role),
+    status: normalizeStatus(user.status),
+    booking_count: Number(user.booking_count || 0),
     created_at: user.created_at,
     updated_at: user.updated_at,
   };
@@ -42,9 +51,23 @@ function createAuthService(pool) {
   return {
     async listUsers() {
       const [users] = await pool.execute(
-        `SELECT ${USER_COLUMNS} FROM users ORDER BY created_at DESC`,
+        `SELECT ${USER_COLUMNS} FROM users ORDER BY created_at DESC, id DESC`,
       );
-      return users.map(toPublicUser);
+      const [bookingRows] = await pool.execute(
+        `SELECT customer_user_id, COUNT(*) AS booking_count
+         FROM bookings
+         WHERE customer_user_id IS NOT NULL
+         GROUP BY customer_user_id`,
+      );
+      const bookingCounts = new Map(
+        bookingRows.map((row) => [row.customer_user_id, Number(row.booking_count || 0)]),
+      );
+      return users.map((user) =>
+        toPublicUser({
+          ...user,
+          booking_count: bookingCounts.get(user.user_id) || 0,
+        }),
+      );
     },
 
     async getUserById(userId) {
@@ -65,6 +88,51 @@ function createAuthService(pool) {
       }
 
       return this.getUserById(userId);
+    },
+
+    async adminCreateUser({ username, email, phone, password, role = "customer", status = "active" }) {
+      const passwordHash = await bcrypt.hash(password, 12);
+      const userId = randomUUID();
+      const safeRole = role === "admin" ? "admin" : "customer";
+      const safeStatus = status === "inactive" ? "inactive" : "active";
+      await pool.execute(
+        "INSERT INTO users (user_id, username, email, phone, password_hash, role, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [userId, username, email.toLowerCase(), phone || null, passwordHash, safeRole, safeStatus],
+      );
+      const [users] = await pool.execute(
+        `SELECT ${USER_COLUMNS} FROM users WHERE user_id = ?`,
+        [userId],
+      );
+      return toPublicUser(users[0]);
+    },
+
+    async adminUpdateUser(targetId, { username, email, phone, role, status, password }) {
+      const safeRole = normalizeRole(role);
+      const safeStatus = normalizeStatus(status);
+      const hasPassword = typeof password === "string" && password.length > 0;
+
+      let result;
+      if (hasPassword) {
+        const passwordHash = await bcrypt.hash(password, 12);
+        [result] = await pool.execute(
+          "UPDATE users SET username = ?, email = ?, phone = ?, role = ?, status = ?, password_hash = ? WHERE id = ?",
+          [username, email.toLowerCase(), phone || null, safeRole, safeStatus, passwordHash, targetId],
+        );
+      } else {
+        [result] = await pool.execute(
+          "UPDATE users SET username = ?, email = ?, phone = ?, role = ?, status = ? WHERE id = ?",
+          [username, email.toLowerCase(), phone || null, safeRole, safeStatus, targetId],
+        );
+      }
+      if (result.affectedRows === 0) {
+        return null;
+      }
+      return this.getUserById(targetId);
+    },
+
+    async adminDeleteUser(targetId) {
+      const [result] = await pool.execute("DELETE FROM users WHERE id = ?", [targetId]);
+      return result.affectedRows > 0;
     },
 
     async changePassword(userId, { currentPassword, newPassword }) {

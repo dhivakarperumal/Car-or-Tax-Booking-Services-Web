@@ -1,0 +1,290 @@
+const express = require("express");
+const jwt = require("jsonwebtoken");
+
+function requireAdminAuth(request, response, next) {
+  const authorization = request.get("authorization") || "";
+  const [scheme, token] = authorization.split(" ");
+  if (scheme !== "Bearer" || !token) {
+    return response.status(401).json({ message: "Sign in as an administrator to view dashboard." });
+  }
+
+  try {
+    request.auth = jwt.verify(token, process.env.JWT_SECRET);
+  } catch {
+    return response.status(401).json({ message: "Your session is invalid or expired." });
+  }
+
+  if (request.auth?.role !== "admin") {
+    return response.status(403).json({ message: "Administrator access is required." });
+  }
+  return next();
+}
+
+function parseJson(value, fallback = {}) {
+  if (!value) return fallback;
+  if (typeof value === "object") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return fallback;
+  }
+}
+
+function getVehicleImage(vehicleData) {
+  if (!vehicleData || typeof vehicleData !== "object") return "";
+  if (typeof vehicleData.image === "string" && vehicleData.image.trim()) return vehicleData.image.trim();
+  if (Array.isArray(vehicleData.images) && vehicleData.images[0]) return vehicleData.images[0];
+  if (Array.isArray(vehicleData.variants) && vehicleData.variants[0]?.images?.[0]) {
+    return vehicleData.variants[0].images[0];
+  }
+  return "";
+}
+
+function getVehicleName(vehicleData, fallbackId) {
+  if (!vehicleData || typeof vehicleData !== "object") return `Vehicle #${fallbackId}`;
+  return (
+    vehicleData.name ||
+    [vehicleData.brand, vehicleData.model, vehicleData.variant].filter(Boolean).join(" ") ||
+    `Vehicle #${fallbackId}`
+  );
+}
+
+function mapAdminStageToBucket(sqlStatus, adminStatus) {
+  if (sqlStatus === "cancelled" || adminStatus === "Cancelled") return "Cancelled";
+  if (adminStatus === "Completed" || adminStatus === "Delivered") return "Delivered";
+  if (adminStatus === "Trip in Progress" || adminStatus === "Shipped" || adminStatus === "Out for Delivery") {
+    return "Shipped";
+  }
+  if (adminStatus === "Driver Assigned" || adminStatus === "Delivery" || adminStatus === "Packed") {
+    return "Packed";
+  }
+  if (adminStatus === "Confirmed") return "Confirmed";
+  return "Order Placed";
+}
+
+const formatInr = (amount) =>
+  `₹${Math.round(Number(amount) || 0).toLocaleString("en-IN")}`;
+
+function createDashboardRouter(pool) {
+  const router = express.Router();
+
+  router.get("/", requireAdminAuth, async (request, response, next) => {
+    const range = ["week", "month", "all"].includes(request.query.range)
+      ? request.query.range
+      : "week";
+
+    try {
+      const [bookingRows] = await pool.execute(`
+        SELECT b.id, b.booking_id, b.vehicle_id, b.status, b.data, b.created_at,
+               v.data AS vehicle_data
+        FROM bookings b
+        LEFT JOIN vehicles v ON v.id = b.vehicle_id
+        ORDER BY b.created_at DESC, b.id DESC
+      `);
+
+      const [vehicleRows] = await pool.execute("SELECT id, data FROM vehicles ORDER BY id DESC");
+      const [[customerRow]] = await pool.execute(
+        "SELECT COUNT(*) AS count FROM users WHERE role = 'customer'",
+      );
+      const [[driverRow]] = await pool.execute(
+        "SELECT COUNT(*) AS count FROM drivers WHERE status = 'Active'",
+      );
+      const [[expenseRow]] = await pool.execute(
+        "SELECT COALESCE(SUM(CASE WHEN approval_status != 'Rejected' THEN total_amount ELSE 0 END), 0) AS total FROM expenses",
+      );
+
+      let totalRevenue = 0;
+      const orderStatusCounts = {
+        "Order Placed": 0,
+        Confirmed: 0,
+        Packed: 0,
+        Shipped: 0,
+        Delivered: 0,
+        Cancelled: 0,
+      };
+      const vehicleBookingCounts = new Map();
+      const revenueBuckets = new Map();
+      const now = new Date();
+
+      for (const row of bookingRows) {
+        const bData = parseJson(row.data, {});
+        const vData = parseJson(row.vehicle_data, {});
+        const bucket = mapAdminStageToBucket(row.status, bData.adminStatus);
+        orderStatusCounts[bucket] = (orderStatusCounts[bucket] || 0) + 1;
+
+        const fare = Number(bData?.pricing?.total || 0);
+        if (bucket !== "Cancelled") {
+          totalRevenue += fare;
+
+          const vId = row.vehicle_id;
+          if (vId) {
+            const current = vehicleBookingCounts.get(vId) || {
+              name: bData?.vehicle?.name || getVehicleName(vData, vId),
+              cat: [vData.category, vData.seating_capacity ? `${vData.seating_capacity} Seater` : ""]
+                .filter(Boolean)
+                .join(" • ") || "Fleet Vehicle",
+              sales: 0,
+              img: bData?.vehicle?.image || getVehicleImage(vData),
+            };
+            current.sales += 1;
+            vehicleBookingCounts.set(vId, current);
+          }
+
+          const created = row.created_at ? new Date(row.created_at) : now;
+          if (!Number.isNaN(created.getTime())) {
+            let key = "";
+            if (range === "week") {
+              const diffDays = (now.getTime() - created.getTime()) / 86400000;
+              if (diffDays <= 7) {
+                key = created.toLocaleDateString("en-IN", { weekday: "short" });
+              }
+            } else if (range === "month") {
+              const diffDays = (now.getTime() - created.getTime()) / 86400000;
+              if (diffDays <= 31) {
+                const weekNum = Math.min(4, Math.max(1, Math.ceil(created.getDate() / 7)));
+                key = `Week ${weekNum}`;
+              }
+            } else {
+              key = created.toLocaleDateString("en-IN", { month: "short", year: "2-digit" });
+            }
+            if (key) {
+              revenueBuckets.set(key, (revenueBuckets.get(key) || 0) + fare);
+            }
+          }
+        }
+      }
+
+      let revenueTrends = [];
+      if (range === "week") {
+        const days = [];
+        for (let i = 6; i >= 0; i -= 1) {
+          const dt = new Date(now.getTime() - i * 86400000);
+          const label = dt.toLocaleDateString("en-IN", { weekday: "short" });
+          days.push({ month: label, revenue: revenueBuckets.get(label) || 0 });
+        }
+        revenueTrends = days;
+      } else if (range === "month") {
+        revenueTrends = ["Week 1", "Week 2", "Week 3", "Week 4"].map((wk) => ({
+          month: wk,
+          revenue: revenueBuckets.get(wk) || 0,
+        }));
+      } else {
+        const entries = Array.from(revenueBuckets.entries()).map(([month, revenue]) => ({
+          month,
+          revenue,
+        }));
+        revenueTrends = entries.length > 0
+          ? entries
+          : [{ month: now.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), revenue: 0 }];
+      }
+
+      let activeFleetCount = 0;
+      const lowStockAlerts = [];
+      for (const vRow of vehicleRows) {
+        const vData = parseJson(vRow.data, {});
+        const isReady = vData.publish_status === "Published" && vData.status === "Available";
+        if (isReady) {
+          activeFleetCount += 1;
+        } else {
+          lowStockAlerts.push({
+            name: getVehicleName(vData, vRow.id),
+            stock: vData.status === "Available" ? 1 : 0,
+            img: getVehicleImage(vData),
+          });
+        }
+      }
+
+      const recentOrders = bookingRows.slice(0, 8).map((row) => {
+        const bData = parseJson(row.data, {});
+        const bucket = mapAdminStageToBucket(row.status, bData.adminStatus);
+        return {
+          id: row.booking_id,
+          numericId: row.id,
+          customer: bData.fullName || "Guest Rider",
+          date: row.created_at,
+          amount: formatInr(bData?.pricing?.total || 0),
+          status: bucket,
+        };
+      });
+
+      const topProducts = Array.from(vehicleBookingCounts.values())
+        .sort((a, b) => b.sales - a.sales)
+        .slice(0, 5);
+
+      const stats = [
+        {
+          label: "Total Revenue",
+          value: formatInr(totalRevenue),
+          trend: "Live",
+          trendUp: true,
+          icon: "rupee",
+        },
+        {
+          label: "Total Bookings",
+          value: bookingRows.length.toLocaleString("en-IN"),
+          trend: "Live",
+          trendUp: true,
+          icon: "bag",
+        },
+        {
+          label: "Active Fleet",
+          value: activeFleetCount.toLocaleString("en-IN"),
+          trend: `${vehicleRows.length} total`,
+          trendUp: activeFleetCount > 0,
+          icon: "saree",
+        },
+        {
+          label: "Riders & Customers",
+          value: Number(customerRow?.count || 0).toLocaleString("en-IN"),
+          trend: `${Number(driverRow?.count || 0)} drivers`,
+          trendUp: true,
+          icon: "users",
+        },
+        {
+          label: "Pending Requests",
+          value: orderStatusCounts["Order Placed"].toLocaleString("en-IN"),
+          trend: "Dispatch",
+          trendUp: orderStatusCounts["Order Placed"] === 0,
+          icon: "pending",
+        },
+        {
+          label: "Trips in Progress",
+          value: (orderStatusCounts.Packed + orderStatusCounts.Shipped).toLocaleString("en-IN"),
+          trend: "Active",
+          trendUp: true,
+          icon: "truck",
+        },
+        {
+          label: "Unavailable Cars",
+          value: lowStockAlerts.length.toLocaleString("en-IN"),
+          trend: lowStockAlerts.length > 0 ? "Review" : "Clear",
+          trendUp: lowStockAlerts.length === 0,
+          icon: "lowstock",
+        },
+        {
+          label: "Fleet Expenses",
+          value: formatInr(expenseRow?.total || 0),
+          trend: "Tracked",
+          trendUp: true,
+          icon: "offer",
+        },
+      ];
+
+      return response.json({
+        isDemo: false,
+        stats,
+        revenueTrends,
+        orderStatusCounts,
+        lowStockAlerts: lowStockAlerts.slice(0, 6),
+        recentOrders,
+        topProducts,
+      });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  return router;
+}
+
+module.exports = createDashboardRouter;

@@ -159,28 +159,18 @@ function Login() {
             <span className="h-px flex-1 bg-section" />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex min-w-0 items-center justify-center [&>div]:w-full [&>div]:max-w-full [&_iframe]:!w-full">
-              <GoogleLogin
-                onSuccess={handleGoogleSuccess}
-                onError={() => toast.error("Google sign-in could not be completed.")}
-                type="standard"
-                theme="outline"
-                size="large"
-                shape="pill"
-                text="continue_with"
-                width={190}
-                logo_alignment="center"
-              />
-            </div>
-            <button
-              type="button"
-              onClick={() => toast.error("Apple sign-in is not configured yet.")}
-              className="flex h-10 items-center justify-center gap-2 rounded-full border border-section bg-white px-3 text-sm font-semibold text-heading transition hover:border-slate-300 hover:bg-slate-50"
-            >
-              <FaApple className="h-5 w-5" aria-hidden="true" />
-              Apple
-            </button>
+          <div className="flex justify-center">
+            <GoogleLogin
+              onSuccess={handleGoogleSuccess}
+              onError={() => toast.error("Google sign-in could not be completed.")}
+              type="standard"
+              theme="outline"
+              size="large"
+              shape="pill"
+              text="continue_with"
+              width={190}
+              logo_alignment="center"
+            />
           </div>
 
           <p className="mt-5 text-center text-xs text-heading sm:text-sm">
