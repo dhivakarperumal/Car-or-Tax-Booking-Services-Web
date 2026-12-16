@@ -68,6 +68,7 @@ function createBookingRouter(pool) {
   router.get("/admin", requireAdminAuth, controller.listAdmin);
   router.get("/admin/:id", requireAdminAuth, controller.getAdmin);
   router.put("/admin/:id/status", requireAdminAuth, controller.updateAdminStatus);
+  router.put("/admin/:id/payment", requireAdminAuth, controller.updateAdminPayment);
   router.get("/mine", attachOptionalCustomer, controller.listMine);
   router.get("/availability/:vehicleId", controller.availability);
   router.get("/:bookingId", controller.get);
@@ -81,6 +82,7 @@ function createOrdersRouter(pool) {
   router.get("/", requireAdminAuth, controller.listAdmin);
   router.get("/:id", requireAdminAuth, controller.getAdmin);
   router.put("/:id/status", requireAdminAuth, controller.updateAdminStatus);
+  router.put("/:id/payment", requireAdminAuth, controller.updateAdminPayment);
   return router;
 }
 

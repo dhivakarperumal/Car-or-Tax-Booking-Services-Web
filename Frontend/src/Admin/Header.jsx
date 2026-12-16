@@ -670,6 +670,15 @@ const Header = ({ onMenuClick }) => {
                 </div>
 
                 <Link
+                  to="/admin/settings"
+                  onClick={() => setShowDropdown(false)}
+                  className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/[0.07] hover:text-primary-light text-xs font-semibold text-white/80 transition-colors"
+                >
+                  <Settings className="w-4 h-4 text-primary-light/80" />
+                  <span>Settings</span>
+                </Link>
+
+                <Link
                   to="/admin/profile"
                   onClick={() => setShowDropdown(false)}
                   className="flex items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-white/[0.07] hover:text-primary-light text-xs font-semibold text-white/80 transition-colors"

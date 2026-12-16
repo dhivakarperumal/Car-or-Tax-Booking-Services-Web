@@ -482,11 +482,27 @@ const OrderDetail = () => {
                 <span className="font-bold text-slate-800">{formatMoney(pricing.deposit)}</span>
               </div>
               <div className="flex items-center justify-between border-t border-slate-200 pt-3 text-base font-black text-[#004D40]">
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   <CreditCard size={17} /> Total ({booking.payment_method || "Pay at Pickup"})
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                      booking.payment_status === "Paid"
+                        ? "bg-emerald-100 text-emerald-700"
+                        : booking.payment_status === "Overdue"
+                          ? "bg-rose-100 text-rose-700"
+                          : "bg-amber-100 text-amber-800"
+                    }`}
+                  >
+                    {booking.payment_status || "Pending"}
+                  </span>
                 </span>
                 <span>{formatMoney(booking.total_amount)}</span>
               </div>
+              {booking.payment_reference && (
+                <p className="text-right font-mono text-xs text-slate-500">
+                  Payment Ref: {booking.payment_reference}
+                </p>
+              )}
             </div>
           </div>
         </div>

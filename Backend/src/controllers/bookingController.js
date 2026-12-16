@@ -25,6 +25,39 @@ const ADMIN_BOOKING_STATUSES = new Set([
   "Cancelled",
 ]);
 
+const ADMIN_PAYMENT_STATUSES = new Set([
+  "Paid",
+  "Pending",
+  "Overdue",
+  "Refunded",
+]);
+
+const ADMIN_PAYMENT_METHODS = new Set([
+  "Pay at Pickup",
+  "Cash",
+  "UPI",
+  "Card",
+  "Online",
+  "Bank Transfer",
+]);
+
+function normalizeAdminPaymentStatus(status) {
+  const value = cleanText(status, 40).toLowerCase();
+  if (value === "paid") return "Paid";
+  if (value === "overdue") return "Overdue";
+  if (value === "refunded") return "Refunded";
+  return "Pending";
+}
+
+function normalizeAdminPaymentMethod(method) {
+  const raw = cleanText(method, 40);
+  if (!raw || raw.toLowerCase() === "pay_at_pickup") return "Pay at Pickup";
+  for (const allowed of ADMIN_PAYMENT_METHODS) {
+    if (allowed.toLowerCase() === raw.toLowerCase()) return allowed;
+  }
+  return raw;
+}
+
 function normalizeAdminStatusFilter(status) {
   const value = cleanText(status, 40).toLowerCase();
   if (!value || value === "all") return "all";
@@ -76,9 +109,8 @@ function mapBookingRowToAdminOrder(row) {
     : (publicData.adminStatus || "Order Placed");
   const totalAmount = Number(pricing.total || 0);
   const rentalDays = Number(pricing.rentalDays || 1);
-  const paymentMethod = publicData.paymentMethod === "pay_at_pickup"
-    ? "Pay at Pickup"
-    : (publicData.paymentMethod || "Pay at Pickup");
+  const paymentMethod = normalizeAdminPaymentMethod(publicData.paymentMethod);
+  const paymentStatus = normalizeAdminPaymentStatus(publicData.paymentStatus);
 
   return {
     id: row.id,
@@ -122,7 +154,10 @@ function mapBookingRowToAdminOrder(row) {
     total_amount: totalAmount,
     rental_days: rentalDays,
     payment_method: paymentMethod,
-    payment_status: publicData.paymentStatus || "pay_at_pickup",
+    payment_status: paymentStatus,
+    payment_reference: publicData.paymentReference || "",
+    payment_notes: publicData.paymentNotes || "",
+    paid_at: publicData.paidAt || null,
     status: mappedStatus,
     driver_name: publicData.driverName || "",
     driver_phone: publicData.driverPhone || "",
@@ -412,6 +447,79 @@ function createBookingController(pool) {
         await pool.execute(
           "UPDATE bookings SET status = ?, data = ? WHERE id = ?",
           [sqlStatus, JSON.stringify(updatedData), rows[0].id],
+        );
+
+        const [updatedRows] = await pool.execute(
+          `SELECT b.*, v.data AS vehicle_data
+           FROM bookings b
+           LEFT JOIN vehicles v ON v.id = b.vehicle_id
+           WHERE b.id = ?
+           LIMIT 1`,
+          [rows[0].id],
+        );
+
+        return response.json(mapBookingRowToAdminOrder(updatedRows[0]));
+      } catch (error) {
+        return next(error);
+      }
+    },
+
+    async updateAdminPayment(request, response, next) {
+      const rawId = cleanText(request.params.id, 64);
+      const rawPaymentStatus = cleanText(request.body?.payment_status ?? request.body?.status, 40);
+      const nextPaymentStatus = normalizeAdminPaymentStatus(rawPaymentStatus);
+
+      if (!rawId || !rawPaymentStatus || !ADMIN_PAYMENT_STATUSES.has(nextPaymentStatus)) {
+        return response.status(400).json({ message: "Choose a valid payment status." });
+      }
+
+      const rawMethod = cleanText(request.body?.payment_method, 40);
+      const nextPaymentMethod = rawMethod ? normalizeAdminPaymentMethod(rawMethod) : "";
+      if (nextPaymentMethod && !ADMIN_PAYMENT_METHODS.has(nextPaymentMethod)) {
+        return response.status(400).json({ message: "Choose a valid payment method." });
+      }
+
+      const paymentReference = cleanText(request.body?.payment_reference, 120);
+      const paymentNotes = cleanText(request.body?.payment_notes, 500);
+
+      try {
+        const isNumeric = /^\d+$/.test(rawId);
+        const [rows] = await pool.execute(
+          `SELECT b.*, v.data AS vehicle_data
+           FROM bookings b
+           LEFT JOIN vehicles v ON v.id = b.vehicle_id
+           WHERE ${isNumeric ? "b.id = ?" : "b.booking_id = ?"}
+           LIMIT 1`,
+          [isNumeric ? Number(rawId) : rawId],
+        );
+
+        if (!rows[0]) {
+          return response.status(404).json({ message: "Booking not found." });
+        }
+
+        const existingData = typeof rows[0].data === "string"
+          ? JSON.parse(rows[0].data)
+          : (rows[0].data || {});
+
+        const nowIso = new Date().toISOString();
+        const updatedData = {
+          ...existingData,
+          paymentStatus: nextPaymentStatus,
+          paymentMethod: nextPaymentMethod || existingData.paymentMethod || "Pay at Pickup",
+          paymentReference,
+          paymentNotes,
+          updatedAt: nowIso,
+        };
+
+        if (nextPaymentStatus === "Paid") {
+          updatedData.paidAt = existingData.paidAt || nowIso;
+        } else if (nextPaymentStatus === "Pending") {
+          delete updatedData.paidAt;
+        }
+
+        await pool.execute(
+          "UPDATE bookings SET data = ? WHERE id = ?",
+          [JSON.stringify(updatedData), rows[0].id],
         );
 
         const [updatedRows] = await pool.execute(

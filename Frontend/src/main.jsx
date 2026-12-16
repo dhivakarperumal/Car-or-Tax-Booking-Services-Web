@@ -36,13 +36,16 @@ const AllVehicles = React.lazy(() => import("./Admin/Products/AllVehicles.jsx"))
 const Category = React.lazy(() => import("./Admin/Categories/Category.jsx"));
 const Orders = React.lazy(() => import("./Admin/Orders/Orders.jsx"));
 const OrderDetail = React.lazy(() => import("./Admin/Orders/OrderDetail.jsx"));
+const Billing = React.lazy(() => import("./Admin/Billings/Billing.jsx"));
 const BannerManagement = React.lazy(() => import("./Admin/Banners/BannerManagement.jsx"));
 const VideoManagement = React.lazy(() => import("./Admin/Banners/VideoManagement.jsx"));
 const Reviews = React.lazy(() => import("./Admin/Reviews/Reviews.jsx"));
 const DriversAdmin = React.lazy(() => import("./Admin/Drivers/DriversAdmin.jsx"));
 const AddDriver = React.lazy(() => import("./Admin/Drivers/AddDriver.jsx"));
 const Expenses = React.lazy(() => import("./Admin/Expenses/Expenses.jsx"));
+const Reports = React.lazy(() => import("./Admin/Reports/Reports.jsx"));
 const Profile = React.lazy(() => import("./Admin/Settings/Profile.jsx"));
+const Settings = React.lazy(() => import("./Admin/Settings/Settings.jsx"));
 const Users = React.lazy(() => import("./Admin/Customers/Users.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
@@ -96,6 +99,7 @@ const router = createBrowserRouter([
       { path: "orders/all", element: <Orders key="all" statusFilter="All" /> },
       { path: "orders/delivery", element: <Orders key="delivery" statusFilter="Delivery" /> },
       { path: "orders/cancelled", element: <Orders key="cancelled" statusFilter="Cancelled" /> },
+      { path: "orders/billing", element: <Billing /> },
       { path: "orders/:id", element: <OrderDetail /> },
       { path: "products/all", element: <AllVehicles /> },
       { path: "products/add/:id?", element: <AddVehicle /> },
@@ -106,6 +110,7 @@ const router = createBrowserRouter([
       { path: "drivers", element: <DriversAdmin /> },
       { path: "drivers/add/:id?", element: <AddDriver /> },
       { path: "expenses", element: <Expenses /> },
+      { path: "settings", element: <Settings /> },
       { path: "profile", element: <Profile /> },
       { path: "settings/profile", element: <Profile /> },
       { path: "users/all", element: <Users key="all" initialTab="All" /> },
