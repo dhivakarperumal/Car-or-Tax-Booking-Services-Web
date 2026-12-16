@@ -75,7 +75,7 @@ function createDashboardRouter(pool) {
 
     try {
       const [bookingRows] = await pool.execute(`
-        SELECT b.id, b.booking_id, b.vehicle_id, b.status, b.data, b.created_at,
+        SELECT b.id, b.booking_id, b.vehicle_id, b.pickup_at, b.return_at, b.status, b.data, b.created_at,
                v.data AS vehicle_data
         FROM bookings b
         LEFT JOIN vehicles v ON v.id = b.vehicle_id
@@ -83,17 +83,25 @@ function createDashboardRouter(pool) {
       `);
 
       const [vehicleRows] = await pool.execute("SELECT id, data FROM vehicles ORDER BY id DESC");
+      const [driverRows] = await pool.execute(`
+        SELECT id, driver_code, name, rating, completed_trips, availability, city, portrait, status
+        FROM drivers
+        WHERE status = 'Active'
+        ORDER BY CASE WHEN availability = 'Available' THEN 0 WHEN availability IN ('On Trip', 'Busy') THEN 1 ELSE 2 END, id DESC
+      `);
       const [[customerRow]] = await pool.execute(
         "SELECT COUNT(*) AS count FROM users WHERE role = 'customer'",
-      );
-      const [[driverRow]] = await pool.execute(
-        "SELECT COUNT(*) AS count FROM drivers WHERE status = 'Active'",
       );
       const [[expenseRow]] = await pool.execute(
         "SELECT COALESCE(SUM(CASE WHEN approval_status != 'Rejected' THEN total_amount ELSE 0 END), 0) AS total FROM expenses",
       );
 
       let totalRevenue = 0;
+      let paidAmount = 0;
+      let pendingAmount = 0;
+      let paidCount = 0;
+      let pendingCount = 0;
+      const upcomingTrips = [];
       const orderStatusCounts = {
         "Order Placed": 0,
         Confirmed: 0,
@@ -115,6 +123,28 @@ function createDashboardRouter(pool) {
         const fare = Number(bData?.pricing?.total || 0);
         if (bucket !== "Cancelled") {
           totalRevenue += fare;
+          const isPaid = String(bData?.paymentStatus || "").toLowerCase() === "paid";
+          if (isPaid) {
+            paidAmount += fare;
+            paidCount += 1;
+          } else {
+            pendingAmount += fare;
+            pendingCount += 1;
+          }
+
+          if (bucket !== "Delivered" && upcomingTrips.length < 5) {
+            upcomingTrips.push({
+              id: bData.bookingCode || row.booking_id || `DN-${String(row.id).padStart(5, "0")}`,
+              numericId: row.id,
+              customer: bData.fullName || "Guest Rider",
+              vehicle: bData?.vehicle?.name || getVehicleName(vData, row.vehicle_id),
+              pickupLocation: bData.pickupLocation || "—",
+              dropLocation: bData.dropLocation || "—",
+              pickupAt: row.pickup_at,
+              driverName: bData.driverName || "",
+              status: bucket,
+            });
+          }
 
           const vId = row.vehicle_id;
           if (vId) {
@@ -239,7 +269,7 @@ function createDashboardRouter(pool) {
         {
           label: "Riders & Customers",
           value: Number(customerRow?.count || 0).toLocaleString("en-IN"),
-          trend: `${Number(driverRow?.count || 0)} drivers`,
+          trend: `${driverRows.length} drivers`,
           trendUp: true,
           icon: "users",
         },
@@ -273,6 +303,38 @@ function createDashboardRouter(pool) {
         },
       ];
 
+      const totalExpenses = Number(expenseRow?.total || 0);
+      const driverSummary = {
+        total: driverRows.length,
+        available: driverRows.filter((d) => d.availability === "Available").length,
+        onTrip: driverRows.filter((d) => d.availability === "On Trip" || d.availability === "Busy").length,
+        offDuty: driverRows.filter(
+          (d) => d.availability !== "Available" && d.availability !== "On Trip" && d.availability !== "Busy",
+        ).length,
+        roster: driverRows.slice(0, 5).map((d) => ({
+          id: d.id,
+          driverCode: d.driver_code,
+          name: d.name,
+          rating: Number(d.rating) || 4.8,
+          completedTrips: Number(d.completed_trips) || 0,
+          availability: d.availability || "Available",
+          city: d.city || "Chennai",
+          portrait: d.portrait || "",
+        })),
+      };
+
+      const financialSummary = {
+        totalRevenue,
+        totalExpenses,
+        netBalance: totalRevenue - totalExpenses,
+        paidAmount,
+        pendingAmount,
+        paidCount,
+        pendingCount,
+        totalVehicles: vehicleRows.length,
+        activeVehicles: activeFleetCount,
+      };
+
       return response.json({
         isDemo: false,
         stats,
@@ -281,6 +343,9 @@ function createDashboardRouter(pool) {
         lowStockAlerts: lowStockAlerts.slice(0, 6),
         recentOrders,
         topProducts,
+        upcomingTrips,
+        driverSummary,
+        financialSummary,
       });
     } catch (error) {
       return next(error);

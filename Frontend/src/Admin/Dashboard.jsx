@@ -17,6 +17,10 @@ import {
   FiTag,
   FiArrowRight,
   FiCheckCircle,
+  FiMapPin,
+  FiStar,
+  FiCreditCard,
+  FiUserCheck,
 } from "react-icons/fi";
 import { FaCar, FaRupeeSign, FaTruck } from "react-icons/fa";
 import { Bar, Doughnut } from "react-chartjs-2";
@@ -56,6 +60,27 @@ const formatOrderDate = (value) => {
         year: "numeric",
       });
 };
+
+const formatOrderDateTime = (value) => {
+  if (!value) return "Schedule pending";
+
+  let date = new Date(value);
+  if (Number.isNaN(date.getTime()) && typeof value === "string") {
+    date = new Date(value.replace(" ", "T"));
+  }
+
+  return Number.isNaN(date.getTime())
+    ? "Schedule pending"
+    : date.toLocaleString("en-IN", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+};
+
+const formatInr = (amount) =>
+  `₹${Math.round(Number(amount) || 0).toLocaleString("en-IN")}`;
 
 const bookingStatusLabels = {
   "Order Placed": "Booking Requested",
@@ -141,6 +166,64 @@ const buildDummyDashboardData = (range = "week") => ({
     { name: "Honda City ZX", cat: "Sedan • Executive", sales: 106, img: "" },
     { name: "Mahindra Thar 4x4", cat: "Off-Road • Self Drive", sales: 88, img: "" },
   ],
+  upcomingTrips: [
+    {
+      id: "CB-BK-006",
+      numericId: 6,
+      customer: "Arjun Menon",
+      vehicle: "Toyota Innova Hycross",
+      pickupLocation: "Chennai Airport",
+      dropLocation: "Pondicherry",
+      pickupAt: "2026-12-16T17:30:00",
+      driverName: "Arun Kumar",
+      status: "Shipped",
+    },
+    {
+      id: "CB-BK-005",
+      numericId: 5,
+      customer: "Priya Nair",
+      vehicle: "Hyundai Creta SX",
+      pickupLocation: "T Nagar",
+      dropLocation: "Mahabalipuram",
+      pickupAt: "2026-12-16T19:00:00",
+      driverName: "",
+      status: "Confirmed",
+    },
+    {
+      id: "CB-BK-004",
+      numericId: 4,
+      customer: "Karthik Raja",
+      vehicle: "Maruti Swift Dzire",
+      pickupLocation: "Chennai Central",
+      dropLocation: "Vellore",
+      pickupAt: "2026-12-17T08:00:00",
+      driverName: "Rahul Verma",
+      status: "Packed",
+    },
+  ],
+  driverSummary: {
+    total: 12,
+    available: 7,
+    onTrip: 4,
+    offDuty: 1,
+    roster: [
+      { id: 1, driverCode: "DRV-001", name: "Arun Kumar", rating: 4.9, completedTrips: 142, availability: "Available", city: "Chennai", portrait: "" },
+      { id: 2, driverCode: "DRV-002", name: "Meena Devi", rating: 4.8, completedTrips: 118, availability: "Available", city: "Coimbatore", portrait: "" },
+      { id: 3, driverCode: "DRV-003", name: "Rahul Verma", rating: 4.9, completedTrips: 96, availability: "On Trip", city: "Bangalore", portrait: "" },
+      { id: 4, driverCode: "DRV-004", name: "Vijay Raj", rating: 4.7, completedTrips: 84, availability: "Available", city: "Madurai", portrait: "" },
+    ],
+  },
+  financialSummary: {
+    totalRevenue: 482500,
+    totalExpenses: 118400,
+    netBalance: 364100,
+    paidAmount: 348000,
+    pendingAmount: 134500,
+    paidCount: 18,
+    pendingCount: 8,
+    totalVehicles: 64,
+    activeVehicles: 58,
+  },
 });
 
 const hasLiveDashboardPayload = (payload) =>
@@ -366,7 +449,35 @@ const Dashboard = () => {
     lowStockAlerts = [],
     revenueTrends = [],
     orderStatusCounts = {},
+    upcomingTrips = [],
+    driverSummary = { total: 0, available: 0, onTrip: 0, offDuty: 0, roster: [] },
+    financialSummary = {
+      totalRevenue: 0,
+      totalExpenses: 0,
+      netBalance: 0,
+      paidAmount: 0,
+      pendingAmount: 0,
+      paidCount: 0,
+      pendingCount: 0,
+      totalVehicles: 0,
+      activeVehicles: 0,
+    },
   } = activeDashboard;
+
+  const totalCollectionBase =
+    (financialSummary.paidAmount || 0) + (financialSummary.pendingAmount || 0);
+  const collectionPct =
+    totalCollectionBase > 0
+      ? Math.round(((financialSummary.paidAmount || 0) / totalCollectionBase) * 100)
+      : 0;
+  const fleetReadinessPct =
+    financialSummary.totalVehicles > 0
+      ? Math.round(((financialSummary.activeVehicles || 0) / financialSummary.totalVehicles) * 100)
+      : 0;
+  const driverReadyPct =
+    driverSummary.total > 0
+      ? Math.round(((driverSummary.available || 0) / driverSummary.total) * 100)
+      : 0;
 
   const barChartData = {
     labels:
@@ -1050,6 +1161,375 @@ const Dashboard = () => {
                 No vehicle booking data yet
               </p>
             )}
+          </div>
+        </div>
+      </section>
+
+      {/* DISPATCH QUEUE & CHAUFFEUR ROSTER */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        {/* Upcoming & Active Dispatch */}
+        <div className="lg:col-span-7 bg-white rounded-2xl border border-[#E2E8E5] shadow-xs overflow-hidden flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#F8FAF9] via-white to-[#F8FAF9] px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#002F28] to-[#004D40] text-[#F5C45E] shadow-xs">
+                <FaTruck size={15} />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Active &amp; Upcoming Dispatch</h3>
+                <p className="text-xs text-slate-500">Live rides and pending chauffeur assignments</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/orders/delivery")}
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#004D40] hover:underline cursor-pointer"
+            >
+              <span>View Dispatch</span>
+              <FiArrowRight size={13} />
+            </button>
+          </div>
+
+          <div className="divide-y divide-slate-100 flex-1">
+            {upcomingTrips.length > 0 ? (
+              upcomingTrips.map((trip, idx) => (
+                <div
+                  key={trip.numericId || trip.id || idx}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3.5 hover:bg-[#F8FAF9] transition-colors"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-extrabold text-[#004D40]">
+                        {trip.id}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${getStatusStyle(
+                          trip.status
+                        )}`}
+                      >
+                        {bookingStatusLabels[trip.status] || trip.status}
+                      </span>
+                      {trip.driverName ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold text-[#004D40]">
+                          <FiUserCheck size={10} />
+                          {trip.driverName}
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                          Needs Driver
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs font-bold text-slate-800 truncate">
+                      {trip.customer} · <span className="font-semibold text-slate-500">{trip.vehicle}</span>
+                    </p>
+                    <p className="flex items-center gap-1.5 text-[11px] text-slate-500 truncate">
+                      <FiMapPin size={12} className="text-[#0F766E] shrink-0" />
+                      <span className="truncate">
+                        {trip.pickupLocation} → {trip.dropLocation}
+                      </span>
+                    </p>
+                  </div>
+
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-2 shrink-0">
+                    <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">
+                      {formatOrderDateTime(trip.pickupAt)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/admin/orders/${trip.numericId || trip.id}`)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-bold text-[#004D40] hover:border-[#004D40] hover:bg-[#004D40] hover:text-white transition cursor-pointer"
+                    >
+                      <FiEye size={12} />
+                      Manage
+                    </button>
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="flex flex-col items-center justify-center py-12 px-5 text-center">
+                <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-[#004D40] flex items-center justify-center mb-2">
+                  <FiCheckCircle size={20} />
+                </div>
+                <p className="text-xs font-bold text-slate-700">No active dispatch items</p>
+                <p className="text-[11px] text-slate-400 mt-1">
+                  New and confirmed rides will appear here for quick dispatch.
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Chauffeur Availability & Roster */}
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-[#E2E8E5] shadow-xs overflow-hidden flex flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-[#F8FAF9] via-white to-[#F8FAF9] px-5 py-4">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#0F766E] to-[#1AA728] text-white shadow-xs">
+                <FiUserCheck size={16} />
+              </span>
+              <div>
+                <h3 className="text-base font-extrabold text-slate-900">Chauffeur Readiness</h3>
+                <p className="text-xs text-slate-500">{driverSummary.total} active drivers in team</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/drivers/assigned")}
+              className="inline-flex items-center gap-1 text-xs font-bold text-[#004D40] hover:underline cursor-pointer"
+            >
+              <span>Assign Drivers</span>
+              <FiArrowRight size={13} />
+            </button>
+          </div>
+
+          <div className="p-5 space-y-4 flex-1 flex flex-col">
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-xl border border-emerald-200/80 bg-[#EAFBEE]/60 p-3 text-center">
+                <p className="text-lg font-black text-[#004D40] leading-none">
+                  {driverSummary.available}
+                </p>
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                  Available
+                </p>
+              </div>
+              <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-center">
+                <p className="text-lg font-black text-amber-800 leading-none">
+                  {driverSummary.onTrip}
+                </p>
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                  On Trip
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-center">
+                <p className="text-lg font-black text-slate-700 leading-none">
+                  {driverSummary.offDuty}
+                </p>
+                <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                  Off Duty
+                </p>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between text-[11px] font-bold mb-1.5">
+                <span className="text-slate-500">Dispatch Readiness</span>
+                <span className="text-[#004D40]">{driverReadyPct}% available</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#004D40] to-[#1AA728] transition-all duration-500"
+                  style={{ width: `${driverReadyPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-2.5 flex-1">
+              {(driverSummary.roster || []).length > 0 ? (
+                driverSummary.roster.map((driver) => {
+                  const portraitUrl = getDashboardImageUrl(driver.portrait);
+                  const isAvailable = driver.availability === "Available";
+                  const isOnTrip =
+                    driver.availability === "On Trip" || driver.availability === "Busy";
+                  return (
+                    <div
+                      key={driver.id || driver.driverCode}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 px-3 py-2.5 hover:border-[#004D40]/25 hover:bg-[#F8FAF9] transition-colors"
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {portraitUrl ? (
+                          <img
+                            src={portraitUrl}
+                            alt={driver.name}
+                            className="h-9 w-9 rounded-xl object-cover border border-slate-200 shrink-0"
+                          />
+                        ) : (
+                          <div className="h-9 w-9 rounded-xl bg-[#002F28] text-[#F5C45E] flex items-center justify-center text-xs font-extrabold shrink-0">
+                            {(driver.name || "D").charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold text-slate-800 truncate">{driver.name}</p>
+                          <p className="text-[11px] text-slate-500 flex items-center gap-1.5 truncate">
+                            <span className="font-mono font-semibold text-[#004D40]">
+                              {driver.driverCode}
+                            </span>
+                            <span>·</span>
+                            <span className="inline-flex items-center gap-0.5 text-amber-600 font-bold">
+                              <FiStar size={10} />
+                              {Number(driver.rating || 4.8).toFixed(1)}
+                            </span>
+                            <span>·</span>
+                            <span className="truncate">{driver.city}</span>
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-lg border px-2 py-0.5 text-[10px] font-bold ${
+                          isAvailable
+                            ? "border-emerald-200 bg-[#EAFBEE] text-[#004D40]"
+                            : isOnTrip
+                              ? "border-amber-200 bg-amber-50 text-amber-800"
+                              : "border-slate-200 bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {driver.availability}
+                      </span>
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="py-6 text-center text-xs font-semibold text-slate-400">
+                  No active chauffeurs added yet
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* TREASURY, PAYMENT COLLECTION & FLEET READINESS */}
+      <section className="grid grid-cols-1 md:grid-cols-3 gap-5">
+        {/* Revenue vs Expenses */}
+        <div className="relative overflow-hidden rounded-2xl border border-[#004D40] bg-gradient-to-br from-[#002F28] via-[#004D40] to-[#0F766E] p-5 text-white shadow-sm flex flex-col justify-between">
+          <div className="pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full bg-[#F5C45E]/15 blur-2xl" />
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#F5C45E]">
+                Treasury Overview
+              </span>
+              <button
+                type="button"
+                onClick={() => navigate("/admin/funds")}
+                className="inline-flex items-center gap-1 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-white/20 transition cursor-pointer"
+              >
+                Funds <FiArrowRight size={11} />
+              </button>
+            </div>
+            <p className="mt-3 text-2xl font-black tracking-tight">
+              {formatInr(financialSummary.netBalance)}
+            </p>
+            <p className="text-xs text-emerald-100/80">Net operating balance (Revenue − Expenses)</p>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-white/15 pt-4 text-xs">
+            <div>
+              <p className="text-emerald-100/70">Booking Revenue</p>
+              <p className="mt-0.5 text-sm font-extrabold text-white">
+                {formatInr(financialSummary.totalRevenue)}
+              </p>
+            </div>
+            <div>
+              <p className="text-emerald-100/70">Fleet Expenses</p>
+              <p className="mt-0.5 text-sm font-extrabold text-[#F5C45E]">
+                {formatInr(financialSummary.totalExpenses)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Payment Collection Health */}
+        <div className="rounded-2xl border border-[#E2E8E5] bg-white p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[#004D40]">
+                  <FiCreditCard size={15} />
+                </span>
+                <h3 className="text-sm font-extrabold text-slate-900">Payment Collection</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/admin/orders/billing")}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#004D40] hover:underline cursor-pointer"
+              >
+                Billing <FiArrowRight size={12} />
+              </button>
+            </div>
+
+            <div className="mt-4 flex items-end justify-between">
+              <div>
+                <p className="text-2xl font-black text-slate-900">{collectionPct}%</p>
+                <p className="text-xs text-slate-500">Collected of total active fares</p>
+              </div>
+              <span className="rounded-lg bg-[#EAFBEE] px-2.5 py-1 text-[11px] font-bold text-[#004D40]">
+                {financialSummary.paidCount} Paid
+              </span>
+            </div>
+
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#1AA728] to-emerald-500 transition-all duration-500"
+                style={{ width: `${collectionPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-3 border-t border-slate-100 pt-3 text-xs">
+            <div>
+              <p className="text-slate-400 font-semibold">Paid Amount</p>
+              <p className="mt-0.5 font-extrabold text-emerald-700">
+                {formatInr(financialSummary.paidAmount)}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-400 font-semibold">
+                Pending ({financialSummary.pendingCount})
+              </p>
+              <p className="mt-0.5 font-extrabold text-amber-700">
+                {formatInr(financialSummary.pendingAmount)}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Fleet Readiness */}
+        <div className="rounded-2xl border border-[#E2E8E5] bg-white p-5 shadow-xs flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+                  <FaCar size={15} />
+                </span>
+                <h3 className="text-sm font-extrabold text-slate-900">Fleet Readiness</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => navigate("/admin/products/all")}
+                className="inline-flex items-center gap-1 text-xs font-bold text-[#004D40] hover:underline cursor-pointer"
+              >
+                All Vehicles <FiArrowRight size={12} />
+              </button>
+            </div>
+
+            <div className="mt-4 flex items-end justify-between">
+              <div>
+                <p className="text-2xl font-black text-slate-900">{fleetReadinessPct}%</p>
+                <p className="text-xs text-slate-500">Vehicles published &amp; bookable</p>
+              </div>
+              <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-bold text-slate-700">
+                {financialSummary.activeVehicles} / {financialSummary.totalVehicles}
+              </span>
+            </div>
+
+            <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#004D40] to-[#0F766E] transition-all duration-500"
+                style={{ width: `${fleetReadinessPct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3 text-xs">
+            <span className="font-semibold text-slate-500">
+              {Math.max(0, (financialSummary.totalVehicles || 0) - (financialSummary.activeVehicles || 0))}{" "}
+              vehicles in draft / maintenance
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate("/admin/reports")}
+              className="font-bold text-[#004D40] hover:underline cursor-pointer"
+            >
+              Reports →
+            </button>
           </div>
         </div>
       </section>
