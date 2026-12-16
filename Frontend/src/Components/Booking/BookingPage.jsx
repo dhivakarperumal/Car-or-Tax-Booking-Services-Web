@@ -37,6 +37,11 @@ function getVehicleName(vehicle) {
   return vehicle?.name || [vehicle?.brand, vehicle?.model, vehicle?.variant].filter(Boolean).join(" ") || "Selected vehicle";
 }
 
+function isPickupInFuture(date, time) {
+  const pickupDateTime = new Date(`${date}T${time}`);
+  return Number.isFinite(pickupDateTime.getTime()) && pickupDateTime.getTime() > Date.now();
+}
+
 function BookingPage() {
   const [searchParams] = useSearchParams();
   const requestedDriverId = searchParams.get("driverId") || "";
@@ -121,17 +126,27 @@ function BookingPage() {
     const end = new Date(`${form.returnDate}T${form.returnTime || "00:00"}`);
     return end > start ? Math.max(1, Math.ceil((end - start) / 86400000)) : 0;
   }, [form.pickupDate, form.pickupTime, form.returnDate, form.returnTime]);
+  const pickupIsInPast = Boolean(
+    form.pickupDate && form.pickupTime && !isPickupInFuture(form.pickupDate, form.pickupTime),
+  );
   const availabilityKey = `${form.vehicleId}:${form.pickupDate}:${form.pickupTime}:${form.returnDate}:${form.returnTime}`;
   const availabilityForCurrentDates = availability?.key === availabilityKey ? availability.available : null;
-  const checkingAvailability = Boolean(form.vehicleId && rentalDays && availabilityForCurrentDates === null);
+  const checkingAvailability = Boolean(
+    form.vehicleId && rentalDays && !pickupIsInPast && availabilityForCurrentDates === null,
+  );
 
   useEffect(() => {
-    if (!form.vehicleId || !rentalDays) {
+    if (!form.vehicleId || !rentalDays || pickupIsInPast) {
       return undefined;
     }
 
     let active = true;
     const timer = window.setTimeout(() => {
+      if (!isPickupInFuture(form.pickupDate, form.pickupTime)) {
+        if (active) setAvailability({ key: availabilityKey, available: false });
+        return;
+      }
+
       api.get(`/bookings/availability/${encodeURIComponent(form.vehicleId)}`, {
         params: {
           pickupAt: new Date(`${form.pickupDate}T${form.pickupTime}`).toISOString(),
@@ -150,7 +165,7 @@ function BookingPage() {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [availabilityKey, form.pickupDate, form.pickupTime, form.returnDate, form.returnTime, form.vehicleId, rentalDays]);
+  }, [availabilityKey, form.pickupDate, form.pickupTime, form.returnDate, form.returnTime, form.vehicleId, pickupIsInPast, rentalDays]);
 
   const amounts = useMemo(() => {
     const daily = Number(vehicle?.price_per_day) || 0;
@@ -179,6 +194,7 @@ function BookingPage() {
       if (!form.pickupLocation.trim() || !form.dropLocation.trim()) return "Enter both pickup and drop locations.";
       if (!form.pickupDate || !form.returnDate) return "Select your pickup and return dates.";
       if (form.pickupDate < today()) return "Pickup date cannot be in the past.";
+      if (!isPickupInFuture(form.pickupDate, form.pickupTime)) return "Pickup date and time must be in the future.";
       if (!rentalDays) return "Return date and time must be after pickup.";
       if (checkingAvailability) return "Checking availability. Please wait a moment.";
       if (availabilityForCurrentDates !== true) return "This vehicle is not available for those dates. Choose another period.";
@@ -423,8 +439,9 @@ function BookingPage() {
                 <label className={`${labelClass} sm:col-span-2`}>Trip type<select className={fieldClass} value={form.tripType} onChange={(event) => update("tripType", event.target.value)}><option value="round_trip">Round trip</option><option value="one_way">One way</option></select></label>
               </div>
               {checkingAvailability && <p role="status" className="flex items-center gap-2 text-sm font-medium text-slate-500"><LoaderCircle size={16} className="animate-spin" /> Checking vehicle availability…</p>}
+              {!checkingAvailability && pickupIsInPast && <p role="status" className="text-sm font-semibold text-rose-600">Pickup date and time must be in the future. Choose a later time.</p>}
               {!checkingAvailability && availabilityForCurrentDates === true && <p role="status" className="flex items-center gap-2 text-sm font-semibold text-emerald-700"><BadgeCheck size={17} /> This vehicle is available for your dates.</p>}
-              {!checkingAvailability && availabilityForCurrentDates === false && form.pickupDate && form.returnDate && <p role="status" className="text-sm font-semibold text-rose-600">Availability could not be confirmed. Adjust the dates or try again.</p>}
+              {!checkingAvailability && !pickupIsInPast && availabilityForCurrentDates === false && form.pickupDate && form.returnDate && <p role="status" className="text-sm font-semibold text-rose-600">Availability could not be confirmed. Adjust the dates or try again.</p>}
             </div>
           )}
 
