@@ -136,3 +136,108 @@ export async function fetchCurrentAddressDetails() {
   const details = await reverseGeocodeDetails(latitude, longitude);
   return { ...details, latitude, longitude };
 }
+
+const geocodeCache = new Map();
+const routeDistanceCache = new Map();
+
+export async function geocodeLocation(query, signal) {
+  const trimmed = typeof query === "string" ? query.trim() : "";
+  if (trimmed.length < 2) return null;
+
+  const cacheKey = trimmed.toLowerCase();
+  if (geocodeCache.has(cacheKey)) {
+    return geocodeCache.get(cacheKey);
+  }
+
+  const response = await fetch(
+    `https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(trimmed)}&limit=1&accept-language=en`,
+    { signal },
+  );
+  if (!response.ok) {
+    throw new Error("Could not look up location coordinates.");
+  }
+
+  const results = await response.json();
+  const first = Array.isArray(results) ? results[0] : null;
+  if (!first) {
+    geocodeCache.set(cacheKey, null);
+    return null;
+  }
+
+  const coords = {
+    latitude: Number(first.lat),
+    longitude: Number(first.lon),
+    displayName: first.display_name || trimmed,
+  };
+  if (!Number.isFinite(coords.latitude) || !Number.isFinite(coords.longitude)) {
+    return null;
+  }
+
+  geocodeCache.set(cacheKey, coords);
+  return coords;
+}
+
+function haversineDistanceKm(from, to) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const earthRadiusKm = 6371;
+  const dLat = toRad(to.latitude - from.latitude);
+  const dLon = toRad(to.longitude - from.longitude);
+  const lat1 = toRad(from.latitude);
+  const lat2 = toRad(to.latitude);
+
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  return earthRadiusKm * c;
+}
+
+export async function calculateRouteDistanceKm(fromLocation, toLocation, signal) {
+  const [fromCoords, toCoords] = await Promise.all([
+    geocodeLocation(fromLocation, signal),
+    geocodeLocation(toLocation, signal),
+  ]);
+
+  if (!fromCoords || !toCoords) {
+    return null;
+  }
+
+  const routeKey = `${fromCoords.latitude.toFixed(4)},${fromCoords.longitude.toFixed(4)}->${toCoords.latitude.toFixed(4)},${toCoords.longitude.toFixed(4)}`;
+  if (routeDistanceCache.has(routeKey)) {
+    return routeDistanceCache.get(routeKey);
+  }
+
+  try {
+    const response = await fetch(
+      `https://router.project-osrm.org/route/v1/driving/${fromCoords.longitude},${fromCoords.latitude};${toCoords.longitude},${toCoords.latitude}?overview=false`,
+      { signal },
+    );
+    if (response.ok) {
+      const data = await response.json();
+      const meters = Number(data?.routes?.[0]?.distance);
+      if (Number.isFinite(meters) && meters >= 0) {
+        const result = {
+          oneWayKm: Math.max(1, Math.round(meters / 1000)),
+          method: "route",
+          fromName: fromCoords.displayName,
+          toName: toCoords.displayName,
+        };
+        routeDistanceCache.set(routeKey, result);
+        return result;
+      }
+    }
+  } catch (error) {
+    if (error?.name === "AbortError") throw error;
+    console.warn("OSRM driving distance lookup failed, falling back to road estimate:", error);
+  }
+
+  const straightKm = haversineDistanceKm(fromCoords, toCoords);
+  const result = {
+    oneWayKm: Math.max(1, Math.round(straightKm * 1.2)),
+    method: "estimate",
+    fromName: fromCoords.displayName,
+    toName: toCoords.displayName,
+  };
+  routeDistanceCache.set(routeKey, result);
+  return result;
+}
