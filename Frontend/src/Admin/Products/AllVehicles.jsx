@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import {
-  ArrowRight,
   CarFront,
   CheckCircle2,
   CirclePlus,
+  Eye,
   Grid3X3,
   Layers,
   List,
@@ -461,9 +461,9 @@ export default function AllVehicles() {
                       {vehicle.vehicle_location && <span className="inline-flex items-center gap-1"><MapPin size={11} />{vehicle.vehicle_location}</span>}
                     </div>
                     <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
-                      <button onClick={() => navigate(`/admin/products/add/${vehicle.id}`)} className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#F0FBF2] px-3 py-2 text-xs font-bold text-[#168522] transition hover:bg-[#E2F7E5]"><Pencil size={14} /> Edit vehicle</button>
+                      <button onClick={() => navigate(`/admin/products/view/${vehicle.id}`)} className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#004D40] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#002F28]"><Eye size={14} /> View details</button>
+                      <button onClick={() => navigate(`/admin/products/add/${vehicle.id}`)} className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-[#F0FBF2] px-3 py-2 text-xs font-bold text-[#168522] transition hover:bg-[#E2F7E5]" aria-label={`Edit ${vehicle.name}`}><Pencil size={14} /> Edit</button>
                       <button onClick={() => deleteVehicle(vehicle)} className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600" aria-label={`Delete ${vehicle.name}`}><Trash2 size={15} /></button>
-                      <button onClick={() => navigate(`/admin/products/add/${vehicle.id}`)} className="flex h-9 w-10 cursor-pointer items-center justify-center rounded-lg border border-slate-200 text-slate-400 transition hover:border-slate-300 hover:text-slate-700" aria-label={`View ${vehicle.name}`}><ArrowRight size={15} /></button>
                     </div>
                   </div>
                 </article>
@@ -552,12 +552,16 @@ export default function AllVehicles() {
                     return (
                       <tr key={vehicle.id} className="transition-colors hover:bg-[#F8FAF9]">
                         <td className="px-5 py-4 align-middle">
-                          <div className="flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/admin/products/view/${vehicle.id}`)}
+                            className="group flex w-full cursor-pointer items-center gap-3 text-left"
+                          >
                             {mainImage ? (
                               <img
                                 src={resolveMediaUrl(mainImage.url)}
                                 alt={vehicle.name}
-                                className="h-11 w-16 shrink-0 rounded-lg border border-slate-200 object-cover"
+                                className="h-11 w-16 shrink-0 rounded-lg border border-slate-200 object-cover transition group-hover:scale-105"
                               />
                             ) : (
                               <div className="flex h-11 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
@@ -565,14 +569,14 @@ export default function AllVehicles() {
                               </div>
                             )}
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-bold text-slate-800">
+                              <p className="truncate text-sm font-bold text-slate-800 transition group-hover:text-[#004D40]">
                                 {vehicle.name || `${vehicle.brand || ""} ${vehicle.model || ""}` || "Untitled vehicle"}
                               </p>
                               <p className="truncate text-xs text-slate-500">
                                 {[vehicle.brand, vehicle.model, vehicle.variant].filter(Boolean).join(" · ") || "—"}
                               </p>
                             </div>
-                          </div>
+                          </button>
                         </td>
                         <td className="whitespace-nowrap px-4 py-4 align-middle">
                           <p className="text-xs font-extrabold text-[#004D40]">
@@ -628,8 +632,16 @@ export default function AllVehicles() {
                           <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
+                              onClick={() => navigate(`/admin/products/view/${vehicle.id}`)}
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-[#004D40]/20 bg-[#F8FAF9] px-3 py-2 text-xs font-bold text-[#004D40] transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                            >
+                              <Eye size={13} />
+                              View
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => navigate(`/admin/products/add/${vehicle.id}`)}
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-[#004D40] transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 transition hover:border-[#004D40] hover:text-[#004D40]"
                             >
                               <Pencil size={13} />
                               Edit

@@ -50,6 +50,7 @@ const formatBookingCode = (order) =>
 const pageMeta = {
   "/admin": { title: "Dashboard", subtitle: "Fleet & booking overview", icon: LayoutDashboard },
   "/admin/products/all": { title: "All Vehicles", subtitle: "Manage fleet catalog", icon: CarFront },
+  "/admin/products/view": { title: "Vehicle Details", subtitle: "Full specs, pricing & documents", icon: CarFront },
   "/admin/products/add": { title: "Add Vehicle", subtitle: "Register a new vehicle", icon: CarFront },
   "/admin/products/edit": { title: "Edit Vehicle", subtitle: "Update vehicle specs", icon: CarFront },
   "/admin/products/category": { title: "Vehicle Types", subtitle: "Fleet categories", icon: CarFront },
