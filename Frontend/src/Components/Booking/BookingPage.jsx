@@ -84,6 +84,7 @@ function BookingPage() {
     phone: user?.phone || "",
     email: user?.email || "",
     licenseNumber: "",
+    aadharNumber: "",
     address: "",
     city: "",
     state: "",
@@ -282,8 +283,8 @@ function BookingPage() {
     }
   };
 
-  const validateStep = () => {
-    if (step === 0) {
+  const validateStepAt = (targetStep) => {
+    if (targetStep === 0) {
       if (!vehicle) return "Please select an available vehicle.";
       if (!form.pickupLocation.trim() || !form.dropLocation.trim()) return "Enter both pickup and drop locations.";
       if (!form.pickupDate || !form.returnDate) return "Select your pickup and return dates.";
@@ -293,22 +294,33 @@ function BookingPage() {
       if (checkingAvailability) return "Checking availability. Please wait a moment.";
       if (availabilityForCurrentDates !== true) return "This vehicle is not available for those dates. Choose another period.";
     }
-    if (step === 1) {
-      if (!form.fullName.trim() || !form.phone.trim() || !form.email.trim() || !form.licenseNumber.trim()) {
-        return "Complete your name, mobile, email, and driving licence details.";
+    if (targetStep === 1) {
+      if (!form.fullName.trim() || !form.phone.trim() || !form.email.trim()) {
+        return "Complete your name, mobile number, and email address.";
       }
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) return "Enter a valid email address.";
       if (!/^[0-9+()\-\s]{8,18}$/.test(form.phone)) return "Enter a valid mobile number.";
       if (!form.address.trim() || !form.city.trim() || !form.state.trim() || !/^\d{6}$/.test(form.pinCode)) {
         return "Complete your address and enter a valid 6-digit PIN code.";
       }
-      if (!previews.licenseFront || !previews.licenseBack) return "Upload both sides of your driving licence.";
+      if (form.driveMode === "self_drive") {
+        if (!form.licenseNumber.trim()) return "Enter your driving licence number for self-drive bookings.";
+        if (!/^\d{12}$/.test(form.aadharNumber.replace(/\s+/g, ""))) {
+          return "Enter a valid 12-digit Aadhaar number for self-drive bookings.";
+        }
+        if (!previews.licenseFront || !previews.licenseBack) {
+          return "Upload both sides of your driving licence.";
+        }
+        if (!previews.aadharFront || !previews.aadharBack) {
+          return "Upload both sides of your Aadhaar card.";
+        }
+      }
     }
     return "";
   };
 
   const next = () => {
-    const message = validateStep();
+    const message = validateStepAt(step);
     if (message) {
       setError(message);
       return;
@@ -340,24 +352,37 @@ function BookingPage() {
   };
 
   const submitBooking = async () => {
-    const firstError = validateStep();
-    if (firstError) {
+    const step0Error = validateStepAt(0);
+    if (step0Error) {
+      setStep(0);
+      setError(step0Error);
+      return;
+    }
+    const step1Error = validateStepAt(1);
+    if (step1Error) {
       setStep(1);
-      setError(firstError);
+      setError(step1Error);
       return;
     }
     setSubmitting(true);
     setError("");
     try {
       const payload = new FormData();
+      const isSelfDrive = form.driveMode === "self_drive";
       Object.entries({
         ...form,
+        licenseNumber: isSelfDrive ? form.licenseNumber : "",
+        aadharNumber: isSelfDrive ? form.aadharNumber : "",
+        additionalDriver: isSelfDrive ? form.additionalDriver : false,
         vehicleId: Number(form.vehicleId),
         pickupAt: new Date(`${form.pickupDate}T${form.pickupTime}`).toISOString(),
         returnAt: new Date(`${form.returnDate}T${form.returnTime}`).toISOString(),
         accessories: JSON.stringify(form.accessories),
       }).forEach(([key, value]) => payload.append(key, String(value)));
-      Object.entries(uploads).forEach(([key, file]) => payload.append(key, file));
+      Object.entries(uploads).forEach(([key, file]) => {
+        if (!isSelfDrive && key !== "profilePhoto") return;
+        payload.append(key, file);
+      });
       const { data } = await api.post("/bookings", payload);
       try {
         const stored = JSON.parse(localStorage.getItem("bookingAccess") || "[]");
@@ -542,11 +567,51 @@ function BookingPage() {
           {step === 1 && (
             <div className="space-y-6">
               <div><p className="text-xs font-bold uppercase tracking-widest text-amber-600">Step 2 of 4</p><h2 className="mt-1 text-2xl font-black text-[#101b36]">A little about you</h2><p className="mt-2 text-sm text-slate-500">Your details help us prepare your rental agreement.</p></div>
+
+              <div>
+                <p className="mb-2.5 text-sm font-bold text-slate-700">Driving option</p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[
+                    ["self_drive", "Self drive", "Driving licence & Aadhaar required."],
+                    ["with_driver", "With driver", "Chauffeur included · No licence/Aadhaar needed."],
+                  ].map(([value, title, caption]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      onClick={() => {
+                        update("driveMode", value);
+                        if (value === "with_driver") {
+                          setForm((current) => ({ ...current, driveMode: value, additionalDriver: false }));
+                        }
+                      }}
+                      className={`rounded-2xl border p-4 text-left transition ${
+                        form.driveMode === value
+                          ? "border-amber-400 bg-amber-50/50 ring-2 ring-amber-400/20"
+                          : "border-slate-200 hover:border-slate-300"
+                      }`}
+                    >
+                      <span className="font-bold text-[#101b36]">{title}</span>
+                      <span className="mt-1 block text-xs text-slate-500">{caption}</span>
+                      {value === "with_driver" && (
+                        <span className="mt-1.5 block text-xs font-bold text-amber-700">
+                          +{money(dayRateDriver)} / day
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className={labelClass}><span className="inline-flex items-center gap-2"><UserRound size={15} className="text-amber-600" /> Full name</span><input className={fieldClass} autoComplete="name" value={form.fullName} onChange={(event) => update("fullName", event.target.value)} required /></label>
                 <label className={labelClass}>Mobile number<input className={fieldClass} type="tel" autoComplete="tel" value={form.phone} onChange={(event) => update("phone", event.target.value)} placeholder="+91 98765 43210" required /></label>
-                <label className={labelClass}>Email address<input className={fieldClass} type="email" autoComplete="email" value={form.email} onChange={(event) => update("email", event.target.value)} required /></label>
-                <label className={labelClass}>Driving licence number<input className={fieldClass} value={form.licenseNumber} onChange={(event) => update("licenseNumber", event.target.value)} required /></label>
+                <label className={`${labelClass} ${form.driveMode === "with_driver" ? "sm:col-span-2" : ""}`}>Email address<input className={fieldClass} type="email" autoComplete="email" value={form.email} onChange={(event) => update("email", event.target.value)} required /></label>
+                {form.driveMode === "self_drive" && (
+                  <>
+                    <label className={labelClass}>Driving licence number <span className="text-rose-500">*</span><input className={fieldClass} value={form.licenseNumber} onChange={(event) => update("licenseNumber", event.target.value)} placeholder="e.g. TN0120200012345" required /></label>
+                    <label className={`${labelClass} sm:col-span-2`}>Aadhaar number (12 digits) <span className="text-rose-500">*</span><input className={fieldClass} inputMode="numeric" maxLength={12} value={form.aadharNumber} onChange={(event) => update("aadharNumber", event.target.value.replace(/\D/g, "").slice(0, 12))} placeholder="Enter 12-digit Aadhaar number" required /></label>
+                  </>
+                )}
                 <div className="sm:col-span-2">
                   <div className="flex items-center justify-between gap-2">
                     <label htmlFor="booking-address" className="text-sm font-semibold text-slate-700">
@@ -580,15 +645,48 @@ function BookingPage() {
                 <label className={labelClass}>State<input className={fieldClass} autoComplete="address-level1" value={form.state} onChange={(event) => update("state", event.target.value)} required /></label>
                 <label className={labelClass}>PIN code<input className={fieldClass} inputMode="numeric" maxLength={6} value={form.pinCode} onChange={(event) => update("pinCode", event.target.value.replace(/\D/g, "").slice(0, 6))} required /></label>
               </div>
-              <div><h3 className="mb-3 font-bold text-[#101b36]">Driving licence images <span className="text-rose-500">*</span></h3><div className="grid gap-3 sm:grid-cols-2">{uploadField("Licence front", "licenseFront", true)}{uploadField("Licence back", "licenseBack", true)}{uploadField("Profile photo (optional)", "profilePhoto")}</div><p className="mt-3 text-xs leading-5 text-slate-500">Images are stored privately with your booking. Please bring your original documents at pickup.</p></div>
+              {form.driveMode === "self_drive" ? (
+                <div>
+                  <h3 className="mb-3 font-bold text-[#101b36]">
+                    Self-drive verification documents <span className="text-rose-500">*</span>
+                  </h3>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {uploadField("Driving licence front", "licenseFront", true)}
+                    {uploadField("Driving licence back", "licenseBack", true)}
+                    {uploadField("Aadhaar card front", "aadharFront", true)}
+                    {uploadField("Aadhaar card back", "aadharBack", true)}
+                    {uploadField("Profile photo (optional)", "profilePhoto")}
+                  </div>
+                  <p className="mt-3 text-xs leading-5 text-slate-500">
+                    Images are stored privately with your booking. Please bring your original driving licence and Aadhaar card at pickup.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4 text-xs text-emerald-900">
+                    <ShieldCheck size={18} className="mt-0.5 shrink-0 text-emerald-700" />
+                    <div>
+                      <p className="font-bold">No Driving Licence or Aadhaar Upload Required</p>
+                      <p className="mt-0.5 text-emerald-800/85">
+                        Since you selected a chauffeur-driven ride, you do not need to enter or upload a driving licence or Aadhaar card.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {uploadField("Profile photo (optional)", "profilePhoto")}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
           {step === 2 && (
             <div className="space-y-6">
               <div><p className="text-xs font-bold uppercase tracking-widest text-amber-600">Step 3 of 4</p><h2 className="mt-1 text-2xl font-black text-[#101b36]">Make it your own</h2></div>
-              <div><p className="mb-3 text-sm font-bold text-slate-700">Driving option</p><div className="grid gap-3 sm:grid-cols-2">{[["self_drive", "Self drive", "Take the keys and set your own pace."], ["with_driver", "With driver", "Sit back and let a professional drive."]].map(([value, title, caption]) => <button key={value} type="button" onClick={() => update("driveMode", value)} className={`rounded-2xl border p-4 text-left transition ${form.driveMode === value ? "border-amber-400 bg-amber-50/50 ring-2 ring-amber-400/20" : "border-slate-200 hover:border-slate-300"}`}><span className="font-bold text-[#101b36]">{title}</span><span className="mt-1 block text-xs text-slate-500">{caption}</span>{value === "with_driver" && <span className="mt-2 block text-xs font-bold text-amber-700">+{money(dayRateDriver)} / day</span>}</button>)}</div><p className="mt-2 text-xs text-slate-500">Additional driver: {money(dayRateAdditionalDriver)} per day.</p></div>
-              <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4"><input type="checkbox" className="mt-1 accent-amber-500" checked={form.additionalDriver} onChange={(event) => update("additionalDriver", event.target.checked)} /><span><span className="font-bold text-slate-800">Add an additional driver</span><span className="mt-1 block text-xs text-slate-500">Additional driver details can be verified at pickup.</span></span></label>
+              <div><p className="mb-3 text-sm font-bold text-slate-700">Driving option</p><div className="grid gap-3 sm:grid-cols-2">{[["self_drive", "Self drive", "Take the keys and set your own pace."], ["with_driver", "With driver", "Sit back and let a professional drive."]].map(([value, title, caption]) => <button key={value} type="button" onClick={() => { update("driveMode", value); if (value === "with_driver") setForm((current) => ({ ...current, driveMode: value, additionalDriver: false })); }} className={`rounded-2xl border p-4 text-left transition ${form.driveMode === value ? "border-amber-400 bg-amber-50/50 ring-2 ring-amber-400/20" : "border-slate-200 hover:border-slate-300"}`}><span className="font-bold text-[#101b36]">{title}</span><span className="mt-1 block text-xs text-slate-500">{caption}</span>{value === "with_driver" && <span className="mt-2 block text-xs font-bold text-amber-700">+{money(dayRateDriver)} / day</span>}</button>)}</div>{form.driveMode === "self_drive" && <p className="mt-2 text-xs text-slate-500">Additional driver: {money(dayRateAdditionalDriver)} per day.</p>}</div>
+              {form.driveMode === "self_drive" && (
+                <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4"><input type="checkbox" className="mt-1 accent-amber-500" checked={form.additionalDriver} onChange={(event) => update("additionalDriver", event.target.checked)} /><span><span className="font-bold text-slate-800">Add an additional driver</span><span className="mt-1 block text-xs text-slate-500">Additional driver details can be verified at pickup.</span></span></label>
+              )}
               <label className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4"><input type="checkbox" className="mt-1 accent-amber-500" checked={form.insurance} onChange={(event) => update("insurance", event.target.checked)} /><span><span className="font-bold text-slate-800">Add rental protection</span><span className="mt-1 block text-xs text-slate-500">{money(dayRateInsurance)} per day for added peace of mind.</span></span><ShieldCheck className="ml-auto shrink-0 text-amber-500" size={20} /></label>
               <div><p className="mb-3 text-sm font-bold text-slate-700">Extra accessories</p><div className="grid gap-3 sm:grid-cols-3">{accessoryOptions.map((item) => <label key={item.id} className="flex items-start gap-3 rounded-2xl border border-slate-200 p-4"><input type="checkbox" className="mt-1 accent-amber-500" checked={form.accessories.includes(item.id)} onChange={(event) => update("accessories", event.target.checked ? [...form.accessories, item.id] : form.accessories.filter((id) => id !== item.id))} /><span><span className="block text-sm font-bold text-slate-800">{item.label}</span><span className="mt-1 block text-xs text-slate-500">{money(item.price)} / day</span></span></label>)}</div></div>
               <label className={labelClass}>Special requirements<textarea className={`${fieldClass} min-h-24 resize-y`} value={form.specialRequirements} onChange={(event) => update("specialRequirements", event.target.value)} placeholder="Accessibility requests, delivery instructions…" maxLength={1000} /></label>

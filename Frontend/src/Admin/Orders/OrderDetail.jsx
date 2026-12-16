@@ -432,8 +432,14 @@ const OrderDetail = () => {
               <div className="flex items-start gap-3">
                 <ShieldCheck size={17} className="mt-0.5 text-[#004D40]" />
                 <div>
-                  <p className="text-xs text-slate-400">Driving Licence No.</p>
-                  <p className="font-bold text-slate-800">{booking.license_number || "—"}</p>
+                  <p className="text-xs text-slate-400">Driving Licence &amp; Aadhaar</p>
+                  <p className="font-bold text-slate-800">
+                    {booking.drive_mode === "with_driver"
+                      ? "Not required (With Chauffeur)"
+                      : [booking.license_number || "—", booking.aadhar_number ? `Aadhaar: ${booking.aadhar_number}` : null]
+                          .filter(Boolean)
+                          .join(" · ")}
+                  </p>
                 </div>
               </div>
             </div>
