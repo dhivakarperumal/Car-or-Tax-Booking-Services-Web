@@ -6,18 +6,83 @@ import {
   ArrowRight,
   CalendarCheck,
   CarFront,
+  ChevronDown,
+  ChevronRight,
+  FileText,
+  Home,
+  LayoutGrid,
   LoaderCircle,
+  LogIn,
+  LogOut,
   Menu,
+  Phone,
   Search,
+  ShieldCheck,
   Sparkles,
+  Star,
+  Tag,
   User,
+  Users,
   X,
 } from "lucide-react";
 import PageContainer from "./PageContainer";
 import api from "../../api";
 import { resolveMediaUrl } from "../../utils/media";
-import { FiHome, FiShoppingBag, FiGrid, FiFileText, FiPhone, FiChevronDown } from "react-icons/fi";
-import { FiChevronRight, FiTag } from "react-icons/fi";
+import { FiChevronDown } from "react-icons/fi";
+
+const MobileDrawerLink = ({ to, end = false, icon: Icon, label, forceActive = false, badge, onClick }) => (
+  <NavLink
+    to={to}
+    end={end}
+    onClick={onClick}
+    className={({ isActive }) => {
+      const active = isActive || forceActive;
+      return `flex items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${
+        active
+          ? "bg-green-light font-bold text-primary-dark ring-1 ring-primary/25"
+          : "font-semibold text-slate-700 hover:bg-slate-50"
+      }`;
+    }}
+  >
+    {({ isActive }) => {
+      const active = isActive || forceActive;
+      return (
+        <>
+          <span className="flex items-center gap-3">
+            <span
+              className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                active ? "bg-primary text-white" : "bg-slate-100 text-slate-600"
+              }`}
+            >
+              <Icon size={16} aria-hidden="true" />
+            </span>
+            {label}
+          </span>
+          {badge || (
+            <ChevronRight size={16} className={active ? "text-primary" : "text-slate-400"} aria-hidden="true" />
+          )}
+        </>
+      );
+    }}
+  </NavLink>
+);
+
+const MobileSubLink = ({ to, label, onClick }) => (
+  <NavLink
+    to={to}
+    onClick={onClick}
+    className={({ isActive }) =>
+      `flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold transition ${
+        isActive
+          ? "bg-primary text-white shadow-xs"
+          : "text-slate-600 hover:bg-white hover:text-primary-dark"
+      }`
+    }
+  >
+    <span className="truncate">{label}</span>
+    <ChevronRight size={14} className="shrink-0 opacity-75" aria-hidden="true" />
+  </NavLink>
+);
 
 const Navbar = () => {
 
@@ -30,7 +95,9 @@ const Navbar = () => {
   const isFleetActive = pathname.startsWith("/category");
   const isCarsActive = pathname === "/shop" || pathname === "/cars" || pathname === "/vehicles";
 
-  const [mobileMenu, setMobileMenu] = useState(false);
+  const [mobileMenuPath, setMobileMenuPath] = useState(null);
+  const mobileMenu = mobileMenuPath === pathname;
+  const [drawerTop, setDrawerTop] = useState(69);
   const [userMenu, setUserMenu] = useState(false);
   const [logoutConfirm, setLogoutConfirm] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -42,17 +109,58 @@ const Navbar = () => {
   const [categoryMenu, setCategoryMenu] = useState(false);
   const [mobileCategory, setMobileCategory] = useState(false);
 
+  const navRef = useRef();
   const menuRef = useRef();
   const categoryRef = useRef();
   const searchRef = useRef();
   const searchInputRef = useRef();
 
+  const closeMobileMenu = () => {
+    setMobileMenuPath(null);
+    setMobileCategory(false);
+    setMobilePages(false);
+  };
+
+  const syncDrawerTop = () => {
+    const bottom = navRef.current?.getBoundingClientRect().bottom;
+    if (typeof bottom === "number") {
+      setDrawerTop(Math.max(0, Math.round(bottom)));
+    }
+  };
+
+  const toggleMobileMenu = () => {
+    if (mobileMenu) {
+      closeMobileMenu();
+      return;
+    }
+    setSearchOpen(false);
+    setCategoryMenu(false);
+    setUserMenu(false);
+    setMobileCategory(false);
+    setMobilePages(false);
+    syncDrawerTop();
+    setMobileMenuPath(pathname);
+  };
+
   const confirmLogout = () => {
     logout();
     setLogoutConfirm(false);
     setUserMenu(false);
+    closeMobileMenu();
     navigate("/login", { replace: true });
   };
+
+  // Lock background scroll and keep drawer aligned below navbar on resize
+  useEffect(() => {
+    if (!mobileMenu) return undefined;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("resize", syncDrawerTop);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("resize", syncDrawerTop);
+    };
+  }, [mobileMenu]);
 
   // Close dropdown when clicking outside
   useEffect(() => {
@@ -78,6 +186,7 @@ const Navbar = () => {
         setSearchOpen(false);
         setCategoryMenu(false);
         setUserMenu(false);
+        closeMobileMenu();
       }
     };
 
@@ -125,6 +234,9 @@ const Navbar = () => {
     setSearchOpen(nextOpen);
     setCategoryMenu(false);
     setUserMenu(false);
+    if (nextOpen) {
+      closeMobileMenu();
+    }
     if (nextOpen && !searchLoaded && !searchLoading) {
       setSearchLoading(true);
       api.get("/vehicles/public")
@@ -177,9 +289,9 @@ const Navbar = () => {
 
   return (
 
-    <nav className="sticky top-0 z-50 border-b border-green-soft bg-white/95 shadow-sm backdrop-blur">
+    <nav ref={navRef} className="sticky top-0 z-[95] border-b border-green-soft bg-white/95 shadow-sm backdrop-blur">
       <PageContainer>
-        <div className="flex min-h-[72px] items-center justify-between gap-3">
+        <div className="flex min-h-[68px] items-center justify-between gap-2 sm:min-h-[72px] sm:gap-3">
           <Link
             to="/"
             className="flex shrink-0 items-center gap-2.5"
@@ -188,7 +300,7 @@ const Navbar = () => {
             <img
               src="/images/logo.png"
               alt="DriveNow car booking platform"
-              className="h-16 w-[140px] object-contain"
+              className="h-12 w-[114px] object-contain sm:h-14 sm:w-[130px] lg:h-16 lg:w-[140px]"
             />
           </Link>
 
@@ -260,7 +372,7 @@ const Navbar = () => {
             <NavLink to="/contactus" className={navClass}>Contact Us</NavLink>
           </div>
 
-          <div className="flex shrink-0 items-center gap-3 text-slate-800 sm:gap-4">
+          <div className="flex shrink-0 items-center gap-2 text-slate-800 sm:gap-3">
             <div className="relative" ref={searchRef}>
               <button
                 type="button"
@@ -277,7 +389,7 @@ const Navbar = () => {
               </button>
 
               {searchOpen && (
-                <div className="fixed inset-x-4 top-[78px] z-50 mx-auto max-w-lg overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_24px_60px_rgba(15,23,42,0.18)] ring-1 ring-slate-950/5 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[420px]">
+                <div className="fixed inset-x-3 top-[74px] z-50 mx-auto flex max-h-[calc(100dvh-90px)] max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_24px_60px_rgba(15,23,42,0.18)] ring-1 ring-slate-950/5 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-3 sm:max-h-[80vh] sm:w-[420px]">
                   <form onSubmit={handleSearch} className="border-b border-slate-100 p-3">
                     <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2 transition focus-within:border-primary focus-within:bg-white focus-within:ring-4 focus-within:ring-primary/10">
                       <Search size={17} className="shrink-0 text-primary" aria-hidden="true" />
@@ -336,7 +448,7 @@ const Navbar = () => {
                   )}
 
                   {/* Live Matching Vehicles */}
-                  <div className="max-h-72 overflow-y-auto p-2">
+                  <div className="min-h-0 flex-1 overflow-y-auto p-2 sm:max-h-72">
                     {searchLoading ? (
                       <div className="flex items-center justify-center gap-2 py-6 text-xs font-semibold text-slate-500">
                         <LoaderCircle size={16} className="animate-spin text-primary" aria-hidden="true" />
@@ -434,12 +546,12 @@ const Navbar = () => {
                   onClick={() => setUserMenu(!userMenu)}
                   aria-label={`Open account menu for ${accountName || "user"}`}
                   title={accountName || "My account"}
-                  className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-black text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-primary text-sm font-black text-white shadow-sm transition hover:-translate-y-0.5 hover:bg-primary-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 >
                   {user?.profile_image ? (
                     <img src={resolveMediaUrl(user.profile_image)} alt={accountName || "Account"} className="h-full w-full object-cover" />
                   ) : (
-                    accountInitial || <User size={21} aria-hidden="true" />
+                    accountInitial || <User size={19} aria-hidden="true" />
                   )}
                 </button>
                 {userMenu && (
@@ -460,8 +572,12 @@ const Navbar = () => {
                 )}
               </div>
             ) : (
-              <Link to="/login" aria-label="Sign in" className="flex h-9 w-9 items-center justify-center rounded-full transition hover:bg-green-light hover:text-primary">
-                <User size={21} />
+              <Link
+                to="/login"
+                aria-label="Sign in"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-slate-200 bg-slate-50 text-slate-700 shadow-sm transition hover:border-primary/30 hover:bg-green-light hover:text-primary"
+              >
+                <User size={19} aria-hidden="true" />
               </Link>
             )}
 
@@ -477,11 +593,16 @@ const Navbar = () => {
 
             <button
               type="button"
-              onClick={() => setMobileMenu(!mobileMenu)}
+              onClick={toggleMobileMenu}
               aria-label={mobileMenu ? "Close menu" : "Open menu"}
-              className="flex h-9 w-9 items-center justify-center rounded-full text-slate-800 transition hover:bg-green-light hover:text-primary lg:hidden"
+              aria-expanded={mobileMenu}
+              className={`flex h-10 w-10 items-center justify-center rounded-full border shadow-sm transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary lg:hidden ${
+                mobileMenu
+                  ? "border-primary bg-primary text-white shadow-primary/25"
+                  : "border-slate-200 bg-slate-50 text-slate-700 hover:border-primary/30 hover:bg-green-light hover:text-primary"
+              }`}
             >
-              {mobileMenu ? <X size={24} /> : <Menu size={24} />}
+              {mobileMenu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -516,255 +637,218 @@ const Navbar = () => {
         </div>,
         document.body
       )}
-      {mobileMenu && (
-        <div className="fixed inset-0 z-50 lg:hidden">
-
-          {/* Overlay */}
+      {mobileMenu && createPortal(
+        <div
+          style={{ top: `${drawerTop}px` }}
+          className="fixed inset-x-0 bottom-0 z-[90] flex lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
+        >
+          {/* Backdrop */}
           <div
-            className="absolute inset-0 bg-black/40"
-            onClick={() => setMobileMenu(false)}
+            className="absolute inset-0 bg-slate-950/45 backdrop-blur-[2px] transition-opacity"
+            onClick={closeMobileMenu}
+            aria-hidden="true"
           />
 
-          {/* Drawer */}
-          <div className="absolute top-0 left-0 h-full w-[85%] max-w-[340px] bg-white shadow-xl overflow-hidden">
-
-            {/* MENU SCREEN */}
-            {!mobileCategory && !mobilePages && (
-              <>
-                {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 bg-primary text-white">
-                  <h2 className="text-lg font-semibold tracking-wide">Menu</h2>
-                  <X
-                    size={24}
-                    className="cursor-pointer"
-                    onClick={() => setMobileMenu(false)}
-                  />
-                </div>
-
-                {/* Links */}
-                <div className="flex flex-col p-5 space-y-3">
-
-                  <NavLink
-                    to="/"
-                    onClick={() => setMobileMenu(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition
-      ${isActive
-                        ? "bg-primary text-white shadow"
-                        : "bg-gray-100 text-gray-700 hover:bg-green-light hover:text-primary-dark"
-                      }`
-                    }
-                  >
-                    <FiHome size={16} />
-                    Home
-                  </NavLink>
-
-                  <Link
-                    to="/booking"
-                    onClick={() => setMobileMenu(false)}
-                    className="flex items-center justify-between rounded-xl bg-primary px-4 py-3.5 text-sm font-bold text-white shadow-md shadow-primary/20 transition active:scale-[0.98]"
-                  >
-                    <span className="flex items-center gap-3">
-                      <CalendarCheck size={18} aria-hidden="true" />
-                      Book Now
+          {/* Drawer (uses the single top Navbar header above; no duplicate header/logo/close) */}
+          <div className="relative z-10 flex h-full w-full flex-col bg-white shadow-2xl shadow-slate-950/20">
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
+              <div className="mx-auto w-full max-w-xl">
+              {/* Primary Book Now CTA */}
+              <Link
+                to="/booking"
+                onClick={closeMobileMenu}
+                className="group flex items-center justify-between rounded-2xl bg-gradient-to-r from-primary to-emerald-500 px-4 py-3.5 text-white shadow-lg shadow-primary/25 transition active:scale-[0.99]"
+              >
+                <span className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
+                    <CalendarCheck size={20} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-extrabold leading-tight">Book a Ride Now</span>
+                    <span className="block text-[11px] font-medium text-white/85">
+                      City taxis &amp; self-drive rentals
                     </span>
-                    <ArrowRight size={17} aria-hidden="true" />
-                  </Link>
+                  </span>
+                </span>
+                <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </Link>
 
-                  <NavLink
+              {/* Main Navigation */}
+              <div className="mt-5">
+                <p className="mb-2 px-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">
+                  Explore
+                </p>
+                <div className="space-y-1.5">
+                  <MobileDrawerLink to="/" end icon={Home} label="Home" onClick={closeMobileMenu} />
+                  <MobileDrawerLink
                     to="/shop"
-                    onClick={() => setMobileMenu(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition
-      ${isActive
-                        ? "bg-primary text-white shadow"
-                        : "bg-gray-100 text-gray-700 hover:bg-green-light hover:text-primary-dark"
-                      }`
-                    }
-                  >
-                    <FiShoppingBag size={16} />
-                    Cars &amp; Rides
-                  </NavLink>
-
-                  <NavLink
-                    to="/rental-offers"
-                    onClick={() => setMobileMenu(false)}
-                    className={({ isActive }) =>
-                      `flex items-center justify-between px-4 py-3 rounded-lg text-sm transition
-      ${isActive
-                        ? "bg-primary text-white shadow"
-                        : "bg-gray-100 text-gray-700 hover:bg-green-light hover:text-primary-dark"
-                      }`
-                    }
-                  >
-                    <span className="flex items-center gap-3">
-                      <FiTag size={16} />
-                      Rental Offers
-                    </span>
-                    <span className="rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-extrabold uppercase text-white">
-                      Hot
-                    </span>
-                  </NavLink>
-
-                  <button
-                    onClick={() => setMobileCategory(true)}
-                    className="flex items-center justify-between px-4 py-3 rounded-lg text-sm bg-gray-100 hover:bg-green-light hover:text-primary-dark transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <FiGrid size={16} />
-                      Vehicle Types
-                    </div>
-
-                    <FiChevronRight size={16} />
-                  </button>
-
-                  <button
-                    onClick={() => setMobilePages(true)}
-                    className="flex items-center justify-between px-4 py-3 rounded-lg text-sm bg-gray-100 hover:bg-green-light hover:text-primary-dark transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <FiFileText size={16} />
-                      Pages
-                    </div>
-
-                    <FiChevronRight size={16} />
-                  </button>
-
-                </div>
-              </>
-            )}
-
-            {/* CATEGORY SCREEN */}
-            {mobileCategory && (
-              <>
-                {/* Header */}
-                <div className="flex items-center justify-between px-6 py-4 bg-primary text-white">
-
-                  {/* Back button */}
-                  <button
-                    onClick={() => setMobileCategory(false)}
-                    className="text-xl"
-                  >
-                    ←
-                  </button>
-
-                  <h2 className="text-sm font-semibold">Vehicle Types</h2>
-
-                  <X
-                    size={24}
-                    className="cursor-pointer"
-                    onClick={() => setMobileMenu(false)}
+                    icon={CarFront}
+                    label="Cars & Rides"
+                    forceActive={isCarsActive}
+                    onClick={closeMobileMenu}
                   />
 
-                </div>
-
-                {/* Category List */}
-                <div className="flex flex-col p-5 space-y-3">
-
-                  {categories.map((cat) => (
-
-                    <NavLink
-                      key={cat.id || cat.catId || cat.name}
-                      to={`/category/${encodeURIComponent(cat.slug || cat.name)}`}
-                      onClick={() => setMobileMenu(false)}
-                      className={({ isActive }) =>
-                        `flex items-center justify-between px-4 py-3 rounded-lg text-sm transition
-        ${isActive
-                          ? "bg-primary text-white shadow"
-                          : "bg-gray-100 text-gray-700 hover:bg-green-light hover:text-primary-dark"
-                        }`
-                      }
+                  {/* Expandable Fleet / Vehicle Types */}
+                  <div className="rounded-xl border border-slate-100 bg-slate-50/60">
+                    <button
+                      type="button"
+                      onClick={() => setMobileCategory((prev) => !prev)}
+                      aria-expanded={mobileCategory}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                        isFleetActive || mobileCategory
+                          ? "font-bold text-primary-dark"
+                          : "text-slate-700 hover:bg-slate-100/70"
+                      }`}
                     >
+                      <span className="flex items-center gap-3">
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                            isFleetActive || mobileCategory
+                              ? "bg-primary text-white"
+                              : "bg-white text-slate-600 shadow-xs"
+                          }`}
+                        >
+                          <LayoutGrid size={16} aria-hidden="true" />
+                        </span>
+                        Fleet &amp; Vehicle Types
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        className={`text-slate-500 transition-transform duration-200 ${
+                          mobileCategory ? "rotate-180 text-primary" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
 
-                      <div className="flex items-center gap-3">
-                        <FiTag size={16} />
-                        {cat.name}
+                    {mobileCategory && (
+                      <div className="space-y-1 border-t border-slate-200/70 px-2.5 py-2">
+                        {categories.length > 0 ? (
+                          categories.map((cat) => (
+                            <MobileSubLink
+                              key={cat.id || cat.catId || cat.name}
+                              to={`/category/${encodeURIComponent(cat.slug || cat.name)}`}
+                              label={cat.name}
+                              onClick={closeMobileMenu}
+                            />
+                          ))
+                        ) : (
+                          <MobileSubLink to="/shop" label="Browse all vehicles" onClick={closeMobileMenu} />
+                        )}
                       </div>
+                    )}
+                  </div>
 
-                      <FiChevronRight size={16} />
-
-                    </NavLink>
-
-                  ))}
-
-                </div>
-              </>
-            )}
-            {/* PAGES SCREEN */}
-            {mobilePages && (
-              <>
-                <div className="flex items-center justify-between px-6 py-4 bg-primary text-white">
-
-                  <button
-                    onClick={() => setMobilePages(false)}
-                    className="text-xl"
-                  >
-                    ←
-                  </button>
-
-                  <h2 className="text-lg font-semibold">Pages</h2>
-
-                  <X
-                    size={24}
-                    className="cursor-pointer"
-                    onClick={() => setMobileMenu(false)}
+                  <MobileDrawerLink
+                    to="/rental-offers"
+                    icon={Tag}
+                    label="Rental Offers"
+                    onClick={closeMobileMenu}
+                    badge={
+                      <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
+                        Hot
+                      </span>
+                    }
                   />
-
                 </div>
+              </div>
 
-                <div className="flex flex-col p-5 space-y-3">
+              {/* Services & More Pages */}
+              <div className="mt-5">
+                <p className="mb-2 px-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">
+                  Trips &amp; Info
+                </p>
+                <div className="space-y-1.5">
+                  <MobileDrawerLink to="/my-bookings" icon={CalendarCheck} label="My Bookings" onClick={closeMobileMenu} />
+                  <MobileDrawerLink to="/drivers" icon={Users} label="Drivers" onClick={closeMobileMenu} />
+                  <MobileDrawerLink to="/reviews" icon={Star} label="Customer Reviews" onClick={closeMobileMenu} />
+                  {user?.role === "admin" && (
+                    <MobileDrawerLink to="/admin" icon={ShieldCheck} label="Admin Panel" onClick={closeMobileMenu} />
+                  )}
 
-                  <NavLink
-                    to="/about"
-                    onClick={() => setMobileMenu(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition
-      ${isActive
-                        ? "bg-primary text-white shadow"
-                        : "bg-gray-100 text-gray-700 hover:bg-green-light hover:text-primary-dark"
-                      }`
-                    }
-                  >
-                    <FiFileText size={16} />
-                    About Us
-                  </NavLink>
+                  {/* Expandable Company & Legal Pages */}
+                  <div className="rounded-xl border border-slate-100 bg-slate-50/60">
+                    <button
+                      type="button"
+                      onClick={() => setMobilePages((prev) => !prev)}
+                      aria-expanded={mobilePages}
+                      className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                        mobilePages ? "font-bold text-primary-dark" : "text-slate-700 hover:bg-slate-100/70"
+                      }`}
+                    >
+                      <span className="flex items-center gap-3">
+                        <span
+                          className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                            mobilePages ? "bg-primary text-white" : "bg-white text-slate-600 shadow-xs"
+                          }`}
+                        >
+                          <FileText size={16} aria-hidden="true" />
+                        </span>
+                        About &amp; Support
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        className={`text-slate-500 transition-transform duration-200 ${
+                          mobilePages ? "rotate-180 text-primary" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </button>
 
-                    <NavLink
-                    to="/termsandconditions"
-                    onClick={() => setMobileMenu(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition
-      ${isActive
-                        ? "bg-primary text-white shadow"
-                        : "bg-gray-100 text-gray-700 hover:bg-green-light hover:text-primary-dark"
-                      }`
-                    }
-                  >
-                    <FiFileText size={16} />
-                    Terms And Conditions
-                  </NavLink>
-
-                    
-                  <NavLink
-                    to="/contactus"
-                    onClick={() => setMobileMenu(false)}
-                    className={({ isActive }) =>
-                      `flex items-center gap-3 px-4 py-3 rounded-lg text-sm transition
-      ${isActive
-                        ? "bg-primary text-white shadow"
-                        : "bg-gray-100 text-gray-700 hover:bg-green-light hover:text-primary-dark"
-                      }`
-                    }
-                  >
-                    <FiPhone size={16} />
-                    Contact Us
-                  </NavLink>
-
+                    {mobilePages && (
+                      <div className="space-y-1 border-t border-slate-200/70 px-2.5 py-2">
+                        <MobileSubLink to="/about" label="About Us" onClick={closeMobileMenu} />
+                        <MobileSubLink to="/contactus" label="Contact Us" onClick={closeMobileMenu} />
+                        <MobileSubLink to="/terms" label="Terms & Conditions" onClick={closeMobileMenu} />
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </>
-            )}
+              </div>
+              </div>
+            </div>
+
+            {/* Sticky Drawer Footer */}
+            <div className="border-t border-slate-100 bg-slate-50/90 px-4 py-3 sm:px-6">
+              <div className="mx-auto flex w-full max-w-xl items-center gap-2">
+                <a
+                  href="tel:+919876543210"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-xs font-bold text-slate-700 shadow-2xs transition hover:border-primary/40 hover:text-primary-dark"
+                >
+                  <Phone size={14} className="text-primary" aria-hidden="true" />
+                  <span>24/7 Support</span>
+                </a>
+                {user ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      closeMobileMenu();
+                      setLogoutConfirm(true);
+                    }}
+                    className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-bold text-rose-600 transition hover:bg-rose-100"
+                  >
+                    <LogOut size={14} aria-hidden="true" />
+                    <span>Logout</span>
+                  </button>
+                ) : (
+                  <Link
+                    to="/login"
+                    onClick={closeMobileMenu}
+                    className="flex items-center justify-center gap-1.5 rounded-xl bg-primary-dark px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-primary"
+                  >
+                    <LogIn size={14} aria-hidden="true" />
+                    <span>Sign In</span>
+                  </Link>
+                )}
+              </div>
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </nav>
 
