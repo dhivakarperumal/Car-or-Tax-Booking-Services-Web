@@ -57,6 +57,10 @@ const Coupons = React.lazy(() => import("./Admin/Settings/Coupons.jsx"));
 const TagOffers = React.lazy(() => import("./Admin/Settings/TagOffers.jsx"));
 const Users = React.lazy(() => import("./Admin/Customers/Users.jsx"));
 
+// Lazy Load Super Admin Components
+const SuperAdminPanel = React.lazy(() => import("./SuperAdmin/SuperAdminPanel.jsx"));
+const SuperDashboard = React.lazy(() => import("./SuperAdmin/SuperDashboard.jsx"));
+
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
 
 const router = createHashRouter([
@@ -135,6 +139,18 @@ const router = createHashRouter([
       { path: "settings/profile", element: <Profile /> },
       { path: "users/all", element: <Users key="all" initialTab="All" /> },
       { path: "users/new", element: <Users key="new" initialTab="Active" /> },
+    ],
+  },
+  {
+    path: "/superadmin",
+    element: (
+      <PrivateRoute allowedRoles={["superadmin"]}>
+        <SuperAdminPanel />
+      </PrivateRoute>
+    ),
+    errorElement: <ErrorPage />,
+    children: [
+      { index: true, element: <SuperDashboard /> },
     ],
   },
 ]);

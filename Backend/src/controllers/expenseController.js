@@ -579,7 +579,7 @@ function createExpenseController(pool) {
     },
 
     async approveExpense(request, response, next) {
-      if (request.auth?.role !== "admin") {
+      if (!["admin", "superadmin"].includes(request.auth?.role)) {
         return response.status(403).json({ message: "Only authorized administrators can approve or reject expenses." });
       }
       const id = Number(request.params.id);

@@ -19,7 +19,7 @@ function requireAuthentication(request, response, next) {
 }
 
 function requireAdmin(request, response, next) {
-  if (request.auth?.role !== "admin") {
+  if (!["admin", "superadmin"].includes(request.auth?.role)) {
     return response.status(403).json({ message: "Administrator access is required to manage categories." });
   }
   return next();

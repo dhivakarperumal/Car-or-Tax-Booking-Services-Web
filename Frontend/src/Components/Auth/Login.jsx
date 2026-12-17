@@ -28,7 +28,8 @@ function Login() {
   const completeLogin = (user, token, message) => {
     login(user, token);
     toast.success(message);
-    navigate(user.role === "admin" ? "/admin" : "/", { replace: true });
+    const role = String(user.role || "").toLowerCase().replace(/[\s_-]/g, "");
+    navigate(role === "superadmin" ? "/superadmin" : role === "admin" ? "/admin" : "/", { replace: true });
   };
 
   const handleSubmit = async (event) => {

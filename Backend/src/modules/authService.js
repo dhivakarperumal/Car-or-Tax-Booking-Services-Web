@@ -8,7 +8,11 @@ const USER_COLUMNS = "id, user_id, customer_code, username, email, phone, profil
 const AUTH_USER_COLUMNS = `${USER_COLUMNS}, password_hash`;
 
 function normalizeRole(role) {
-  return String(role || "").trim().toLowerCase() === "admin" ? "admin" : "customer";
+  const normalized = String(role || "").trim().toLowerCase();
+  if (normalized === "superadmin" || normalized === "super_admin" || normalized === "super-admin") {
+    return "superadmin";
+  }
+  return normalized === "admin" ? "admin" : "customer";
 }
 
 function normalizeStatus(status) {

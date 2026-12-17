@@ -1,5 +1,6 @@
 const mysql = require("mysql2/promise");
 const { randomUUID } = require("node:crypto");
+const bcrypt = require("bcryptjs");
 const { getDatabaseConfig } = require("../config/db");
 const { initializeExpenseTables } = require("./expenseDb");
 const { initializeFundTables } = require("./fundDb");
@@ -574,6 +575,29 @@ async function initializeDatabase(pool) {
   }
   if (!customerCodeHasUniqueIndex) {
     await pool.query("ALTER TABLE users ADD UNIQUE KEY users_customer_code_unique (customer_code)");
+  }
+
+  const superadminEmail = process.env.SUPERADMIN_EMAIL?.trim().toLowerCase();
+  const superadminPassword = process.env.SUPERADMIN_PASSWORD;
+  if (superadminEmail && superadminPassword) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(superadminEmail) || superadminPassword.length < 8 || superadminPassword.length > 72) {
+      throw new Error("SUPERADMIN_EMAIL must be valid and SUPERADMIN_PASSWORD must be 8 to 72 characters.");
+    }
+
+    const superadminPasswordHash = await bcrypt.hash(superadminPassword, 12);
+    await pool.execute(
+      `INSERT INTO users (user_id, username, email, phone, password_hash, role, status)
+       VALUES (?, 'Super Admin', ?, NULL, ?, 'superadmin', 'active')
+       ON DUPLICATE KEY UPDATE
+         username = VALUES(username),
+         password_hash = VALUES(password_hash),
+         role = VALUES(role),
+         status = VALUES(status)`,
+      [randomUUID(), superadminEmail, superadminPasswordHash],
+    );
+    console.log(`Superadmin account provisioned for ${superadminEmail}.`);
+  } else {
+    console.warn("Superadmin account not provisioned: set SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD.");
   }
 
   await initializeVehiclesTable(pool);
