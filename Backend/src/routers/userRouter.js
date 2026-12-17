@@ -96,19 +96,29 @@ function createUserRouter(authService) {
     const rawName = typeof body.username === "string"
       ? body.username.trim()
       : (typeof body.name === "string" ? body.name.trim() : "");
+    const rawEmail = typeof body.email === "string" ? body.email.trim().toLowerCase() : undefined;
     const rawPhone = typeof body.phone === "string" ? body.phone.trim() : "";
+    const rawAddress = typeof body.address === "string" ? body.address.trim() : undefined;
 
     if (!rawName || rawName.length < 2 || rawName.length > 120) {
       return response.status(400).json({ message: "Enter a name between 2 and 120 characters." });
     }
+    if (body.email !== undefined && (rawEmail === undefined || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) || rawEmail.length > 191)) {
+      return response.status(400).json({ message: "Enter a valid email address." });
+    }
     if (rawPhone && (!/^[+\d\s()-]{6,24}$/.test(rawPhone) || rawPhone.replace(/\D/g, "").length < 7)) {
       return response.status(400).json({ message: "Enter a valid phone number." });
+    }
+    if (body.address !== undefined && (rawAddress === undefined || rawAddress.length > 1000)) {
+      return response.status(400).json({ message: "Address cannot exceed 1000 characters." });
     }
 
     try {
       const user = await authService.updateProfile(request.auth.id, {
         username: rawName,
+        email: rawEmail,
         phone: rawPhone || null,
+        address: rawAddress,
       });
       if (!user) {
         return response.status(404).json({ message: "Account not found." });
@@ -116,8 +126,36 @@ function createUserRouter(authService) {
       return response.json(user);
     } catch (error) {
       if (error.code === "ER_DUP_ENTRY") {
-        return response.status(409).json({ message: "This phone number is already used by another account." });
+        return response.status(409).json({ message: "This email or phone number is already used by another account." });
       }
+      return next(error);
+    }
+  });
+
+  router.put("/me/notifications", requireAuthentication, async (request, response, next) => {
+    const body = request.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)
+      || ["email", "orders"].some((key) => typeof body[key] !== "boolean")) {
+      return response.status(400).json({ message: "Notification preferences must include email and orders boolean values." });
+    }
+    try {
+      const user = await authService.updateNotificationPreferences(request.auth.id, {
+        email: body.email,
+        orders: body.orders,
+      });
+      if (!user) return response.status(404).json({ message: "Account not found." });
+      return response.json({ user });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.delete("/me/photo", requireAuthentication, async (request, response, next) => {
+    try {
+      const user = await authService.updateProfileImage(request.auth.id, null);
+      if (!user) return response.status(404).json({ message: "Account not found." });
+      return response.json({ message: "Profile photo removed.", user });
+    } catch (error) {
       return next(error);
     }
   });
@@ -161,6 +199,22 @@ function createUserRouter(authService) {
   router.get("/", requireAuthentication, requireAdmin, async (request, response, next) => {
     try {
       return response.json(await authService.listUsers());
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.get("/:id", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const targetId = Number(request.params.id);
+    if (!Number.isInteger(targetId) || targetId < 1) {
+      return response.status(400).json({ message: "Invalid user ID." });
+    }
+    try {
+      const user = await authService.getUserById(targetId);
+      if (!user) {
+        return response.status(404).json({ message: "User not found." });
+      }
+      return response.json({ user });
     } catch (error) {
       return next(error);
     }

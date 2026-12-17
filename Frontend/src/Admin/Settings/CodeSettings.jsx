@@ -28,7 +28,7 @@ function getSettingsPayload(settings) {
   };
 }
 
-const CodeSettings = () => {
+const CodeSettings = ({ backTo = "/admin/settings" }) => {
   const [settings, setSettings] = useState(null);
   const [savedSettings, setSavedSettings] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -105,7 +105,7 @@ const CodeSettings = () => {
       {/* Header Banner */}
       <div className="rounded-2xl border border-[#E2E8E5] bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] p-6 text-white shadow-sm">
         <Link
-          to="/admin/settings"
+          to={backTo}
           className="inline-flex items-center gap-2 text-xs font-bold text-emerald-100/80 transition hover:text-white"
         >
           <FiArrowLeft /> Back to Settings

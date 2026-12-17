@@ -18,14 +18,13 @@ import { toast } from "react-hot-toast";
 import { formatCurrency } from "../../utils/currency";
 import { printElement } from "./exportUtils";
 
-export default function ShopRevenueModal({ shopId, onClose }) {
+export default function ShopRevenueModal({ shopId, previewData = null, onClose }) {
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!previewData);
 
   useEffect(() => {
-    if (!shopId) return;
+    if (!shopId || previewData) return undefined;
     let isMounted = true;
-    setLoading(true);
 
     api
       .get(`/super-admin/revenue-reports/shops/${shopId}/details`)
@@ -43,7 +42,7 @@ export default function ShopRevenueModal({ shopId, onClose }) {
     return () => {
       isMounted = false;
     };
-  }, [shopId, onClose]);
+  }, [onClose, previewData, shopId]);
 
   if (!shopId) return null;
 
@@ -56,10 +55,11 @@ export default function ShopRevenueModal({ shopId, onClose }) {
     });
   };
 
-  const shop = data?.shop || {};
-  const subs = data?.subscriptions || [];
-  const payments = data?.payments || [];
-  const fin = data?.financialSummary || {};
+  const resolvedData = previewData || data;
+  const shop = resolvedData?.shop || {};
+  const subs = resolvedData?.subscriptions || [];
+  const payments = resolvedData?.payments || [];
+  const fin = resolvedData?.financialSummary || {};
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 overflow-y-auto">

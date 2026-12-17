@@ -64,6 +64,7 @@ const pageTitles = {
   "/superadmin/payments/today-expired": "Plans Expiring Today",
   "/superadmin/revenue-reports": "Revenue Analytics",
   "/superadmin/profile": "My Profile",
+  "/superadmin/code-settings": "Code Generation",
   "/admin": "Dashboard",
   "/admin/products/all": "All Vehicles",
   "/admin/products/add": "Add Vehicle",

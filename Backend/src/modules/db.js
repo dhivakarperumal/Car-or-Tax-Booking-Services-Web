@@ -492,7 +492,9 @@ async function initializeDatabase(pool) {
       username VARCHAR(120) NOT NULL,
       email VARCHAR(191) NOT NULL,
       phone VARCHAR(32) NULL,
+      address TEXT NULL,
       profile_image VARCHAR(255) NULL,
+      notification_preferences JSON NULL,
       password_hash VARCHAR(255) NOT NULL,
       role VARCHAR(32) NOT NULL DEFAULT 'customer',
       status ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
@@ -514,7 +516,9 @@ async function initializeDatabase(pool) {
     ["status", "ALTER TABLE users ADD COLUMN status ENUM('active', 'inactive') NOT NULL DEFAULT 'active'"],
     ["created_at", "ALTER TABLE users ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
     ["updated_at", "ALTER TABLE users ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
+    ["address", "ALTER TABLE users ADD COLUMN address TEXT NULL"],
     ["profile_image", "ALTER TABLE users ADD COLUMN profile_image VARCHAR(255) NULL"],
+    ["notification_preferences", "ALTER TABLE users ADD COLUMN notification_preferences JSON NULL"],
     ["customer_code", "ALTER TABLE users ADD COLUMN customer_code VARCHAR(32) NULL"],
   ];
 
@@ -754,6 +758,15 @@ async function initializeGoldShopTables(pool) {
       KEY gold_shop_activity_shop_index (shop_id, created_at),
       CONSTRAINT gold_shop_activity_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  await pool.query(`
+    UPDATE users u
+    JOIN gold_shops gs ON gs.owner_user_id = u.id
+    SET u.role = 'admin',
+        u.customer_code = NULL
+    WHERE gs.approval_status = 'approved'
+      AND gs.archived_at IS NULL
+      AND u.role = 'customer'
   `);
 }
 

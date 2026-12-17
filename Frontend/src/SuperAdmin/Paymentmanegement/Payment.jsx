@@ -63,41 +63,302 @@ function calculateTrialEndDate(startDate, trialDays) {
   return Number.isNaN(date.getTime()) ? "" : date.toISOString().slice(0, 10);
 }
 
+function shiftIsoDate(daysOffset) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + daysOffset);
+  return date.toISOString().slice(0, 10);
+}
+
+const DEMO_PAYMENT_PLANS = [
+  { id: 1, plan_name: "Starter Fleet", plan_type: "live", status: "active", monthly_price: 2999, quarterly_price: 8499, half_yearly_price: 15999, yearly_price: 29999, days_price: 499, duration_days: 7 },
+  { id: 2, plan_name: "Pro Mobility", plan_type: "live", status: "active", monthly_price: 5999, quarterly_price: 16499, half_yearly_price: 31499, yearly_price: 59999, days_price: 799, duration_days: 7 },
+  { id: 3, plan_name: "Enterprise Chauffeur", plan_type: "lifetime", status: "active", lifetime_price: 149999 },
+  { id: 4, plan_name: "7-Day Fleet Trial", plan_type: "trial", status: "active", trial_days: 7, trial_amount: 0 }
+];
+
+function buildDemoPayments() {
+  const todayStr = shiftIsoDate(0);
+  const plus3Days = shiftIsoDate(3);
+  const plus5Days = shiftIsoDate(5);
+  const minus10Days = shiftIsoDate(-10);
+  return [
+    {
+      id: 301,
+      paymentId: "PAY-301",
+      hasPaymentRecord: true,
+      shopId: 101,
+      shopCode: "AG-DRV-101",
+      shopName: "MetroRide Mobility Pvt Ltd",
+      ownerName: "Arjun Karthik",
+      email: "ops@metroride.in",
+      mobile: "9840123456",
+      gst: "33AABCU9603R1ZM",
+      planId: 2,
+      planName: "Pro Mobility",
+      subscriptionDuration: "yearly",
+      subscriptionStartDate: "2026-01-15",
+      subscriptionEndDate: "2027-01-14",
+      subscriptionStatus: "active",
+      amount: 59999,
+      refundAmount: 0,
+      paymentStatus: "paid",
+      paymentMethod: "UPI",
+      paymentReference: "UTR84920194821",
+      transactionId: "UTR84920194821",
+      paymentDate: "2026-01-15T10:15:00.000Z",
+      createdAt: "2026-01-15T10:10:00.000Z",
+      notes: "Annual settlement verified via HDFC UPI",
+      daysRemaining: 28,
+      viewBucket: "all"
+    },
+    {
+      id: 302,
+      paymentId: "PAY-302",
+      hasPaymentRecord: true,
+      shopId: 102,
+      shopCode: "AG-DRV-102",
+      shopName: "ApexCab Express Fleet",
+      ownerName: "Divya Narayanan",
+      email: "fleet@apexcab.co.in",
+      mobile: "9884511223",
+      gst: "29AABCA4567B1Z2",
+      planId: 1,
+      planName: "Starter Fleet",
+      subscriptionDuration: "monthly",
+      subscriptionStartDate: todayStr,
+      subscriptionEndDate: shiftIsoDate(30),
+      subscriptionStatus: "pending",
+      amount: 2999,
+      refundAmount: 0,
+      paymentStatus: "pending",
+      paymentMethod: "UPI",
+      paymentReference: "UTR77319022419",
+      transactionId: "UTR77319022419",
+      paymentDate: null,
+      createdAt: `${todayStr}T09:20:00.000Z`,
+      notes: "Awaiting Super Admin payment confirmation",
+      daysRemaining: 30,
+      viewBucket: "all"
+    },
+    {
+      id: 303,
+      paymentId: "PAY-303",
+      hasPaymentRecord: true,
+      shopId: 103,
+      shopCode: "AG-DRV-103",
+      shopName: "GreenWheel Rentals",
+      ownerName: "Suresh Babu",
+      email: "hello@greenwheel.in",
+      mobile: "9790112244",
+      gst: "33AAACG7890L1Z5",
+      planId: 3,
+      planName: "Enterprise Chauffeur",
+      subscriptionDuration: "lifetime",
+      subscriptionStartDate: "2025-11-01",
+      subscriptionEndDate: null,
+      subscriptionStatus: "active",
+      amount: 149999,
+      refundAmount: 0,
+      paymentStatus: "paid",
+      paymentMethod: "Cash",
+      paymentReference: "CASH-COIM-2025",
+      transactionId: "CASH-COIM-2025",
+      paymentDate: "2025-11-01T11:45:00.000Z",
+      createdAt: "2025-11-01T11:00:00.000Z",
+      notes: "Lifetime SaaS license verified",
+      daysRemaining: null,
+      viewBucket: "all"
+    },
+    {
+      id: 304,
+      paymentId: "PAY-304",
+      hasPaymentRecord: true,
+      shopId: 105,
+      shopCode: "AG-DRV-105",
+      shopName: "CityCruise Cabs",
+      ownerName: "Praveen Kumar",
+      email: "billing@citycruise.in",
+      mobile: "9842211900",
+      gst: "33AAACC4455K1Z1",
+      planId: 2,
+      planName: "Pro Mobility",
+      subscriptionDuration: "monthly",
+      subscriptionStartDate: shiftIsoDate(-27),
+      subscriptionEndDate: plus3Days,
+      subscriptionStatus: "active",
+      amount: 5999,
+      refundAmount: 0,
+      paymentStatus: "paid",
+      paymentMethod: "UPI",
+      paymentReference: "UTR99123044512",
+      transactionId: "UTR99123044512",
+      paymentDate: `${shiftIsoDate(-27)}T12:15:00.000Z`,
+      createdAt: `${shiftIsoDate(-27)}T12:10:00.000Z`,
+      notes: "Renews in 3 days",
+      daysRemaining: 3,
+      viewBucket: "trial"
+    },
+    {
+      id: 305,
+      paymentId: "PAY-305",
+      hasPaymentRecord: true,
+      shopId: 106,
+      shopCode: "AG-DRV-106",
+      shopName: "RoyalRide Chauffeur",
+      ownerName: "Anitha Raj",
+      email: "accounts@royalride.co.in",
+      mobile: "9789055443",
+      gst: "33AAACR9988D1Z8",
+      planId: 1,
+      planName: "Starter Fleet",
+      subscriptionDuration: "monthly",
+      subscriptionStartDate: shiftIsoDate(-25),
+      subscriptionEndDate: plus5Days,
+      subscriptionStatus: "pending",
+      amount: 2999,
+      refundAmount: 0,
+      paymentStatus: "pending",
+      paymentMethod: "Cash",
+      paymentReference: "PENDING",
+      transactionId: "PENDING",
+      paymentDate: null,
+      createdAt: `${shiftIsoDate(-25)}T15:40:00.000Z`,
+      notes: "Pending verification",
+      daysRemaining: 5,
+      viewBucket: "trial"
+    },
+    {
+      id: 306,
+      paymentId: "PAY-306",
+      hasPaymentRecord: true,
+      shopId: 104,
+      shopCode: "AG-DRV-104",
+      shopName: "SwiftTaxi Corporate Hubs",
+      ownerName: "Meenakshi Sundaram",
+      email: "admin@swifttaxi.in",
+      mobile: "9443210987",
+      gst: "33AAACS1122F1Z9",
+      planId: 1,
+      planName: "Starter Fleet",
+      subscriptionDuration: "quarterly",
+      subscriptionStartDate: shiftIsoDate(-100),
+      subscriptionEndDate: minus10Days,
+      subscriptionStatus: "expired",
+      amount: 8499,
+      refundAmount: 0,
+      paymentStatus: "paid",
+      paymentMethod: "UPI",
+      paymentReference: "UTR44229911002",
+      transactionId: "UTR44229911002",
+      paymentDate: `${shiftIsoDate(-100)}T10:30:00.000Z`,
+      createdAt: `${shiftIsoDate(-100)}T10:15:00.000Z`,
+      notes: "Quarterly plan expired — ready for renewal",
+      daysRemaining: 0,
+      viewBucket: "expired"
+    },
+    {
+      id: 307,
+      paymentId: "PAY-307",
+      hasPaymentRecord: true,
+      shopId: 107,
+      shopCode: "AG-DRV-107",
+      shopName: "HighwayHopper Taxis",
+      ownerName: "Vikram Seth",
+      email: "finance@highwayhopper.in",
+      mobile: "9551234567",
+      gst: "33AAACH2233E1Z4",
+      planId: 2,
+      planName: "Pro Mobility",
+      subscriptionDuration: "monthly",
+      subscriptionStartDate: shiftIsoDate(-30),
+      subscriptionEndDate: todayStr,
+      subscriptionStatus: "active",
+      amount: 5999,
+      refundAmount: 0,
+      paymentStatus: "failed",
+      paymentMethod: "UPI",
+      paymentReference: "UTR66110099881",
+      transactionId: "UTR66110099881",
+      paymentDate: null,
+      createdAt: `${todayStr}T08:45:00.000Z`,
+      notes: "UTR mismatch on automated check",
+      rejectionReason: "UTR not credited to DriveNow merchant bank statement.",
+      daysRemaining: 0,
+      viewBucket: "today-expired"
+    }
+  ];
+}
+
+function summarizePayments(items) {
+  return items.reduce((acc, item) => {
+    const amount = Number(item.amount || 0);
+    acc.totalPayments += 1;
+    if (item.paymentStatus === "paid") acc.totalAmountCollected += amount;
+    else if (item.paymentStatus === "pending" || item.paymentStatus === "unpaid") {
+      acc.pendingPaymentsCount += 1;
+      acc.pendingPaymentsAmount += amount;
+    } else if (item.paymentStatus === "failed") {
+      acc.failedPaymentsCount += 1;
+      acc.failedPaymentsAmount += amount;
+    } else if (item.paymentStatus === "refunded") {
+      acc.refundedPaymentsCount += 1;
+      acc.refundedPaymentsAmount += amount;
+    }
+    return acc;
+  }, {
+    totalPayments: 0,
+    totalAmountCollected: 0,
+    pendingPaymentsCount: 0,
+    pendingPaymentsAmount: 0,
+    failedPaymentsCount: 0,
+    failedPaymentsAmount: 0,
+    refundedPaymentsCount: 0,
+    refundedPaymentsAmount: 0,
+    cancelledPaymentsCount: 0,
+    cancelledPaymentsAmount: 0
+  });
+}
+
 const paymentCardThemes = {
   forest: {
-    card: "border-emerald-100 border-t-4 border-t-emerald-500 bg-gradient-to-br from-white via-white to-emerald-50",
-    icon: "bg-emerald-700 text-white shadow-emerald-900/15",
+    card: "border-emerald-200/80 bg-gradient-to-br from-white via-emerald-50/40 to-emerald-50/90",
+    icon: "bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-emerald-900/20",
     detail: "text-emerald-700",
-    dot: "bg-emerald-500",
-    glow: "bg-emerald-300/35"
+    dot: "bg-[#1AA728]",
+    glow: "bg-emerald-300/35",
+    bar: "from-[#1AA728] to-[#2ADB79]"
   },
   gold: {
-    card: "border-amber-100 border-t-4 border-t-amber-500 bg-gradient-to-br from-white via-white to-amber-50",
-    icon: "bg-amber-500 text-white shadow-amber-900/15",
+    card: "border-amber-200/80 bg-gradient-to-br from-white via-amber-50/35 to-amber-50/85",
+    icon: "bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-amber-900/20",
     detail: "text-amber-700",
     dot: "bg-amber-500",
-    glow: "bg-amber-300/35"
+    glow: "bg-amber-300/35",
+    bar: "from-amber-400 to-amber-500"
   },
   blue: {
-    card: "border-sky-100 border-t-4 border-t-sky-500 bg-gradient-to-br from-white via-white to-sky-50",
-    icon: "bg-sky-700 text-white shadow-sky-900/15",
+    card: "border-sky-200/80 bg-gradient-to-br from-white via-sky-50/35 to-sky-50/85",
+    icon: "bg-gradient-to-br from-sky-600 to-sky-700 text-white shadow-sky-900/20",
     detail: "text-sky-700",
     dot: "bg-sky-500",
-    glow: "bg-sky-300/35"
+    glow: "bg-sky-300/35",
+    bar: "from-sky-400 to-sky-600"
   },
   rust: {
-    card: "border-rose-100 border-t-4 border-t-rose-500 bg-gradient-to-br from-white via-white to-rose-50",
-    icon: "bg-rose-600 text-white shadow-rose-900/15",
+    card: "border-rose-200/80 bg-gradient-to-br from-white via-rose-50/35 to-rose-50/85",
+    icon: "bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-rose-900/20",
     detail: "text-rose-700",
     dot: "bg-rose-500",
-    glow: "bg-rose-300/35"
+    glow: "bg-rose-300/35",
+    bar: "from-rose-400 to-rose-600"
   },
   slate: {
-    card: "border-cyan-100 border-t-4 border-t-cyan-500 bg-gradient-to-br from-white via-white to-cyan-50",
-    icon: "bg-cyan-700 text-white shadow-cyan-900/15",
+    card: "border-cyan-200/80 bg-gradient-to-br from-white via-cyan-50/35 to-cyan-50/85",
+    icon: "bg-gradient-to-br from-cyan-600 to-cyan-700 text-white shadow-cyan-900/20",
     detail: "text-cyan-700",
     dot: "bg-cyan-500",
-    glow: "bg-cyan-300/35"
+    glow: "bg-cyan-300/35",
+    bar: "from-cyan-400 to-cyan-600"
   }
 };
 
@@ -105,14 +366,21 @@ function PaymentOverviewCard({ label, value, fullValue, note, icon: Icon, loadin
   const colors = paymentCardThemes[theme] || paymentCardThemes.forest;
 
   return (
-    <article className={`group relative isolate flex min-h-36 min-w-0 items-center justify-between gap-3 overflow-hidden rounded-2xl border p-4 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-5 ${colors.card}`}>
+    <article className={`group relative isolate flex min-h-36 min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-4 shadow-[0_10px_28px_rgba(15,23,42,0.05)] transition duration-200 hover:-translate-y-1 hover:shadow-xl sm:p-5 ${colors.card}`}>
       <span aria-hidden="true" className={`absolute -right-8 -top-10 h-28 w-28 rounded-full blur-2xl transition duration-300 group-hover:scale-125 ${colors.glow}`} />
-      <div className="relative min-w-0">
-        <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500 sm:text-[11px]">{label}</p>
-        {loading
-          ? <div className="mt-2 h-8 w-28 animate-pulse rounded-lg bg-slate-200/80" />
-          : <p title={fullValue || String(value)} aria-label={`${label}: ${fullValue || value}`} className="mt-2 truncate text-2xl font-black leading-none tracking-tight text-slate-900 sm:text-3xl">{value}</p>}
-        <p className={`mt-3 flex items-start gap-1.5 text-[10px] font-bold leading-4 sm:text-[11px] ${colors.detail}`}>
+      <div className="relative flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate text-[10px] font-extrabold uppercase tracking-[0.12em] text-slate-500 sm:text-[11px]">{label}</p>
+          {loading
+            ? <div className="mt-2 h-8 w-28 animate-pulse rounded-lg bg-slate-200/80" />
+            : <p title={fullValue || String(value)} aria-label={`${label}: ${fullValue || value}`} className="mt-2 truncate text-2xl font-black leading-none tracking-tight text-slate-900 sm:text-3xl">{value}</p>}
+        </div>
+        <span className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-lg sm:h-12 sm:w-12 ${colors.icon}`}>
+          <Icon size={22} strokeWidth={2} />
+        </span>
+      </div>
+      <div className="relative mt-4 flex items-center justify-between gap-2">
+        <p className={`flex items-start gap-1.5 text-[10px] font-bold leading-4 sm:text-[11px] ${colors.detail}`}>
           {loading
             ? <span className="mt-1 h-3 w-24 animate-pulse rounded bg-slate-200/80" />
             : (
@@ -122,10 +390,13 @@ function PaymentOverviewCard({ label, value, fullValue, note, icon: Icon, loadin
               </>
             )}
         </p>
+        <span className="flex shrink-0 items-end gap-0.5 opacity-60" aria-hidden="true">
+          <span className={`h-2 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-3.5 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-2.5 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-4 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+        </span>
       </div>
-      <span className={`relative flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl shadow-lg sm:h-12 sm:w-12 ${colors.icon}`}>
-        <Icon size={22} strokeWidth={2} />
-      </span>
     </article>
   );
 }
@@ -195,6 +466,8 @@ export default function PaymentManagement({ shopType = "all" }) {
   // Loading states
   const [loadingOverview, setLoadingOverview] = useState(true);
   const [loadingList, setLoadingList] = useState(true);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [previewRecords, setPreviewRecords] = useState(() => buildDemoPayments());
 
   // Modals state
   const [selectedPayment, setSelectedPayment] = useState(null); // for View Details modal
@@ -236,13 +509,16 @@ export default function PaymentManagement({ shopType = "all" }) {
     setLoadingOverview(true);
     try {
       const res = await api.get("/super-admin/payments/overview", { params: { shopType } });
+      setIsPreviewMode(false);
       setOverview(res.data.data || {});
     } catch (err) {
       console.error("Failed to load payment overview:", err);
+      setIsPreviewMode(true);
+      setOverview(summarizePayments(previewRecords));
     } finally {
       setLoadingOverview(false);
     }
-  }, [shopType]);
+  }, [previewRecords, shopType]);
 
   // Fetch Plans for Filter Dropdown
   const loadPlans = useCallback(async () => {
@@ -251,6 +527,7 @@ export default function PaymentManagement({ shopType = "all" }) {
       setPlans(res.data.plans || []);
     } catch (err) {
       console.error("Failed to load plans:", err);
+      setPlans((current) => (current.length ? current : DEMO_PAYMENT_PLANS));
     }
   }, []);
 
@@ -271,15 +548,33 @@ export default function PaymentManagement({ shopType = "all" }) {
         sortOrder
       };
       const res = await api.get("/super-admin/payments", { params });
+      setIsPreviewMode(false);
       setPayments(res.data.data?.items || []);
       setPagination(res.data.data?.pagination || { page: 1, totalPages: 1, total: 0 });
     } catch (err) {
       console.error("Failed to load payments:", err);
-      toast.error(err.response?.data?.message || "Failed to load payments");
+      const query = search.trim().toLowerCase();
+      const filtered = previewRecords.filter((item) => {
+        if (shopType === "trial" && item.viewBucket !== "trial") return false;
+        if (shopType === "expired" && item.viewBucket !== "expired" && item.subscriptionStatus !== "expired") return false;
+        if (shopType === "today-expired" && item.viewBucket !== "today-expired") return false;
+        if (query && ![item.shopName, item.shopCode, item.ownerName, item.email, item.transactionId]
+          .some((field) => String(field || "").toLowerCase().includes(query))) return false;
+        if (!isPlanShopView && statusFilter !== "all" && item.paymentStatus !== statusFilter) return false;
+        if (planFilter !== "all" && String(item.planId) !== String(planFilter)) return false;
+        if (!isPlanShopView && methodFilter !== "all" && String(item.paymentMethod || "").toLowerCase() !== methodFilter) return false;
+        if (!isPlanShopView && dateFilter && String(item.paymentDate || item.createdAt || "").slice(0, 10) !== dateFilter) return false;
+        return true;
+      });
+      setIsPreviewMode(true);
+      setPayments(filtered);
+      setPagination({ page: 1, totalPages: Math.max(1, Math.ceil(filtered.length / 10)), total: filtered.length });
+      if (!isPlanShopView) setOverview(summarizePayments(previewRecords));
+      setPlans((current) => (current.length ? current : DEMO_PAYMENT_PLANS));
     } finally {
       setLoadingList(false);
     }
-  }, [page, search, statusFilter, planFilter, methodFilter, dateFilter, shopType, sortBy, sortOrder]);
+  }, [dateFilter, isPlanShopView, methodFilter, page, planFilter, previewRecords, search, shopType, sortBy, sortOrder, statusFilter]);
 
   useEffect(() => {
     if (!isPlanShopView) loadOverview();
@@ -293,11 +588,44 @@ export default function PaymentManagement({ shopType = "all" }) {
   // Open View Details Modal
   const handleViewDetails = async (payment) => {
     setSelectedPayment(payment);
+    if (isPreviewMode) {
+      setDetailLoading(false);
+      setFullDetail({
+        paymentId: payment.paymentId,
+        amount: payment.amount,
+        paymentStatus: payment.paymentStatus,
+        refundAmount: payment.refundAmount || 0,
+        transactionId: payment.transactionId,
+        invoiceNumber: payment.paymentId,
+        paymentMethod: payment.paymentMethod,
+        paymentReference: payment.paymentReference,
+        paymentDate: payment.paymentDate,
+        createdAt: payment.createdAt,
+        notes: payment.notes,
+        rejectionReason: payment.rejectionReason || null,
+        shop: {
+          name: payment.shopName,
+          code: payment.shopCode,
+          owner: payment.ownerName,
+          mobile: payment.mobile,
+          email: payment.email,
+          gst: payment.gst
+        },
+        subscription: {
+          planName: payment.planName,
+          duration: payment.subscriptionDuration,
+          status: payment.subscriptionStatus,
+          startDate: payment.subscriptionStartDate,
+          endDate: payment.subscriptionEndDate
+        }
+      });
+      return;
+    }
     setDetailLoading(true);
     try {
       const res = await api.get(`/super-admin/payments/${payment.id}`);
       setFullDetail(res.data.data);
-    } catch (err) {
+    } catch {
       toast.error("Could not fetch payment details");
       setSelectedPayment(null);
     } finally {
@@ -321,6 +649,26 @@ export default function PaymentManagement({ shopType = "all" }) {
   const handleApproveSubmit = async (e) => {
     e.preventDefault();
     if (!approveTarget) return;
+    if (isPreviewMode) {
+      const txn = approveForm.transactionId || approveForm.paymentReference || approveTarget.transactionId;
+      setPreviewRecords((current) => current.map((item) => (
+        item.id === approveTarget.id
+          ? {
+              ...item,
+              paymentStatus: "paid",
+              subscriptionStatus: "active",
+              paymentMethod: approveForm.paymentMethod.toUpperCase(),
+              transactionId: txn,
+              paymentReference: txn,
+              paymentDate: new Date().toISOString(),
+              notes: approveForm.notes
+            }
+          : item
+      )));
+      setApproveTarget(null);
+      toast.success("Preview updated: payment approved and subscription activated.");
+      return;
+    }
     setApproving(true);
     try {
       const res = await api.post(`/super-admin/payments/${approveTarget.id}/approve`, approveForm);
@@ -346,6 +694,17 @@ export default function PaymentManagement({ shopType = "all" }) {
     e.preventDefault();
     if (!rejectionReason.trim()) {
       toast.error("Please enter a rejection reason");
+      return;
+    }
+    if (isPreviewMode) {
+      const reason = rejectionReason.trim();
+      setPreviewRecords((current) => current.map((item) => (
+        item.id === rejectTarget.id
+          ? { ...item, paymentStatus: "failed", rejectionReason: reason, notes: reason }
+          : item
+      )));
+      setRejectTarget(null);
+      toast.success("Preview updated: payment rejected.");
       return;
     }
     setRejecting(true);
@@ -395,6 +754,32 @@ export default function PaymentManagement({ shopType = "all" }) {
     }
     if (!hasRenewalAmount) {
       toast.error("The selected plan must have a valid price before renewal.");
+      return;
+    }
+    if (isPreviewMode) {
+      const endDate = isLifetimeRenewal
+        ? null
+        : isTrialRenewal
+          ? trialEndDate
+          : shiftIsoDate(renewForm.duration === "yearly" ? 365 : renewForm.duration === "half_yearly" ? 180 : renewForm.duration === "quarterly" ? 90 : 30);
+      setPreviewRecords((current) => current.map((item) => (
+        item.id === renewTarget.id
+          ? {
+              ...item,
+              planId: Number(renewForm.planId),
+              planName: selectedRenewPlan?.plan_name || item.planName,
+              subscriptionDuration: renewForm.duration,
+              subscriptionStartDate: renewForm.startDate,
+              subscriptionEndDate: endDate,
+              subscriptionStatus: "pending",
+              paymentStatus: "pending",
+              amount: renewalAmount,
+              viewBucket: "all"
+            }
+          : item
+      )));
+      setRenewTarget(null);
+      toast.success("Preview updated: renewal order created for verification.");
       return;
     }
     setRenewing(true);
@@ -546,12 +931,33 @@ export default function PaymentManagement({ shopType = "all" }) {
         </div>
       </div>
 
+      {/* ── PREVIEW MODE NOTICE ─────────────────────────────────────────────── */}
+      {isPreviewMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-[#071210] via-[#0e261f] to-[#133828] px-4 py-3 text-xs text-white shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#2ADB79]" />
+            <span className="font-semibold text-[#EAFBEE]">Preview Mode:</span>
+            <span className="text-emerald-100/85">Showing sample DriveNow subscription payment logs while live SuperAdmin API authentication is unavailable.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              if (!isPlanShopView) void loadOverview();
+              void loadPayments();
+            }}
+            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/20"
+          >
+            Retry Live Sync
+          </button>
+        </div>
+      )}
+
       {/* ── 1. PAYMENT OVERVIEW CARDS ────────────────────────────────────────── */}
       {!isPlanShopView && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-5">
         <PaymentOverviewCard
           label="Total Payments"
           value={formatCompactNumber(overview.totalPayments)}
-          fullValue={Number(overview.totalPayments).toLocaleString("en-IN")}
+          fullValue={Number(overview.totalPayments || 0).toLocaleString("en-IN")}
           note="All logged transactions"
           icon={CreditCard}
           loading={loadingOverview}
@@ -569,7 +975,7 @@ export default function PaymentManagement({ shopType = "all" }) {
         <PaymentOverviewCard
           label="Pending Payments"
           value={formatCompactNumber(overview.pendingPaymentsCount)}
-          fullValue={overview.pendingPaymentsCount.toLocaleString("en-IN")}
+          fullValue={Number(overview.pendingPaymentsCount || 0).toLocaleString("en-IN")}
           note={`${formatCurrency(overview.pendingPaymentsAmount)} due`}
           icon={Clock}
           loading={loadingOverview}
@@ -578,7 +984,7 @@ export default function PaymentManagement({ shopType = "all" }) {
         <PaymentOverviewCard
           label="Failed Payments"
           value={formatCompactNumber(overview.failedPaymentsCount)}
-          fullValue={overview.failedPaymentsCount.toLocaleString("en-IN")}
+          fullValue={Number(overview.failedPaymentsCount || 0).toLocaleString("en-IN")}
           note={formatCurrency(overview.failedPaymentsAmount)}
           icon={XCircle}
           loading={loadingOverview}
@@ -587,7 +993,7 @@ export default function PaymentManagement({ shopType = "all" }) {
         <PaymentOverviewCard
           label="Refunded Payments"
           value={formatCompactNumber(overview.refundedPaymentsCount)}
-          fullValue={overview.refundedPaymentsCount.toLocaleString("en-IN")}
+          fullValue={Number(overview.refundedPaymentsCount || 0).toLocaleString("en-IN")}
           note={`${formatCurrency(overview.refundedPaymentsAmount)} refunded`}
           icon={RotateCcw}
           loading={loadingOverview}
@@ -703,7 +1109,7 @@ export default function PaymentManagement({ shopType = "all" }) {
       </div>
 
       {/* ── 2. PAYMENT LIST TABLE ──────────────────────────────────────────── */}
-      <div className="overflow-hidden border border-slate-200/80 bg-white shadow-lg shadow-slate-900/[0.04]">
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_12px_34px_rgba(15,23,42,0.07)]">
         <div className="flex flex-col gap-3 border-b border-slate-100 bg-white px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
           <div className="flex items-center gap-3">
             <span className="flex h-11 w-11 items-center justify-center rounded-2xl border border-emerald-100 bg-gradient-to-br from-emerald-50 to-teal-50 text-emerald-800 shadow-sm">

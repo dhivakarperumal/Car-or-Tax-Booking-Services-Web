@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
 const { generateRecordCode } = require("./recordCodes");
 
-const USER_COLUMNS = "id, user_id, customer_code, username, email, phone, profile_image, role, status, created_at, updated_at";
+const USER_COLUMNS = "id, user_id, customer_code, username, email, phone, address, profile_image, notification_preferences, role, status, created_at, updated_at";
 const AUTH_USER_COLUMNS = `${USER_COLUMNS}, password_hash`;
 
 function normalizeRole(role) {
@@ -19,6 +19,21 @@ function normalizeStatus(status) {
   return String(status || "").trim().toLowerCase() === "inactive" ? "inactive" : "active";
 }
 
+function parseNotificationPreferences(value) {
+  let preferences = value;
+  if (typeof preferences === "string") {
+    try {
+      preferences = JSON.parse(preferences);
+    } catch {
+      preferences = {};
+    }
+  }
+  return {
+    email: typeof preferences?.email === "boolean" ? preferences.email : true,
+    orders: typeof preferences?.orders === "boolean" ? preferences.orders : true,
+  };
+}
+
 function toPublicUser(user) {
   return {
     id: user.id,
@@ -28,9 +43,14 @@ function toPublicUser(user) {
     name: user.username,
     email: user.email,
     phone: user.phone,
+    address: user.address || "",
     profile_image: user.profile_image || null,
+    notification_preferences: parseNotificationPreferences(user.notification_preferences),
     role: normalizeRole(user.role),
     status: normalizeStatus(user.status),
+    gold_shop_id: user.gold_shop_id ? Number(user.gold_shop_id) : null,
+    shop_name: user.shop_name || null,
+    shop_code: user.shop_code || null,
     booking_count: Number(user.booking_count || 0),
     created_at: user.created_at,
     updated_at: user.updated_at,
@@ -48,7 +68,12 @@ function createAuthService(pool) {
 
   function createToken(user) {
     return jwt.sign(
-      { id: user.id, user_id: user.user_id, role: user.role },
+      {
+        id: user.id,
+        user_id: user.user_id,
+        role: user.role,
+        ...(user.gold_shop_id ? { gold_shop_id: user.gold_shop_id } : {}),
+      },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || "12h" },
     );
@@ -57,7 +82,12 @@ function createAuthService(pool) {
   return {
     async listUsers() {
       const [users] = await pool.execute(
-        `SELECT ${USER_COLUMNS} FROM users ORDER BY created_at DESC, id DESC`,
+        `SELECT u.id, u.user_id, u.customer_code, u.username, u.email, u.phone, u.address,
+                u.profile_image, u.notification_preferences, u.role, u.status, u.created_at, u.updated_at,
+                gs.id AS gold_shop_id, gs.shop_name, gs.shop_code
+         FROM users u
+         LEFT JOIN gold_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+         ORDER BY u.created_at DESC, u.id DESC`,
       );
       const [bookingRows] = await pool.execute(
         `SELECT customer_user_id, COUNT(*) AS booking_count
@@ -78,21 +108,45 @@ function createAuthService(pool) {
 
     async getUserById(userId) {
       const [users] = await pool.execute(
-        `SELECT ${USER_COLUMNS} FROM users WHERE id = ? LIMIT 1`,
+        `SELECT u.id, u.user_id, u.customer_code, u.username, u.email, u.phone, u.address,
+                u.profile_image, u.notification_preferences, u.role, u.status, u.created_at, u.updated_at,
+                gs.id AS gold_shop_id, gs.shop_name, gs.shop_code
+         FROM users u
+         LEFT JOIN gold_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+         WHERE u.id = ? LIMIT 1`,
         [userId],
       );
       return users[0] ? toPublicUser(users[0]) : null;
     },
 
-    async updateProfile(userId, { username, phone }) {
+    async updateProfile(userId, { username, email, phone, address }) {
+      const updates = ["username = ?", "phone = ?"];
+      const values = [username, phone || null];
+      if (email !== undefined) {
+        updates.push("email = ?");
+        values.push(email.toLowerCase());
+      }
+      if (address !== undefined) {
+        updates.push("address = ?");
+        values.push(address || null);
+      }
       const [result] = await pool.execute(
-        "UPDATE users SET username = ?, phone = ? WHERE id = ?",
-        [username, phone || null, userId],
+        `UPDATE users SET ${updates.join(", ")} WHERE id = ?`,
+        [...values, userId],
       );
       if (result.affectedRows === 0) {
         return null;
       }
 
+      return this.getUserById(userId);
+    },
+
+    async updateNotificationPreferences(userId, preferences) {
+      const [result] = await pool.execute(
+        "UPDATE users SET notification_preferences = ? WHERE id = ?",
+        [JSON.stringify(preferences), userId],
+      );
+      if (result.affectedRows === 0) return null;
       return this.getUserById(userId);
     },
 
@@ -182,7 +236,12 @@ function createAuthService(pool) {
 
     async login(identifier, password) {
       const [users] = await pool.execute(
-        `SELECT ${AUTH_USER_COLUMNS} FROM users WHERE email = ? OR phone = ? OR username = ?`,
+        `SELECT u.id, u.user_id, u.customer_code, u.username, u.email, u.phone, u.address,
+                u.profile_image, u.notification_preferences, u.role, u.status, u.created_at, u.updated_at,
+                u.password_hash, gs.id AS gold_shop_id, gs.shop_name, gs.shop_code
+         FROM users u
+         LEFT JOIN gold_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+         WHERE u.email = ? OR u.phone = ? OR u.username = ?`,
         [identifier.toLowerCase(), identifier, identifier],
       );
       let user = null;

@@ -13,7 +13,6 @@ import {
   Layers,
   CreditCard,
   Search,
-  Eye,
   Sparkles,
   ChevronDown
 } from "lucide-react";
@@ -29,6 +28,299 @@ import ShopRevenueModal from "./ShopRevenueModal";
 import PaymentInvoiceModal from "./PaymentInvoiceModal";
 import RevenueComingSoon from "./RevenueComingSoon";
 import { exportToCsv, exportToExcel, printElement } from "./exportUtils";
+
+const DEMO_REVENUE_PLANS = [
+  { id: 1, plan_name: "Starter Fleet" },
+  { id: 2, plan_name: "Pro Mobility" },
+  { id: 3, plan_name: "Enterprise Chauffeur" },
+  { id: 4, plan_name: "7-Day Fleet Trial" }
+];
+
+const DEMO_REVENUE_OVERVIEW = {
+  totalRevenue: 486500,
+  paidTransactions: 42,
+  todayRevenue: 14998,
+  todayGrowth: 18.4,
+  thisMonthRevenue: 118490,
+  monthGrowth: 24.2,
+  thisYearRevenue: 486500,
+  yearGrowth: 36.8,
+  totalSubscriptionRevenue: 486500,
+  activeSubscribers: 42,
+  pendingPaymentsAmount: 8997,
+  pendingPaymentsCount: 3,
+  filteredSummary: null
+};
+
+const DEMO_REVENUE_ANALYTICS = {
+  daily: [
+    { label: "08 Dec", revenue: 11998 },
+    { label: "09 Dec", revenue: 8499 },
+    { label: "10 Dec", revenue: 17997 },
+    { label: "11 Dec", revenue: 5999 },
+    { label: "12 Dec", revenue: 21498 },
+    { label: "13 Dec", revenue: 16499 },
+    { label: "14 Dec", revenue: 24998 },
+    { label: "15 Dec", revenue: 14998 }
+  ],
+  weekly: [
+    { label: "Wk 45", revenue: 64200 },
+    { label: "Wk 46", revenue: 72800 },
+    { label: "Wk 47", revenue: 81400 },
+    { label: "Wk 48", revenue: 93600 },
+    { label: "Wk 49", revenue: 108500 },
+    { label: "Wk 50", revenue: 118490 }
+  ],
+  monthly: [
+    { label: "Jul 2026", revenue: 54000 },
+    { label: "Aug 2026", revenue: 68500 },
+    { label: "Sep 2026", revenue: 74200 },
+    { label: "Oct 2026", revenue: 88900 },
+    { label: "Nov 2026", revenue: 102410 },
+    { label: "Dec 2026", revenue: 118490 }
+  ],
+  yearly: [
+    { label: "2024", revenue: 194000 },
+    { label: "2025", revenue: 355600 },
+    { label: "2026", revenue: 486500 }
+  ],
+  growth: [
+    { label: "Jul 2026", revenue: 54000, growthRate: 9.5 },
+    { label: "Aug 2026", revenue: 68500, growthRate: 26.8 },
+    { label: "Sep 2026", revenue: 74200, growthRate: 8.3 },
+    { label: "Oct 2026", revenue: 88900, growthRate: 19.8 },
+    { label: "Nov 2026", revenue: 102410, growthRate: 15.2 },
+    { label: "Dec 2026", revenue: 118490, growthRate: 15.7 }
+  ]
+};
+
+const DEMO_SUBSCRIPTION_REVENUE = {
+  totalAllRevenue: 486500,
+  items: [
+    {
+      planId: 2,
+      planName: "Pro Mobility",
+      monthlyPrice: 5999,
+      subscribersCount: 22,
+      activeSubscriptions: 20,
+      expiredSubscriptions: 2,
+      totalRevenue: 214500,
+      percentageShare: 44.1
+    },
+    {
+      planId: 3,
+      planName: "Enterprise Chauffeur",
+      monthlyPrice: 149999,
+      subscribersCount: 6,
+      activeSubscriptions: 6,
+      expiredSubscriptions: 0,
+      totalRevenue: 179999,
+      percentageShare: 37.0
+    },
+    {
+      planId: 1,
+      planName: "Starter Fleet",
+      monthlyPrice: 2999,
+      subscribersCount: 16,
+      activeSubscriptions: 14,
+      expiredSubscriptions: 2,
+      totalRevenue: 92001,
+      percentageShare: 18.9
+    },
+    {
+      planId: 4,
+      planName: "7-Day Fleet Trial",
+      monthlyPrice: 0,
+      subscribersCount: 8,
+      activeSubscriptions: 6,
+      expiredSubscriptions: 2,
+      totalRevenue: 0,
+      percentageShare: 0
+    }
+  ]
+};
+
+const DEMO_SHOP_REVENUE = [
+  {
+    sNo: 1,
+    shopId: 103,
+    shopCode: "AG-DRV-103",
+    shopName: "GreenWheel Rentals",
+    ownerName: "Suresh Babu",
+    mobile: "9790112244",
+    email: "hello@greenwheel.in",
+    gst: "33AAACG7890L1Z5",
+    address: "110 Avinashi Road, Peelamedu",
+    city: "Coimbatore",
+    state: "Tamil Nadu",
+    planId: 3,
+    planName: "Enterprise Chauffeur",
+    subscriptionDuration: "lifetime",
+    totalAmount: 149999,
+    paidAmount: 149999,
+    pendingAmount: 0,
+    paymentStatus: "paid",
+    lastPaymentDate: "2026-11-01T11:45:00.000Z"
+  },
+  {
+    sNo: 2,
+    shopId: 101,
+    shopCode: "AG-DRV-101",
+    shopName: "MetroRide Mobility Pvt Ltd",
+    ownerName: "Arjun Karthik",
+    mobile: "9840123456",
+    email: "ops@metroride.in",
+    gst: "33AABCU9603R1ZM",
+    address: "42 Anna Salai, Guindy Industrial Estate",
+    city: "Chennai",
+    state: "Tamil Nadu",
+    planId: 2,
+    planName: "Pro Mobility",
+    subscriptionDuration: "yearly",
+    totalAmount: 59999,
+    paidAmount: 59999,
+    pendingAmount: 0,
+    paymentStatus: "paid",
+    lastPaymentDate: "2026-12-02T10:15:00.000Z"
+  },
+  {
+    sNo: 3,
+    shopId: 105,
+    shopCode: "AG-DRV-105",
+    shopName: "CityCruise Cabs",
+    ownerName: "Praveen Kumar",
+    mobile: "9842211900",
+    email: "billing@citycruise.in",
+    gst: "33AAACC4455K1Z1",
+    address: "19 Race Course Road",
+    city: "Bengaluru",
+    state: "Karnataka",
+    planId: 2,
+    planName: "Pro Mobility",
+    subscriptionDuration: "monthly",
+    totalAmount: 17997,
+    paidAmount: 11998,
+    pendingAmount: 5999,
+    paymentStatus: "partial",
+    lastPaymentDate: "2026-12-10T12:15:00.000Z"
+  },
+  {
+    sNo: 4,
+    shopId: 102,
+    shopCode: "AG-DRV-102",
+    shopName: "ApexCab Express Fleet",
+    ownerName: "Divya Narayanan",
+    mobile: "9884511223",
+    email: "fleet@apexcab.co.in",
+    gst: "29AABCA4567B1Z2",
+    address: "18 MG Road, Indiranagar",
+    city: "Bengaluru",
+    state: "Karnataka",
+    planId: 1,
+    planName: "Starter Fleet",
+    subscriptionDuration: "monthly",
+    totalAmount: 2999,
+    paidAmount: 0,
+    pendingAmount: 2999,
+    paymentStatus: "pending",
+    lastPaymentDate: null
+  }
+];
+
+const DEMO_PAYMENT_HISTORY = [
+  {
+    id: 301,
+    transactionId: "UTR84920194821",
+    invoiceNumber: "INV-0301",
+    shopCode: "AG-DRV-101",
+    shopName: "MetroRide Mobility Pvt Ltd",
+    owner: "Arjun Karthik",
+    mobile: "9840123456",
+    email: "ops@metroride.in",
+    gst: "33AABCU9603R1ZM",
+    address: "42 Anna Salai, Guindy",
+    city: "Chennai",
+    planId: 2,
+    planName: "Pro Mobility",
+    duration: "yearly",
+    startDate: "2026-12-02",
+    endDate: "2027-12-01",
+    paymentDate: "2026-12-02T10:15:00.000Z",
+    paymentMethod: "UPI",
+    amount: 59999,
+    refundAmount: 0,
+    paymentStatus: "paid"
+  },
+  {
+    id: 303,
+    transactionId: "CASH-COIM-2025",
+    invoiceNumber: "INV-0303",
+    shopCode: "AG-DRV-103",
+    shopName: "GreenWheel Rentals",
+    owner: "Suresh Babu",
+    mobile: "9790112244",
+    email: "hello@greenwheel.in",
+    gst: "33AAACG7890L1Z5",
+    address: "110 Avinashi Road",
+    city: "Coimbatore",
+    planId: 3,
+    planName: "Enterprise Chauffeur",
+    duration: "lifetime",
+    startDate: "2026-11-01",
+    endDate: null,
+    paymentDate: "2026-11-01T11:45:00.000Z",
+    paymentMethod: "Cash",
+    amount: 149999,
+    refundAmount: 0,
+    paymentStatus: "paid"
+  },
+  {
+    id: 304,
+    transactionId: "UTR99123044512",
+    invoiceNumber: "INV-0304",
+    shopCode: "AG-DRV-105",
+    shopName: "CityCruise Cabs",
+    owner: "Praveen Kumar",
+    mobile: "9842211900",
+    email: "billing@citycruise.in",
+    gst: "33AAACC4455K1Z1",
+    address: "19 Race Course Road",
+    city: "Bengaluru",
+    planId: 2,
+    planName: "Pro Mobility",
+    duration: "monthly",
+    startDate: "2026-12-10",
+    endDate: "2027-01-09",
+    paymentDate: "2026-12-10T12:15:00.000Z",
+    paymentMethod: "UPI",
+    amount: 5999,
+    refundAmount: 0,
+    paymentStatus: "paid"
+  },
+  {
+    id: 302,
+    transactionId: "PENDING",
+    invoiceNumber: "INV-0302",
+    shopCode: "AG-DRV-102",
+    shopName: "ApexCab Express Fleet",
+    owner: "Divya Narayanan",
+    mobile: "9884511223",
+    email: "fleet@apexcab.co.in",
+    gst: "29AABCA4567B1Z2",
+    address: "18 MG Road, Indiranagar",
+    city: "Bengaluru",
+    planId: 1,
+    planName: "Starter Fleet",
+    duration: "monthly",
+    startDate: "2026-12-15",
+    endDate: "2027-01-14",
+    paymentDate: "2026-12-15T09:20:00.000Z",
+    paymentMethod: "UPI",
+    amount: 2999,
+    refundAmount: 0,
+    paymentStatus: "pending"
+  }
+];
 
 export default function RevenueReports() {
   // Coming Soon toggle state
@@ -60,10 +352,10 @@ export default function RevenueReports() {
   const [paymentMethod, setPaymentMethod] = useState("all");
   const [paymentPage, setPaymentPage] = useState(1);
 
-  // Loading & Error States
+  // Loading & Preview States
   const [loading, setLoading] = useState(true);
   const [tableLoading, setTableLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
 
   // Modals
   const [selectedShopId, setSelectedShopId] = useState(null);
@@ -125,7 +417,6 @@ export default function RevenueReports() {
   // Load Overview & Analytics & Subscriptions
   const loadDashboardData = useCallback(async () => {
     setLoading(true);
-    setError(null);
     try {
       const { startDate, endDate } = resolveDates();
       const params = {
@@ -142,14 +433,18 @@ export default function RevenueReports() {
         api.get("/super-admin/subscription-plans", { params: { pageSize: 50 } })
       ]);
 
+      setIsPreviewMode(false);
       setOverview(overviewRes.data.data || {});
       setAnalytics(analyticsRes.data.data || {});
       setSubscriptions(subsRes.data.data || { items: [], totalAllRevenue: 0 });
       setPlansList(plansListRes.data.plans || []);
     } catch (err) {
       console.error("Failed to load revenue overview:", err);
-      setError(err.response?.data?.message || "Failed to load revenue analytics.");
-      toast.error("Could not load revenue reports");
+      setIsPreviewMode(true);
+      setOverview(DEMO_REVENUE_OVERVIEW);
+      setAnalytics(DEMO_REVENUE_ANALYTICS);
+      setSubscriptions(DEMO_SUBSCRIPTION_REVENUE);
+      setPlansList((current) => (current.length ? current : DEMO_REVENUE_PLANS));
     } finally {
       setLoading(false);
     }
@@ -174,6 +469,16 @@ export default function RevenueReports() {
       setShopPagination(res.data.data?.pagination || { page: 1, totalPages: 1, total: 0 });
     } catch (err) {
       console.error("Failed to load shop revenue:", err);
+      const query = searchQuery.trim().toLowerCase();
+      const filtered = DEMO_SHOP_REVENUE.filter((item) => {
+        if (selectedPlan !== "all" && String(item.planId) !== String(selectedPlan)) return false;
+        if (selectedStatus !== "all" && item.paymentStatus !== selectedStatus) return false;
+        if (query && ![item.shopName, item.shopCode, item.ownerName, item.city]
+          .some((field) => String(field || "").toLowerCase().includes(query))) return false;
+        return true;
+      });
+      setShops(filtered);
+      setShopPagination({ page: 1, totalPages: Math.max(1, Math.ceil(filtered.length / 10)), total: filtered.length });
     } finally {
       setTableLoading(false);
     }
@@ -199,6 +504,17 @@ export default function RevenueReports() {
       setPaymentPagination(res.data.data?.pagination || { page: 1, totalPages: 1, total: 0 });
     } catch (err) {
       console.error("Failed to load payments:", err);
+      const query = searchQuery.trim().toLowerCase();
+      const filtered = DEMO_PAYMENT_HISTORY.filter((item) => {
+        if (selectedPlan !== "all" && String(item.planId) !== String(selectedPlan)) return false;
+        if (selectedStatus !== "all" && item.paymentStatus !== selectedStatus) return false;
+        if (paymentMethod !== "all" && String(item.paymentMethod || "").toLowerCase() !== String(paymentMethod).toLowerCase()) return false;
+        if (query && ![item.shopName, item.shopCode, item.transactionId, item.invoiceNumber]
+          .some((field) => String(field || "").toLowerCase().includes(query))) return false;
+        return true;
+      });
+      setPayments(filtered);
+      setPaymentPagination({ page: 1, totalPages: Math.max(1, Math.ceil(filtered.length / 10)), total: filtered.length });
     } finally {
       setTableLoading(false);
     }
@@ -229,6 +545,23 @@ export default function RevenueReports() {
   // Export handlers
   const handleExportCsv = async () => {
     setExportOpen(false);
+    if (isPreviewMode) {
+      if (activeView === "shops") {
+        exportToCsv(
+          `agency_revenue_${new Date().toISOString().slice(0, 10)}`,
+          ["S.No", "Agency Name", "Agency ID", "Plan", "Total Amount", "Paid Amount", "Pending Amount", "Status"],
+          shops.map((s) => [s.sNo, s.shopName, s.shopCode, s.planName, s.totalAmount, s.paidAmount, s.pendingAmount, s.paymentStatus])
+        );
+      } else {
+        exportToCsv(
+          `payment_transactions_${new Date().toISOString().slice(0, 10)}`,
+          ["Txn ID", "Invoice No", "Agency Name", "Agency ID", "Plan", "Method", "Amount", "Status"],
+          payments.map((p) => [p.transactionId, p.invoiceNumber, p.shopName, p.shopCode, p.planName, p.paymentMethod, p.amount, p.paymentStatus])
+        );
+      }
+      toast.success("CSV export downloaded!");
+      return;
+    }
     try {
       toast.loading("Preparing CSV export...", { id: "export" });
       const { startDate, endDate } = resolveDates();
@@ -253,7 +586,7 @@ export default function RevenueReports() {
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
       toast.success("CSV export downloaded!", { id: "export" });
-    } catch (err) {
+    } catch {
       toast.error("Export failed", { id: "export" });
     }
   };
@@ -330,6 +663,12 @@ export default function RevenueReports() {
       <div className="relative isolate rounded-3xl border border-emerald-900/10 bg-gradient-to-br from-[#071210] via-[#102925] to-[#17463a] px-5 py-5 text-white shadow-lg shadow-emerald-950/10 sm:px-7 sm:py-6">
         <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-14 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
         <span aria-hidden="true" className="pointer-events-none absolute bottom-[-4rem] right-1/3 h-36 w-36 rounded-full bg-[#2ADB79]/15 blur-3xl" />
+        <img
+          src="/images/dwelcome.png"
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-4 right-4 hidden h-32 w-auto select-none object-contain opacity-15 lg:block"
+        />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex items-center gap-2">
@@ -556,6 +895,28 @@ export default function RevenueReports() {
         </div>
       )}
 
+      {/* Preview Mode Notice */}
+      {isPreviewMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-[#071210] via-[#0e261f] to-[#133828] px-4 py-3 text-xs text-white shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#2ADB79]" />
+            <span className="font-semibold text-[#EAFBEE]">Preview Mode:</span>
+            <span className="text-emerald-100/85">Displaying interactive DriveNow financial analytics while live SuperAdmin API authentication is unavailable.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              void loadDashboardData();
+              void loadShopData();
+              void loadPaymentData();
+            }}
+            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/20"
+          >
+            Retry Live Sync
+          </button>
+        </div>
+      )}
+
       {/* ── SECTION 1: DASHBOARD OVERVIEW SUMMARY CARDS ────────────────── */}
       <RevenueSummaryCards data={overview} loading={loading} />
 
@@ -577,7 +938,7 @@ export default function RevenueReports() {
               onClick={() => setActiveView(tab.id)}
               className={`flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-bold transition-all ${
                 isActive
-                  ? "border-emerald-800 bg-emerald-800 text-white shadow-sm"
+                  ? "border-transparent bg-gradient-to-r from-[#071210] to-[#1AA728] text-white shadow-md shadow-emerald-900/15"
                   : "border-transparent text-slate-500 hover:border-emerald-100 hover:bg-emerald-50 hover:text-emerald-900"
               }`}
             >
@@ -640,6 +1001,49 @@ export default function RevenueReports() {
       {selectedShopId && (
         <ShopRevenueModal
           shopId={selectedShopId}
+          previewData={isPreviewMode ? (() => {
+            const match = DEMO_SHOP_REVENUE.find((s) => s.shopId === selectedShopId);
+            if (!match) return null;
+            return {
+              shop: {
+                shop_name: match.shopName,
+                shop_code: match.shopCode,
+                owner_name: match.ownerName,
+                mobile: match.mobile,
+                email: match.email,
+                gst_number: match.gst,
+                address: match.address,
+                city: match.city,
+                state: match.state
+              },
+              financialSummary: {
+                totalInvoiced: match.totalAmount,
+                totalPaid: match.paidAmount,
+                pendingBalance: match.pendingAmount,
+                totalRefunded: 0
+              },
+              subscriptions: [
+                {
+                  id: match.shopId * 10,
+                  plan_name: match.planName,
+                  duration: match.subscriptionDuration,
+                  amount: match.totalAmount,
+                  start_date: "2026-11-01",
+                  end_date: match.subscriptionDuration === "lifetime" ? null : "2027-11-01",
+                  subscription_status: match.paymentStatus === "paid" ? "active" : "pending"
+                }
+              ],
+              payments: DEMO_PAYMENT_HISTORY.filter((p) => p.shopCode === match.shopCode).map((p) => ({
+                id: p.id,
+                transaction_id: p.transactionId,
+                invoice_number: p.invoiceNumber,
+                payment_method: p.paymentMethod,
+                amount: p.amount,
+                payment_date: p.paymentDate,
+                payment_status: p.paymentStatus
+              }))
+            };
+          })() : null}
           onClose={() => setSelectedShopId(null)}
         />
       )}
@@ -647,6 +1051,36 @@ export default function RevenueReports() {
       {selectedPaymentId && (
         <PaymentInvoiceModal
           paymentId={selectedPaymentId}
+          previewData={isPreviewMode ? (() => {
+            const match = DEMO_PAYMENT_HISTORY.find((p) => p.id === selectedPaymentId);
+            if (!match) return null;
+            return {
+              invoiceNumber: match.invoiceNumber,
+              paymentDate: match.paymentDate,
+              paymentStatus: match.paymentStatus,
+              transactionId: match.transactionId,
+              paymentMethod: match.paymentMethod,
+              amount: match.amount,
+              refundAmount: match.refundAmount,
+              netAmount: match.amount - (match.refundAmount || 0),
+              shop: {
+                name: match.shopName,
+                code: match.shopCode,
+                owner: match.owner,
+                mobile: match.mobile,
+                email: match.email,
+                gst: match.gst,
+                address: match.address,
+                city: match.city
+              },
+              subscription: {
+                planName: match.planName,
+                duration: match.duration,
+                startDate: match.startDate,
+                endDate: match.endDate
+              }
+            };
+          })() : null}
           onClose={() => setSelectedPaymentId(null)}
         />
       )}

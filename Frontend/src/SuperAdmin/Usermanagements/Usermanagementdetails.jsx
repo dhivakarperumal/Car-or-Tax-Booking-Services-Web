@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import {
     ArrowLeft,
     CarFront,
@@ -197,13 +197,24 @@ function CountCard({ label, count, icon: Icon }) {
 
 export default function Usermanagementdetails() {
     const { id } = useParams();
+    const location = useLocation();
     const navigate = useNavigate();
-    const [details, setDetails] = useState({ id: null, user: null, loading: true, error: "" });
-    const [shopDetails, setShopDetails] = useState({ id: null, shop: null, loading: false, error: "" });
+    const previewUser = location.state?.previewUser || null;
+    const [details, setDetails] = useState(() => (
+        previewUser && String(previewUser.id) === String(id)
+            ? { id, user: previewUser, loading: false, error: "" }
+            : { id: null, user: null, loading: true, error: "" }
+    ));
+    const [shopDetails, setShopDetails] = useState(() => (
+        previewUser?.previewShop && String(previewUser.id) === String(id)
+            ? { id: String(previewUser.gold_shop_id), shop: previewUser.previewShop, loading: false, error: "" }
+            : { id: null, shop: null, loading: false, error: "" }
+    ));
     const [retryCount, setRetryCount] = useState(0);
     const [activeTab, setActiveTab] = useState("account");
 
     useEffect(() => {
+        if (previewUser && String(previewUser.id) === String(id)) return undefined;
         const controller = new AbortController();
         const loadDetails = async () => {
             try {
@@ -222,16 +233,16 @@ export default function Usermanagementdetails() {
                     const { data: shopData } = await api.get(`/super-admin/gold-shops/${shopId}`, {
                         signal: controller.signal,
                     });
-                    if (!shopData?.shop) throw new TypeError("Gold shop details response is invalid");
+                    if (!shopData?.shop) throw new TypeError("Fleet agency details response is invalid");
                     setShopDetails({ id: shopId, shop: shopData.shop, loading: false, error: "" });
                 } catch (shopError) {
                     if (controller.signal.aborted) return;
-                    console.error("Failed to load linked gold shop details:", shopError);
+                    console.error("Failed to load linked fleet agency details:", shopError);
                     setShopDetails({
                         id: shopId,
                         shop: null,
                         loading: false,
-                        error: shopError.response?.data?.message || "Could not load this shop's details.",
+                        error: shopError.response?.data?.message || "Could not load this agency's details.",
                     });
                 }
             } catch (error) {
@@ -247,7 +258,7 @@ export default function Usermanagementdetails() {
         };
         loadDetails();
         return () => controller.abort();
-    }, [id, retryCount]);
+    }, [id, previewUser, retryCount]);
 
     const loading = details.id !== id || details.loading;
     const user = details.id === id ? details.user : null;

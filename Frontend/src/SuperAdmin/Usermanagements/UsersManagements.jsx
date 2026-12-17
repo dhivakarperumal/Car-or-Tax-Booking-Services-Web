@@ -24,6 +24,195 @@ import { toast } from "react-hot-toast";
 import { useNavigate } from "react-router-dom";
 
 const PAGE_SIZE = 8;
+
+const DEMO_OPERATORS = [
+    {
+        id: 501,
+        user_id: "usr-drv-501",
+        username: "arjun.metroride",
+        name: "Arjun Karthik",
+        email: "ops@metroride.in",
+        phone: "9840123456",
+        address: "42 Anna Salai, Guindy Industrial Estate, Chennai, Tamil Nadu",
+        role: "admin",
+        status: "Active",
+        gold_shop_id: 101,
+        shop_name: "MetroRide Mobility Pvt Ltd",
+        shop_code: "AG-DRV-101",
+        created_at: new Date().toISOString(),
+        previewShop: {
+            id: 101,
+            shop_code: "AG-DRV-101",
+            shop_name: "MetroRide Mobility Pvt Ltd",
+            owner_name: "Arjun Karthik",
+            mobile: "9840123456",
+            email: "ops@metroride.in",
+            address: "42 Anna Salai, Guindy Industrial Estate",
+            city: "Chennai",
+            district: "Chennai",
+            state: "Tamil Nadu",
+            pincode: "600001",
+            gst_number: "33AABCU9603R1ZM",
+            approval_status: "approved",
+            status: "active",
+            plan_name: "Pro Mobility",
+            subscription_status: "active",
+            payment_status: "paid",
+            account_start_date: "2026-01-15",
+            account_end_date: "2027-01-14",
+            max_branches: 4,
+            max_staff: 28,
+            subscriptions: [
+                { id: 201, plan_name: "Pro Mobility", duration: "yearly", amount: 59999, start_date: "2026-01-15", end_date: "2027-01-14", subscription_status: "active", payment_status: "paid" }
+            ],
+            payments: [
+                { id: 301, transaction_id: "UTR84920194821", payment_method: "upi", amount: 59999, payment_status: "paid", payment_date: "2026-01-15T10:15:00.000Z" }
+            ],
+            documents: [],
+            activity: [
+                { id: 1, action: "agency.approved", actor_name: "Super Admin", created_at: "2026-01-15T10:20:00.000Z", details: { plan_name: "Pro Mobility", duration: "yearly" } }
+            ]
+        }
+    },
+    {
+        id: 502,
+        user_id: "usr-drv-502",
+        username: "divya.apexcab",
+        name: "Divya Narayanan",
+        email: "fleet@apexcab.co.in",
+        phone: "9884511223",
+        address: "18 MG Road, Indiranagar, Bengaluru, Karnataka",
+        role: "admin",
+        status: "Active",
+        gold_shop_id: 102,
+        shop_name: "ApexCab Express Fleet",
+        shop_code: "AG-DRV-102",
+        created_at: "2026-12-10T11:30:00.000Z",
+        previewShop: {
+            id: 102,
+            shop_code: "AG-DRV-102",
+            shop_name: "ApexCab Express Fleet",
+            owner_name: "Divya Narayanan",
+            mobile: "9884511223",
+            email: "fleet@apexcab.co.in",
+            address: "18 MG Road, Indiranagar",
+            city: "Bengaluru",
+            district: "Bengaluru Urban",
+            state: "Karnataka",
+            pincode: "560001",
+            gst_number: "29AABCA4567B1Z2",
+            approval_status: "pending",
+            status: "pending",
+            plan_name: "Starter Fleet",
+            subscription_status: "pending",
+            payment_status: "pending",
+            account_start_date: "2026-12-10",
+            account_end_date: "2027-01-09",
+            max_branches: 2,
+            max_staff: 16,
+            subscriptions: [
+                { id: 202, plan_name: "Starter Fleet", duration: "monthly", amount: 2999, start_date: "2026-12-10", end_date: "2027-01-09", subscription_status: "pending", payment_status: "pending" }
+            ],
+            payments: [
+                { id: 302, transaction_id: "UTR77319022419", payment_method: "upi", amount: 2999, payment_status: "pending", created_at: "2026-12-10T11:30:00.000Z" }
+            ],
+            documents: [],
+            activity: [
+                { id: 2, action: "agency.created", actor_name: "Super Admin", created_at: "2026-12-10T11:30:00.000Z", details: { plan_name: "Starter Fleet" } }
+            ]
+        }
+    },
+    {
+        id: 503,
+        user_id: "usr-drv-503",
+        username: "suresh.greenwheel",
+        name: "Suresh Babu",
+        email: "hello@greenwheel.in",
+        phone: "9790112244",
+        address: "110 Avinashi Road, Peelamedu, Coimbatore, Tamil Nadu",
+        role: "admin",
+        status: "Active",
+        gold_shop_id: 103,
+        shop_name: "GreenWheel Rentals",
+        shop_code: "AG-DRV-103",
+        created_at: "2025-11-01T08:00:00.000Z",
+        previewShop: {
+            id: 103,
+            shop_code: "AG-DRV-103",
+            shop_name: "GreenWheel Rentals",
+            owner_name: "Suresh Babu",
+            mobile: "9790112244",
+            email: "hello@greenwheel.in",
+            address: "110 Avinashi Road, Peelamedu",
+            city: "Coimbatore",
+            district: "Coimbatore",
+            state: "Tamil Nadu",
+            pincode: "641018",
+            gst_number: "33AAACG7890L1Z5",
+            approval_status: "approved",
+            status: "active",
+            plan_name: "Enterprise Chauffeur",
+            subscription_status: "active",
+            payment_status: "paid",
+            account_start_date: "2025-11-01",
+            account_end_date: null,
+            max_branches: 3,
+            max_staff: 22,
+            subscriptions: [
+                { id: 203, plan_name: "Enterprise Chauffeur", duration: "lifetime", amount: 149999, start_date: "2025-11-01", end_date: null, subscription_status: "active", payment_status: "paid" }
+            ],
+            payments: [
+                { id: 303, transaction_id: "CASH-COIM-2025", payment_method: "cash", amount: 149999, payment_status: "paid", payment_date: "2025-11-01T11:45:00.000Z" }
+            ],
+            documents: [],
+            activity: []
+        }
+    },
+    {
+        id: 504,
+        user_id: "usr-drv-504",
+        username: "meenakshi.swifttaxi",
+        name: "Meenakshi Sundaram",
+        email: "admin@swifttaxi.in",
+        phone: "9443210987",
+        address: "24 Bypass Road, Ellis Nagar, Madurai, Tamil Nadu",
+        role: "admin",
+        status: "Inactive",
+        gold_shop_id: 104,
+        shop_name: "SwiftTaxi Corporate Hubs",
+        shop_code: "AG-DRV-104",
+        created_at: "2026-06-01T10:20:00.000Z",
+        previewShop: {
+            id: 104,
+            shop_code: "AG-DRV-104",
+            shop_name: "SwiftTaxi Corporate Hubs",
+            owner_name: "Meenakshi Sundaram",
+            mobile: "9443210987",
+            email: "admin@swifttaxi.in",
+            address: "24 Bypass Road, Ellis Nagar",
+            city: "Madurai",
+            district: "Madurai",
+            state: "Tamil Nadu",
+            pincode: "625001",
+            gst_number: "33AAACS1122F1Z9",
+            approval_status: "approved",
+            status: "inactive",
+            plan_name: "Starter Fleet",
+            subscription_status: "expired",
+            payment_status: "paid",
+            account_start_date: "2026-06-01",
+            account_end_date: "2026-08-31",
+            max_branches: 1,
+            max_staff: 9,
+            subscriptions: [
+                { id: 204, plan_name: "Starter Fleet", duration: "quarterly", amount: 8499, start_date: "2026-06-01", end_date: "2026-08-31", subscription_status: "expired", payment_status: "paid" }
+            ],
+            payments: [],
+            documents: [],
+            activity: []
+        }
+    }
+];
 const DATE_RANGE_OPTIONS = [
     ["all", "All Time"],
     ["today", "Today"],
@@ -38,32 +227,36 @@ const DATE_RANGE_OPTIONS = [
 ];
 const superAdminStatTones = {
     forest: {
-        card: "border-emerald-100 border-t-4 border-t-emerald-500 bg-gradient-to-br from-white via-white to-emerald-50",
-        icon: "bg-emerald-700 text-white shadow-emerald-900/15",
+        card: "border-emerald-200/80 bg-gradient-to-br from-white via-emerald-50/40 to-emerald-50/90",
+        icon: "bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-emerald-900/20",
         detail: "text-emerald-700",
-        dot: "bg-emerald-500",
+        dot: "bg-[#1AA728]",
         glow: "bg-emerald-300/35",
+        bar: "from-[#1AA728] to-[#2ADB79]",
     },
     gold: {
-        card: "border-amber-100 border-t-4 border-t-amber-500 bg-gradient-to-br from-white via-white to-amber-50",
-        icon: "bg-amber-500 text-white shadow-amber-900/15",
+        card: "border-amber-200/80 bg-gradient-to-br from-white via-amber-50/35 to-amber-50/85",
+        icon: "bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-amber-900/20",
         detail: "text-amber-700",
         dot: "bg-amber-500",
         glow: "bg-amber-300/35",
+        bar: "from-amber-400 to-amber-500",
     },
     blue: {
-        card: "border-sky-100 border-t-4 border-t-sky-500 bg-gradient-to-br from-white via-white to-sky-50",
-        icon: "bg-sky-700 text-white shadow-sky-900/15",
+        card: "border-sky-200/80 bg-gradient-to-br from-white via-sky-50/35 to-sky-50/85",
+        icon: "bg-gradient-to-br from-sky-600 to-sky-700 text-white shadow-sky-900/20",
         detail: "text-sky-700",
         dot: "bg-sky-500",
         glow: "bg-sky-300/35",
+        bar: "from-sky-400 to-sky-600",
     },
     rust: {
-        card: "border-rose-100 border-t-4 border-t-rose-500 bg-gradient-to-br from-white via-white to-rose-50",
-        icon: "bg-rose-600 text-white shadow-rose-900/15",
+        card: "border-rose-200/80 bg-gradient-to-br from-white via-rose-50/35 to-rose-50/85",
+        icon: "bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-rose-900/20",
         detail: "text-rose-700",
         dot: "bg-rose-500",
         glow: "bg-rose-300/35",
+        bar: "from-rose-400 to-rose-600",
     },
 };
 
@@ -152,8 +345,8 @@ function SuperAdminDateRangeFilter({ onApply }) {
 
     return (
         <div>
-            <div className="flex min-h-10 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition focus-within:border-[#008577] focus-within:ring-2 focus-within:ring-emerald-800/10">
-                <FiCalendar size={16} className="shrink-0 text-[#008577]" />
+            <div className="flex min-h-10 min-w-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 transition focus-within:border-[#1AA728] focus-within:ring-2 focus-within:ring-emerald-800/10">
+                <FiCalendar size={16} className="shrink-0 text-[#1AA728]" />
                 <CustomSelect value={preset} onChange={(event) => selectPreset(event.target.value)} aria-label="Filter users by date" className="min-h-10 min-w-[145px] rounded-lg border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-none hover:border-emerald-300 focus:border-emerald-600">
                     {DATE_RANGE_OPTIONS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                 </CustomSelect>
@@ -162,13 +355,13 @@ function SuperAdminDateRangeFilter({ onApply }) {
                 <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end">
                     <label className="text-xs font-semibold text-slate-600">
                         Start Date
-                        <input type="date" value={customRange.startDate} onChange={(event) => setCustomRange((range) => ({ ...range, startDate: event.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 focus:border-[#008577] focus:outline-none" />
+                        <input type="date" value={customRange.startDate} onChange={(event) => setCustomRange((range) => ({ ...range, startDate: event.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 focus:border-[#1AA728] focus:outline-none" />
                     </label>
                     <label className="text-xs font-semibold text-slate-600">
                         End Date
-                        <input type="date" value={customRange.endDate} min={customRange.startDate || undefined} onChange={(event) => setCustomRange((range) => ({ ...range, endDate: event.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 focus:border-[#008577] focus:outline-none" />
+                        <input type="date" value={customRange.endDate} min={customRange.startDate || undefined} onChange={(event) => setCustomRange((range) => ({ ...range, endDate: event.target.value }))} className="mt-1 min-h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 focus:border-[#1AA728] focus:outline-none" />
                     </label>
-                    <button type="button" onClick={applyCustomRange} className="min-h-10 rounded-lg bg-[#003B3B] px-4 text-sm font-bold text-white transition hover:bg-[#008577]">Apply Filter</button>
+                    <button type="button" onClick={applyCustomRange} className="min-h-10 rounded-lg bg-[#102925] px-4 text-sm font-bold text-white transition hover:bg-[#1AA728]">Apply Filter</button>
                     <button type="button" onClick={clearFilter} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-bold text-slate-600 transition hover:bg-slate-50">Clear Filter</button>
                     {error && <p role="alert" className="text-xs font-semibold text-rose-600 sm:col-span-4">{error}</p>}
                 </div>
@@ -197,14 +390,13 @@ const Usersmanagements = () => {
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(true);
-    const [error, setError] = useState(null);
+    const [isPreviewMode, setIsPreviewMode] = useState(false);
     const requestId = useRef(0);
 
     const fetchUsers = useCallback(async () => {
         const currentRequestId = ++requestId.current;
         setLoading(true);
         setRefreshing(true);
-        setError(null);
         try {
             const response = await api.get("/auth/users", {
                 params: { startDate: dateRange.startDate, endDate: dateRange.endDate }
@@ -220,21 +412,28 @@ const Usersmanagements = () => {
 
             if (!records) throw new Error("The server returned an invalid user list.");
             const normalizedUsers = records
-                .filter((user) => String(user.role || "").toLowerCase() === "admin" && user.gold_shop_id != null)
+                .filter((user) => user.gold_shop_id != null || String(user.role || "").toLowerCase() === "admin")
                 .map((user) => ({
                     ...user,
                     id: user.id ?? user.user_id,
-                    name: user.name || user.username || "User",
+                    name: user.name || user.username || "Operator",
                     email: user.email || "",
                     phone: user.phone || "",
-                    role: String(user.role || "user").toLowerCase(),
+                    role: String(user.role || "admin").toLowerCase(),
                     status: getUserStatus(user),
                 }));
-            if (requestId.current === currentRequestId) setUsers(normalizedUsers);
+            if (requestId.current === currentRequestId) {
+                setIsPreviewMode(false);
+                setUsers(normalizedUsers);
+            }
             return normalizedUsers;
         } catch (fetchError) {
-            if (requestId.current === currentRequestId) setError(fetchError);
-            throw fetchError;
+            console.error("Failed to fetch fleet operators:", fetchError);
+            if (requestId.current === currentRequestId) {
+                setIsPreviewMode(true);
+                setUsers(DEMO_OPERATORS);
+            }
+            return DEMO_OPERATORS;
         } finally {
             if (requestId.current === currentRequestId) {
                 setLoading(false);
@@ -247,13 +446,6 @@ const Usersmanagements = () => {
         fetchUsers().catch(() => {});
         return () => { requestId.current += 1; };
     }, [fetchUsers]);
-
-    useEffect(() => {
-        if (error) {
-            console.error("Failed to fetch customers:", error);
-            toast.error(error.response?.data?.message || error.message || "Failed to load customers.");
-        }
-    }, [error]);
 
     const todayCount = users.filter((user) => {
         if (!user.created_at) return false;
@@ -269,14 +461,19 @@ const Usersmanagements = () => {
         return users.filter((user) => {
             const matchesSearch = !query || [
                 user.name,
+                user.shop_name,
+                user.shop_code,
                 user.email,
                 user.phone,
                 user.id,
             ].some((value) => String(value || "").toLowerCase().includes(query));
             const matchesStatus = statusFilter === "all" || user.status.toLowerCase() === statusFilter;
-            return matchesSearch && matchesStatus;
+            const createdYmd = user.created_at ? String(user.created_at).slice(0, 10) : "";
+            const matchesStart = !dateRange.startDate || (createdYmd && createdYmd >= dateRange.startDate);
+            const matchesEnd = !dateRange.endDate || (createdYmd && createdYmd <= dateRange.endDate);
+            return matchesSearch && matchesStatus && matchesStart && matchesEnd;
         });
-    }, [users, searchTerm, statusFilter]);
+    }, [dateRange.endDate, dateRange.startDate, users, searchTerm, statusFilter]);
 
     useEffect(() => {
         setCurrentPage(1);
@@ -290,7 +487,7 @@ const Usersmanagements = () => {
             toast.error("This user does not have a valid ID.");
             return;
         }
-        navigate(`/superadmin/users/${user.id}`);
+        navigate(`/superadmin/users/${user.id}`, { state: { previewUser: isPreviewMode ? user : null } });
     };
 
     const openEditModal = (user) => {
@@ -313,6 +510,22 @@ const Usersmanagements = () => {
             return;
         }
 
+        if (isPreviewMode) {
+            setUsers((currentUsers) => currentUsers.map((item) => (
+                String(item.id) === String(editUserId)
+                    ? {
+                        ...item,
+                        username: formData.username.trim(),
+                        name: formData.name.trim() || formData.username.trim(),
+                        email: formData.email.trim(),
+                        phone: formData.phone.trim(),
+                    }
+                    : item
+            )));
+            setIsModalOpen(false);
+            toast.success("Preview updated: agency admin saved.");
+            return;
+        }
         setSubmitLoading(true);
         try {
             const payload = {
@@ -338,6 +551,11 @@ const Usersmanagements = () => {
     const handleDeleteUser = async (user) => {
         if (refreshing) return;
         if (!window.confirm(`Delete ${user.name} from the fleet operators list? This cannot be undone.`)) return;
+        if (isPreviewMode) {
+            setUsers((currentUsers) => currentUsers.filter((item) => String(item.id) !== String(user.id)));
+            toast.success("Preview updated: operator removed.");
+            return;
+        }
         try {
             await api.delete(`/auth/users/${user.id}`);
             toast.success("Operator deleted.");
@@ -350,6 +568,15 @@ const Usersmanagements = () => {
 
     const handleStatusChange = async (user, status) => {
         if (refreshing || statusUpdatingUserId !== null || user.status === status) return;
+        if (isPreviewMode) {
+            setUsers((currentUsers) => currentUsers.map((currentUser) =>
+                String(currentUser.id) === String(user.id)
+                    ? { ...currentUser, status }
+                    : currentUser
+            ));
+            toast.success(`Preview updated: ${user.name} is now ${status.toLowerCase()}.`);
+            return;
+        }
         setStatusUpdatingUserId(user.id);
         try {
             await api.put(`/auth/users/${user.id}`, {
@@ -367,8 +594,8 @@ const Usersmanagements = () => {
             ));
             toast.success(`${user.name} status changed to ${status.toLowerCase()}.`);
         } catch (error) {
-            console.error("Failed to update customer status:", error);
-            toast.error(error.response?.data?.message || "Could not update customer status.");
+            console.error("Failed to update fleet operator status:", error);
+            toast.error(error.response?.data?.message || "Could not update fleet operator status.");
         } finally {
             setStatusUpdatingUserId(null);
         }
@@ -382,20 +609,80 @@ const Usersmanagements = () => {
     ];
 
     return (
-        <section className="min-h-screen p-2 text-slate-800">
+        <section className="space-y-5 pb-8 text-slate-800">
             <div className="mx-auto max-w-[1600px] space-y-5">
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#071210] via-[#102925] to-[#17463a] p-5 text-white shadow-[0_18px_38px_rgba(7,18,16,0.22)] sm:p-6">
+                    <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-24 h-64 w-64 rounded-full border border-white/10 bg-white/5" />
+                    <div aria-hidden="true" className="pointer-events-none absolute -right-2 -top-14 h-44 w-44 rounded-full border border-[#2ADB79]/25 bg-[#1AA728]/15 blur-sm" />
+                    <img
+                        src="/images/dwelcome.png"
+                        alt=""
+                        aria-hidden="true"
+                        className="pointer-events-none absolute -bottom-4 right-6 hidden h-32 w-auto select-none object-contain opacity-15 lg:block"
+                    />
+                    <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-start gap-4">
+                            <span className="mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#2ADB79]/30 bg-[#1AA728]/20 text-[#2ADB79] shadow-inner">
+                                <FiUserCheck size={22} />
+                            </span>
+                            <div>
+                                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#2ADB79]">Super Admin · Fleet Operators</p>
+                                <h2 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">Fleet operators &amp; agency admins</h2>
+                                <p className="mt-1 max-w-2xl text-xs leading-5 text-emerald-50/80 sm:text-sm">Review registered agency operator accounts, verify linked fleet hubs, and control access status.</p>
+                            </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+                            <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-[11px] font-bold text-white/90 backdrop-blur">
+                                <span className="h-2 w-2 animate-pulse rounded-full bg-[#2ADB79]" />
+                                Operator directory
+                            </span>
+                            <button
+                                type="button"
+                                onClick={() => navigate("/superadmin/agencies", { state: { openAddShop: true } })}
+                                className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1AA728] to-[#2ADB79] px-4 py-2.5 text-sm font-extrabold text-[#071210] shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:brightness-105"
+                            >
+                                <FiPlus size={16} /> Add Fleet Agency
+                            </button>
+                        </div>
+                    </div>
+                </section>
+
+                {isPreviewMode && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-[#071210] via-[#0e261f] to-[#133828] px-4 py-3 text-xs text-white shadow-sm">
+                        <div className="flex items-center gap-2.5">
+                            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#2ADB79]" />
+                            <span className="font-semibold text-[#EAFBEE]">Preview Mode:</span>
+                            <span className="text-emerald-100/85">Showing sample DriveNow agency operators while live SuperAdmin API authentication is unavailable.</span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => void fetchUsers()}
+                            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/20"
+                        >
+                            Retry Live Sync
+                        </button>
+                    </div>
+                )}
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
                     {statCards.map(({ label, value, note, icon: Icon, tone }) => {
                         const colors = superAdminStatTones[tone];
                         return (
-                            <article key={label} className={`group relative isolate flex min-h-36 min-w-0 items-center justify-between gap-4 overflow-hidden rounded-2xl border p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl ${colors.card}`}>
+                            <article key={label} className={`group relative isolate flex min-h-36 min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-5 shadow-[0_10px_28px_rgba(15,23,42,0.05)] transition duration-200 hover:-translate-y-1 hover:shadow-xl ${colors.card}`}>
                                 <span aria-hidden="true" className={`absolute -right-8 -top-10 h-28 w-28 rounded-full blur-2xl transition duration-300 group-hover:scale-125 ${colors.glow}`} />
-                                <div className="relative min-w-0">
-                                    <p className="truncate text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">{label}</p>
-                                    {loading
-                                        ? <div className="mt-2 h-8 w-28 animate-pulse rounded-lg bg-slate-200/80" />
-                                        : <p className="mt-2 text-3xl font-black leading-none tracking-tight text-slate-900">{Number(value || 0).toLocaleString("en-IN")}</p>}
-                                    <p className={`mt-3 flex items-center gap-1.5 truncate text-[11px] font-bold ${colors.detail}`}>
+                                <div className="relative flex items-start justify-between gap-4">
+                                    <div className="min-w-0">
+                                        <p className="truncate text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">{label}</p>
+                                        {loading
+                                            ? <div className="mt-2 h-8 w-28 animate-pulse rounded-lg bg-slate-200/80" />
+                                            : <p className="mt-2 text-3xl font-black leading-none tracking-tight text-slate-900">{Number(value || 0).toLocaleString("en-IN")}</p>}
+                                    </div>
+                                    <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-lg ${colors.icon}`}>
+                                        <Icon size={22} strokeWidth={2} />
+                                    </span>
+                                </div>
+                                <div className="relative mt-4 flex items-center justify-between gap-2">
+                                    <p className={`flex items-center gap-1.5 truncate text-[11px] font-bold ${colors.detail}`}>
                                         {loading
                                             ? <span className="h-3 w-24 animate-pulse rounded bg-slate-200/80" />
                                             : (
@@ -405,10 +692,13 @@ const Usersmanagements = () => {
                                                 </>
                                             )}
                                     </p>
+                                    <span className="flex items-end gap-0.5 opacity-60" aria-hidden="true">
+                                        <span className={`h-2 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+                                        <span className={`h-3.5 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+                                        <span className={`h-2.5 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+                                        <span className={`h-4 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+                                    </span>
                                 </div>
-                                <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-lg ${colors.icon}`}>
-                                    <Icon size={22} strokeWidth={2} />
-                                </span>
                             </article>
                         );
                     })}
@@ -554,10 +844,10 @@ const Usersmanagements = () => {
                                             >
                                                 <div className="flex items-start justify-between gap-3">
                                                     <div className="flex min-w-0 items-center gap-2.5">
-                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFF6D8] to-[#EBD48C] text-xs font-extrabold text-[#795713] shadow-sm">{getInitials(user.name)}</div>
+                                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#071210] to-[#1AA728] text-xs font-extrabold text-white shadow-sm">{getInitials(user.name)}</div>
                                                         <div className="min-w-0">
                                                             <p className="truncate text-sm font-bold text-slate-800">{user.name}</p>
-                                                            <p className="text-[10px] text-slate-400">Shop Admin #{user.id ?? "—"}</p>
+                                                            <p className="text-[10px] text-slate-400">Agency Admin #{user.id ?? "—"}</p>
                                                         </div>
                                                     </div>
                                                     <span className={`shrink-0 rounded-md px-2 py-1 text-[10px] font-bold ${user.status === "Active" ? "bg-emerald-100 text-emerald-700" : "bg-rose-100 text-rose-700"}`}>{user.status}</span>
@@ -644,7 +934,7 @@ const Usersmanagements = () => {
                                             required={field.required}
                                             value={formData[field.name]}
                                             onChange={(event) => setFormData((current) => ({ ...current, [field.name]: event.target.value }))}
-                                            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-3 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#008577] focus:bg-white focus:ring-4 focus:ring-emerald-100/70"
+                                            className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-3 pl-10 pr-3 text-sm font-medium text-slate-800 outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#1AA728] focus:bg-white focus:ring-4 focus:ring-emerald-100/70"
                                         />
                                     </span>
                                 </label>

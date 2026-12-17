@@ -6,6 +6,7 @@ import {
   CircleAlert,
   Eye,
   EyeOff,
+  Hash,
   Home,
   KeyRound,
   LoaderCircle,
@@ -82,14 +83,15 @@ export default function SuperProfile() {
   const activeTab = TABS.some(({ id }) => id === requestedTab) ? requestedTab : "personal";
 
   const fetchProfile = useCallback(async (signal) => {
-    const { data } = await api.get("/auth/me", signal ? { signal } : undefined);
-    if (!data?.user) throw new Error("Profile response is missing user details");
+    const { data } = await api.get("/users/me", signal ? { signal } : undefined);
+    const userData = data?.user || data;
+    if (!userData?.user_id) throw new Error("Profile response is missing user details");
     return {
       ...EMPTY_PROFILE,
-      ...data.user,
+      ...userData,
       notification_preferences: {
         ...EMPTY_PROFILE.notification_preferences,
-        ...(data.user.notification_preferences || {})
+        ...(userData.notification_preferences || {})
       }
     };
   }, []);
@@ -142,17 +144,17 @@ export default function SuperProfile() {
 
     setSavingProfile(true);
     try {
-      const { data } = await api.put("/auth/me", {
+      const { data } = await api.put("/users/me", {
         username: profile.username,
         name: profile.name,
         email: profile.email,
         phone: profile.phone,
         address: profile.address
       });
-      const updatedProfile = { ...profile, ...data.user };
+      const updatedProfile = { ...profile, ...(data.user || data) };
       setProfile(updatedProfile);
       const token = localStorage.getItem("token");
-      if (token) login({ ...user, ...data.user }, token);
+      if (token) login({ ...user, ...(data.user || data) }, token);
       toast.success(data.message || "Profile updated.");
     } catch (error) {
       toast.error(error.response?.data?.message || "Unable to save your profile.");
@@ -178,7 +180,7 @@ export default function SuperProfile() {
 
     setSavingPassword(true);
     try {
-      const { data } = await api.put("/auth/me/password", {
+      const { data } = await api.put("/users/me/password", {
         currentPassword: passwords.current,
         newPassword: passwords.next
       });
@@ -208,7 +210,7 @@ export default function SuperProfile() {
     formData.append("image", file);
     setUploadingPhoto(true);
     try {
-      const { data } = await api.post("/auth/me/photo", formData);
+      const { data } = await api.post("/uploads/profile-image", formData);
       setProfile((current) => ({ ...current, ...data.user }));
       toast.success(data.message || "Profile photo updated.");
     } catch (error) {
@@ -222,7 +224,7 @@ export default function SuperProfile() {
     if (!window.confirm("Remove your profile photo?")) return;
     setUploadingPhoto(true);
     try {
-      const { data } = await api.delete("/auth/me/photo");
+      const { data } = await api.delete("/users/me/photo");
       setProfile((current) => ({ ...current, ...data.user }));
       toast.success(data.message || "Profile photo removed.");
     } catch (error) {
@@ -239,7 +241,7 @@ export default function SuperProfile() {
     setProfile((current) => ({ ...current, notification_preferences: next }));
     setSavingPreference(key);
     try {
-      const { data } = await api.put("/auth/me/notifications", next);
+      const { data } = await api.put("/users/me/notifications", next);
       setProfile((current) => ({
         ...current,
         notification_preferences: data.user.notification_preferences
@@ -507,6 +509,25 @@ export default function SuperProfile() {
                   </ul>
                 </aside>
               </div>
+              <Link
+                to="/superadmin/code-settings"
+                className="group flex flex-col gap-4 rounded-2xl border border-emerald-100 bg-gradient-to-r from-[#071210] via-[#102925] to-[#17463a] p-5 text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg sm:flex-row sm:items-center sm:justify-between"
+              >
+                <span className="flex items-start gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#2ADB79]/15 text-[#2ADB79]">
+                    <Hash size={20} />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-extrabold">Code Generation</span>
+                    <span className="mt-1 block max-w-2xl text-xs leading-5 text-emerald-50/75">
+                      Manage business prefixes, record type codes, separators, and sequence length for new records.
+                    </span>
+                  </span>
+                </span>
+                <span className="inline-flex items-center justify-center self-start rounded-xl bg-[#2ADB79] px-4 py-2.5 text-xs font-extrabold text-[#071210] transition group-hover:brightness-110 sm:self-auto">
+                  Open code settings
+                </span>
+              </Link>
             </div>
           )}
 

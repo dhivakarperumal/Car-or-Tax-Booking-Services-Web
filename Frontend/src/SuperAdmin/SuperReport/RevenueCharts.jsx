@@ -282,7 +282,7 @@ export default function RevenueCharts({
   return (
     <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
       {/* Main Revenue Chart (8 cols on lg) */}
-      <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-emerald-50/30 p-5 shadow-sm sm:p-6 lg:col-span-8">
+      <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-emerald-50/40 p-5 shadow-[0_12px_34px_rgba(15,23,42,0.05)] sm:p-6 lg:col-span-8">
         {/* Header & Tabs */}
         <div>
           <div className="flex flex-col justify-between gap-3 border-b border-slate-100 pb-4 sm:flex-row sm:items-center">
@@ -320,7 +320,7 @@ export default function RevenueCharts({
                 onClick={() => setActiveTab(tab.id)}
                 className={`rounded-xl border px-3 py-2 text-xs font-bold transition-all ${
                   activeTab === tab.id
-                    ? "border-emerald-800 bg-emerald-800 text-white shadow-sm"
+                    ? "border-transparent bg-gradient-to-r from-[#071210] to-[#1AA728] text-white shadow-md shadow-emerald-900/15"
                     : "border-slate-200 bg-white text-slate-600 hover:border-emerald-200 hover:bg-emerald-50"
                 }`}
               >
@@ -345,7 +345,7 @@ export default function RevenueCharts({
       </div>
 
       {/* Secondary Chart: Plan Revenue Distribution (4 cols on lg) */}
-      <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-sky-50/30 p-5 shadow-sm sm:p-6 lg:col-span-4">
+      <div className="flex flex-col justify-between rounded-3xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-sky-50/40 p-5 shadow-[0_12px_34px_rgba(15,23,42,0.05)] sm:p-6 lg:col-span-4">
         <div>
           <div className="flex items-center justify-between border-b border-slate-100 pb-4">
             <div>

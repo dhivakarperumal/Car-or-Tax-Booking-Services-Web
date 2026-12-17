@@ -177,6 +177,7 @@ const router = createHashRouter([
       { path: "users", element: <SuperUsersManagement /> },
       { path: "users/:id", element: <SuperUserDetails /> },
       { path: "profile", element: <SuperProfile /> },
+      { path: "code-settings", element: <CodeSettings backTo="/superadmin/profile?tab=security" /> },
     ],
   },
 ]);

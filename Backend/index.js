@@ -43,6 +43,8 @@ const createOffersRouter = require("./src/routers/offersRouter");
 const createSubscriptionPlanRouter = require("./src/routers/subscriptionPlanRouter");
 const createGoldShopRouter = require("./src/routers/goldShopRouter");
 const createSuperAdminPaymentRouter = require("./src/routers/superAdminPaymentRouter");
+const createSuperAdminRevenueRouter = require("./src/routers/superAdminRevenueRouter");
+const createSuperAdminDashboardRouter = require("./src/routers/superAdminDashboardRouter");
 
 const port = Number(process.env.PORT || 5000);
 
@@ -98,6 +100,8 @@ app.use("/api/offers", createOffersRouter(pool));
 app.use("/api/super-admin/subscription-plans", createSubscriptionPlanRouter(pool));
 app.use("/api/super-admin/gold-shops", createGoldShopRouter(pool));
 app.use("/api/super-admin/payments", createSuperAdminPaymentRouter(pool));
+app.use("/api/super-admin/revenue-reports", createSuperAdminRevenueRouter(pool));
+app.use("/api/super-admin/dashboard", createSuperAdminDashboardRouter(pool));
 
 app.use((error, request, response, next) => {
   console.error("Backend request failed:", error);

@@ -668,13 +668,20 @@ function createShopRouter(pool) {
       let ownerUserId = shop.owner_user_id;
       if (!ownerUserId) {
         const userId = crypto.randomUUID();
-        const customerCode = `DRV-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
         const [created] = await connection.execute(
           `INSERT INTO users (user_id, customer_code, username, email, phone, password_hash, role, status)
-           VALUES (?, ?, ?, ?, ?, ?, 'customer', 'active')`,
-          [userId, customerCode, shop.owner_username, shop.email, shop.mobile, shop.pending_password_hash],
+           VALUES (?, NULL, ?, ?, ?, ?, 'admin', 'active')`,
+          [userId, shop.owner_username, shop.email, shop.mobile, shop.pending_password_hash],
         );
         ownerUserId = created.insertId;
+      } else {
+        await connection.execute(
+          `UPDATE users
+           SET role = CASE WHEN role = 'superadmin' THEN 'superadmin' ELSE 'admin' END,
+               status = 'active'
+           WHERE id = ?`,
+          [ownerUserId],
+        );
       }
       await connection.execute(
         `UPDATE gold_shops SET approval_status = 'approved', owner_user_id = ?, pending_password_hash = NULL,

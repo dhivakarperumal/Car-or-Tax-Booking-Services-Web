@@ -2,7 +2,7 @@ const express = require("express");
 const jwt = require("jsonwebtoken");
 
 const PAYMENT_METHODS = new Set(["cash", "upi"]);
-const PAYMENT_STATUSES = new Set(["pending", "unpaid", "paid", "failed", "refunded", "cancelled"]);
+const PAYMENT_STATUSES = new Set(["pending", "unpaid", "paid", "failed", "refunded"]);
 const SORT_COLUMNS = {
   id: "pay.id",
   paymentDate: "pay.payment_date",
@@ -62,7 +62,7 @@ function mapPayment(row) {
     id: Number(row.payment_id),
     paymentId: `PAY-${row.payment_id}`,
     shopId: Number(row.shop_id),
-    shopCode: row.shop_uuid,
+    shopCode: row.shop_code || row.shop_uuid,
     shopName: row.shop_name,
     ownerName: row.owner_name,
     email: row.email,
@@ -127,7 +127,7 @@ function createSuperAdminPaymentRouter(pool) {
   });
 
   router.get("/", async (request, response, next) => {
-    const page = positiveInteger(request.query.page, 1);
+    const page = positiveInteger(request.query.page, 1, 1000000);
     const limit = positiveInteger(request.query.limit, 10, 100);
     const offset = (page - 1) * limit;
     const shopType = request.query.shopType || "all";
@@ -151,11 +151,14 @@ function createSuperAdminPaymentRouter(pool) {
 
     const search = typeof request.query.search === "string" ? request.query.search.trim().slice(0, 120) : "";
     if (search) {
-      conditions.push("(gs.shop_name LIKE ? OR gs.owner_name LIKE ? OR gs.email LIKE ? OR gs.shop_uuid LIKE ? OR pay.transaction_id LIKE ?)");
+      conditions.push("(gs.shop_name LIKE ? OR gs.shop_code LIKE ? OR gs.owner_name LIKE ? OR gs.email LIKE ? OR gs.shop_uuid LIKE ? OR pay.transaction_id LIKE ?)");
       const searchValue = `%${search}%`;
-      values.push(searchValue, searchValue, searchValue, searchValue, searchValue);
+      values.push(searchValue, searchValue, searchValue, searchValue, searchValue, searchValue);
     }
-    if (request.query.status && PAYMENT_STATUSES.has(request.query.status)) {
+    if (request.query.status && !PAYMENT_STATUSES.has(request.query.status)) {
+      return response.status(400).json({ message: "Select a valid payment status." });
+    }
+    if (request.query.status) {
       conditions.push("pay.payment_status = ?");
       values.push(request.query.status);
     }
@@ -164,12 +167,23 @@ function createSuperAdminPaymentRouter(pool) {
       values.push(Number(request.query.planId));
     }
     if (request.query.paymentMethod) {
+      if (!PAYMENT_METHODS.has(String(request.query.paymentMethod).trim().toLowerCase())) {
+        return response.status(400).json({ message: "Select cash or UPI as the payment method." });
+      }
       conditions.push("LOWER(pay.payment_method) = LOWER(?)");
       values.push(String(request.query.paymentMethod).trim());
     }
-    if (request.query.paymentDate && /^\d{4}-\d{2}-\d{2}$/.test(String(request.query.paymentDate))) {
+    if (request.query.paymentDate) {
+      const paymentDate = String(request.query.paymentDate);
+      const parsedPaymentDate = /^\d{4}-\d{2}-\d{2}$/.test(paymentDate)
+        ? new Date(`${paymentDate}T00:00:00.000Z`)
+        : null;
+      if (!parsedPaymentDate || Number.isNaN(parsedPaymentDate.getTime())
+        || parsedPaymentDate.toISOString().slice(0, 10) !== paymentDate) {
+        return response.status(400).json({ message: "Enter a valid payment date." });
+      }
       conditions.push("DATE(pay.payment_date) = ?");
-      values.push(request.query.paymentDate);
+      values.push(paymentDate);
     }
 
     const joins = planShopView
@@ -178,7 +192,9 @@ function createSuperAdminPaymentRouter(pool) {
       : `JOIN gold_shop_payments pay ON pay.shop_id = gs.id
          JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id`;
     const where = conditions.join(" AND ");
-    const sortColumn = SORT_COLUMNS[request.query.sortBy] || (planShopView ? "s.end_date" : "pay.id");
+    const sortColumn = Object.hasOwn(SORT_COLUMNS, request.query.sortBy)
+      ? SORT_COLUMNS[request.query.sortBy]
+      : (planShopView ? "s.end_date" : "pay.id");
     const sortOrder = String(request.query.sortOrder).toUpperCase() === "ASC" ? "ASC" : "DESC";
 
     try {
@@ -186,8 +202,8 @@ function createSuperAdminPaymentRouter(pool) {
         `SELECT COUNT(*) AS total FROM gold_shops gs ${joins} WHERE ${where}`,
         values,
       );
-      const [rows] = await pool.execute(
-        `SELECT pay.id AS payment_id, gs.id AS shop_id, gs.shop_uuid, gs.shop_name, gs.owner_name,
+      const [rows] = await pool.query(
+        `SELECT pay.id AS payment_id, gs.id AS shop_id, gs.shop_code, gs.shop_uuid, gs.shop_name, gs.owner_name,
                 gs.email, gs.mobile, s.plan_id, s.plan_name, s.duration, s.start_date, s.end_date,
                 s.subscription_status, pay.amount, pay.payment_status, pay.payment_method,
                 pay.transaction_id
@@ -195,7 +211,7 @@ function createSuperAdminPaymentRouter(pool) {
          WHERE ${where}
          ORDER BY ${sortColumn} ${sortOrder}, gs.id DESC
          LIMIT ? OFFSET ?`,
-        [...values, limit, offset],
+        [...values, Number(limit), Number(offset)],
       );
       const total = Number(count.total || 0);
       return response.json({
@@ -216,7 +232,7 @@ function createSuperAdminPaymentRouter(pool) {
       const [rows] = await pool.execute(
         `SELECT pay.id AS payment_id, pay.amount, pay.transaction_id, pay.payment_method,
                 pay.payment_status, pay.verification_remarks, pay.payment_date, pay.created_at,
-                gs.shop_uuid, gs.shop_name, gs.owner_name, gs.mobile, gs.email, gs.gst_number,
+                gs.shop_code, gs.shop_uuid, gs.shop_name, gs.owner_name, gs.mobile, gs.email, gs.gst_number,
                 s.plan_name, s.duration, s.subscription_status, s.start_date, s.end_date
          FROM gold_shop_payments pay
          JOIN gold_shops gs ON gs.id = pay.shop_id
@@ -242,7 +258,7 @@ function createSuperAdminPaymentRouter(pool) {
           rejectionReason: row.payment_status === "failed" ? row.verification_remarks : null,
           shop: {
             name: row.shop_name,
-            code: row.shop_uuid,
+            code: row.shop_code || row.shop_uuid,
             owner: row.owner_name,
             mobile: row.mobile,
             email: row.email,
