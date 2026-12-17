@@ -42,7 +42,7 @@ const Home = () => {
   }, []);
 
   return (
-    <main className="bg-background text-heading">
+    <main className="overflow-x-clip bg-background text-heading">
       <Hero />
       <HomeCategoriesSection />
       <RentalExperiencesSection />

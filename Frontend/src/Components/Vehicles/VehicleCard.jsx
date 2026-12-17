@@ -29,7 +29,7 @@ function VehicleCard({ vehicle, className = "", badgeLabel }) {
 
   return (
     <article
-      className={`group flex min-w-0 flex-col overflow-hidden rounded-3xl border border-slate-200/80 bg-white transition-all duration-300 hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)] motion-reduce:transform-none motion-reduce:transition-none ${className}`}
+      className={`group flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-all duration-300 sm:rounded-3xl sm:hover:-translate-y-1 hover:border-slate-300 hover:shadow-[0_18px_40px_rgba(15,23,42,0.08)] motion-reduce:transform-none motion-reduce:transition-none ${className}`}
     >
       <div
         onClick={goToDetails}
@@ -59,7 +59,7 @@ function VehicleCard({ vehicle, className = "", badgeLabel }) {
         )}
       </div>
 
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex flex-1 flex-col p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="truncate font-bold uppercase tracking-wider text-primary">
             {metaLabel}
@@ -83,7 +83,7 @@ function VehicleCard({ vehicle, className = "", badgeLabel }) {
 
         <h3
           onClick={goToDetails}
-          className="mt-2 cursor-pointer truncate text-lg font-extrabold tracking-tight text-heading transition-colors group-hover:text-primary"
+          className="mt-1.5 cursor-pointer truncate text-base font-extrabold tracking-tight text-heading transition-colors group-hover:text-primary sm:mt-2 sm:text-lg"
         >
           {name || "Available vehicle"}
         </h3>
@@ -91,43 +91,43 @@ function VehicleCard({ vehicle, className = "", badgeLabel }) {
           {subtitle}
         </p>
 
-        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-y border-slate-100 py-3 text-xs font-medium text-slate-600">
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-y border-slate-100 py-2.5 text-xs font-medium text-slate-600 sm:mt-4 sm:gap-x-4 sm:gap-y-2 sm:py-3">
           {vehicle.fuel_type && (
             <span className="inline-flex items-center gap-1.5">
-              <Fuel size={14} className="text-slate-400" aria-hidden="true" />
+              <Fuel size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
               {vehicle.fuel_type}
             </span>
           )}
           {vehicle.seating_capacity && (
             <span className="inline-flex items-center gap-1.5">
-              <UsersRound size={14} className="text-slate-400" aria-hidden="true" />
+              <UsersRound size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
               {vehicle.seating_capacity} seats
             </span>
           )}
           {vehicle.transmission && (
             <span className="inline-flex items-center gap-1.5">
-              <CarFront size={14} className="text-slate-400" aria-hidden="true" />
+              <CarFront size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
               {vehicle.transmission}
             </span>
           )}
           {!vehicle.fuel_type && !vehicle.seating_capacity && !vehicle.transmission && (
             <span className="inline-flex items-center gap-1.5">
-              <MapPin size={14} className="text-slate-400" aria-hidden="true" />
+              <MapPin size={14} className="shrink-0 text-slate-400" aria-hidden="true" />
               Ready for booking
             </span>
           )}
         </div>
 
-        <div className="mt-auto pt-4">
+        <div className="mt-auto pt-3.5 sm:pt-4">
           <div className="flex items-baseline justify-between gap-2">
-            <p className="text-2xl font-black tracking-tight text-heading">
+            <p className="text-xl font-black tracking-tight text-heading sm:text-2xl">
               {money(vehicle.price_per_day)}
               <span className="text-xs font-medium text-slate-400"> / day</span>
             </p>
             <button
               type="button"
               onClick={goToDetails}
-              className="text-xs font-bold text-slate-500 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="shrink-0 text-xs font-bold text-slate-500 transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               View details
             </button>
@@ -136,7 +136,7 @@ function VehicleCard({ vehicle, className = "", badgeLabel }) {
           <button
             type="button"
             onClick={goToBooking}
-            className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-primary-dark px-4 py-3 text-sm font-bold text-white transition hover:bg-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="mt-3.5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary-dark px-4 py-2.5 text-sm font-bold text-white transition hover:bg-primary active:scale-[0.99] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:mt-4 sm:rounded-2xl sm:py-3"
           >
             Book now
             <ArrowRight size={16} aria-hidden="true" />
