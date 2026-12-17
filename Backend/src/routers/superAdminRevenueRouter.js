@@ -401,7 +401,7 @@ function createSuperAdminRevenueRouter(pool) {
       const total = Number(countRow.total || 0);
 
       const [rows] = await pool.query(
-        `SELECT pay.id, pay.transaction_id AS transactionId, pay.payment_method AS paymentMethod,
+        `SELECT pay.id, pay.payment_code AS paymentCode, pay.transaction_id AS transactionId, pay.payment_method AS paymentMethod,
                 pay.amount, pay.payment_status AS paymentStatus,
                 COALESCE(pay.payment_date, pay.created_at) AS paymentDate,
                 gs.shop_code AS shopCode, gs.shop_name AS shopName, s.plan_name AS planName
@@ -417,7 +417,7 @@ function createSuperAdminRevenueRouter(pool) {
       const items = rows.map((row) => ({
         id: Number(row.id),
         transactionId: row.transactionId || "PENDING",
-        invoiceNumber: `INV-${String(row.id).padStart(4, "0")}`,
+        invoiceNumber: row.paymentCode,
         shopCode: row.shopCode,
         shopName: row.shopName,
         planName: row.planName,
@@ -489,7 +489,7 @@ function createSuperAdminRevenueRouter(pool) {
     if (!paymentId) return response.status(400).json({ message: "Invalid payment ID." });
     try {
       const [rows] = await pool.execute(
-        `SELECT pay.id, pay.amount, pay.transaction_id, pay.payment_method, pay.payment_status,
+        `SELECT pay.id, pay.payment_code, pay.amount, pay.transaction_id, pay.payment_method, pay.payment_status,
                 COALESCE(pay.payment_date, pay.created_at) AS payment_date,
                 gs.shop_name, gs.shop_code, gs.owner_name, gs.mobile, gs.email, gs.gst_number, gs.address, gs.city,
                 s.plan_name, s.duration, s.start_date, s.end_date
@@ -506,7 +506,7 @@ function createSuperAdminRevenueRouter(pool) {
       return response.json({
         data: {
           id: Number(row.id),
-          invoiceNumber: `INV-${String(row.id).padStart(4, "0")}`,
+          invoiceNumber: row.payment_code,
           paymentDate: row.payment_date,
           paymentStatus: row.payment_status,
           transactionId: row.transaction_id || "PENDING",
@@ -541,7 +541,7 @@ function createSuperAdminRevenueRouter(pool) {
     try {
       const filters = buildFilterClauses(request.query);
       const [rows] = await pool.query(
-        `SELECT pay.id, pay.transaction_id, gs.shop_name, gs.shop_code, s.plan_name,
+        `SELECT pay.id, pay.payment_code, pay.transaction_id, gs.shop_name, gs.shop_code, s.plan_name,
                 COALESCE(pay.payment_date, pay.created_at) AS payment_date,
                 pay.payment_method, pay.amount, pay.payment_status
          FROM gold_shop_payments pay
@@ -558,7 +558,7 @@ function createSuperAdminRevenueRouter(pool) {
         header.map(csvCell).join(","),
         ...rows.map((row) => [
           row.transaction_id || "PENDING",
-          `INV-${String(row.id).padStart(4, "0")}`,
+          row.payment_code,
           row.shop_name,
           row.shop_code,
           row.plan_name,

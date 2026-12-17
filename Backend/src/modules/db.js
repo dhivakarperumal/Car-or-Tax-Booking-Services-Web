@@ -5,7 +5,13 @@ const { getDatabaseConfig } = require("../config/db");
 const { initializeExpenseTables } = require("./expenseDb");
 const { initializeFundTables } = require("./fundDb");
 const { initializeSettingsFeatureTables } = require("./settingsDb");
-const { getDefaultCodeSettings, getMigratedCodeSettings } = require("./codeSettings");
+const {
+  getDefaultCodeSettings,
+  getDefaultSuperAdminCodeSettings,
+  getMigratedCodeSettings,
+  normalizeSuperAdminCodeSettings,
+} = require("./codeSettings");
+const { generateSuperAdminRecordCode, SUPERADMIN_SEQUENCE_TYPES } = require("./recordCodes");
 
 function createPool() {
   return mysql.createPool(getDatabaseConfig());
@@ -434,6 +440,23 @@ async function initializeCodeSettingsTable(pool) {
     }
   }
 
+  const [superAdminSettingsRows] = await pool.query("SELECT settings FROM code_settings WHERE id = 2");
+  if (!superAdminSettingsRows[0]) {
+    await pool.execute(
+      "INSERT INTO code_settings (id, settings) VALUES (2, ?)",
+      [JSON.stringify(getDefaultSuperAdminCodeSettings())],
+    );
+  } else {
+    const stored = typeof superAdminSettingsRows[0].settings === "string"
+      ? JSON.parse(superAdminSettingsRows[0].settings)
+      : superAdminSettingsRows[0].settings;
+    const { settings, error } = normalizeSuperAdminCodeSettings(stored);
+    if (error) throw new Error(`Could not migrate Super Admin code settings: ${error}`);
+    if (JSON.stringify(settings) !== JSON.stringify(stored)) {
+      await pool.execute("UPDATE code_settings SET settings = ? WHERE id = 2", [JSON.stringify(settings)]);
+    }
+  }
+
   await pool.query(`
     CREATE TABLE IF NOT EXISTS code_sequences (
       code_type VARCHAR(24) NOT NULL PRIMARY KEY,
@@ -618,6 +641,7 @@ async function initializeDatabase(pool) {
   await initializeCodeSettingsTable(pool);
   await initializeSubscriptionPlansTable(pool);
   await initializeGoldShopTables(pool);
+  await initializeSuperAdminRecordCodes(pool);
 }
 
 async function initializeSubscriptionPlansTable(pool) {
@@ -716,6 +740,7 @@ async function initializeGoldShopTables(pool) {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS gold_shop_payments (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      payment_code VARCHAR(48) NOT NULL,
       shop_id BIGINT UNSIGNED NOT NULL,
       subscription_id BIGINT UNSIGNED NOT NULL UNIQUE,
       amount DECIMAL(12,2) NOT NULL,
@@ -726,6 +751,7 @@ async function initializeGoldShopTables(pool) {
       verified_by_user_id VARCHAR(255) NULL,
       payment_date TIMESTAMP NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      UNIQUE KEY gold_shop_payments_payment_code_unique (payment_code),
       KEY gold_shop_payments_shop_index (shop_id, created_at),
       CONSTRAINT gold_shop_payments_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE,
       CONSTRAINT gold_shop_payments_subscription_fk FOREIGN KEY (subscription_id) REFERENCES gold_shop_subscriptions(id) ON DELETE CASCADE
@@ -768,6 +794,120 @@ async function initializeGoldShopTables(pool) {
       AND gs.archived_at IS NULL
       AND u.role = 'customer'
   `);
+}
+
+async function initializeSuperAdminRecordCodes(pool) {
+  const [columns] = await pool.query("SHOW COLUMNS FROM gold_shop_payments LIKE 'payment_code'");
+  if (!columns.length) {
+    await pool.query("ALTER TABLE gold_shop_payments ADD COLUMN payment_code VARCHAR(48) NULL");
+  }
+
+  const [indexes] = await pool.execute(
+    `SELECT COUNT(*) AS total
+     FROM information_schema.statistics
+     WHERE table_schema = DATABASE()
+       AND table_name = 'gold_shop_payments'
+       AND index_name = 'gold_shop_payments_payment_code_unique'`,
+  );
+  if (!Number(indexes[0].total)) {
+    await pool.query(
+      "ALTER TABLE gold_shop_payments ADD UNIQUE KEY gold_shop_payments_payment_code_unique (payment_code)",
+    );
+  }
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS code_setting_migrations (
+      migration_key VARCHAR(64) NOT NULL PRIMARY KEY,
+      applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  const connection = await pool.getConnection();
+  let lockAcquired = false;
+  let transactionStarted = false;
+  try {
+    const [[lock]] = await connection.query(
+      "SELECT GET_LOCK('superadmin_record_codes_v1', 30) AS acquired",
+    );
+    if (Number(lock.acquired) !== 1) {
+      throw new Error("Could not acquire the Super Admin code migration lock.");
+    }
+    lockAcquired = true;
+
+    const [migrationRows] = await connection.execute(
+      "SELECT migration_key FROM code_setting_migrations WHERE migration_key = ?",
+      ["superadmin_record_codes_v1"],
+    );
+    if (migrationRows[0]) return;
+
+    const [settingsRows] = await connection.execute("SELECT settings FROM code_settings WHERE id = 2");
+    if (!settingsRows[0]) throw new Error("Super Admin code settings have not been initialized.");
+    const storedSettings = typeof settingsRows[0].settings === "string"
+      ? JSON.parse(settingsRows[0].settings)
+      : settingsRows[0].settings;
+    const { settings, error } = normalizeSuperAdminCodeSettings(storedSettings);
+    if (error) throw new Error(`Super Admin code settings are invalid: ${error}`);
+
+    await connection.beginTransaction();
+    transactionStarted = true;
+    const codeTypes = [
+      { type: "agency", table: "gold_shops", column: "shop_code", preserveUpdatedAt: true },
+      { type: "subscriptionPlan", table: "subscription_plans", column: "plan_code", preserveUpdatedAt: true },
+      { type: "payment", table: "gold_shop_payments", column: "payment_code" },
+    ];
+
+    for (const { type, table, column, preserveUpdatedAt = false } of codeTypes) {
+      const sequenceType = SUPERADMIN_SEQUENCE_TYPES[type];
+      const [rows] = await connection.query(
+        `SELECT id, \`${column}\` AS code_value FROM \`${table}\` ORDER BY id FOR UPDATE`,
+      );
+      await connection.execute(
+        `INSERT IGNORE INTO generated_codes (code_type, code_value)
+         SELECT ?, \`${column}\` FROM \`${table}\`
+         WHERE \`${column}\` IS NOT NULL AND \`${column}\` != ''`,
+        [sequenceType],
+      );
+
+      const config = settings.codes[type];
+      const prefix = `${settings.shopPrefix}${settings.separator}${config.prefix}${settings.separator}`;
+      const suffixPattern = new RegExp(`^\\d{${config.digits}}$`);
+      const highestExistingSequence = rows.reduce((highest, row) => {
+        const code = String(row.code_value || "");
+        const suffix = code.startsWith(prefix) ? code.slice(prefix.length) : "";
+        return suffixPattern.test(suffix) ? Math.max(highest, Number(suffix)) : highest;
+      }, 0);
+      await connection.execute(
+        `INSERT INTO code_sequences (code_type, last_value) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE last_value = GREATEST(last_value, VALUES(last_value))`,
+        [sequenceType, highestExistingSequence],
+      );
+
+      for (const row of rows) {
+        const code = await generateSuperAdminRecordCode(connection, type);
+        await connection.execute(
+          `UPDATE \`${table}\`
+           SET \`${column}\` = ?${preserveUpdatedAt ? ", updated_at = updated_at" : ""}
+           WHERE id = ?`,
+          [code, row.id],
+        );
+      }
+    }
+
+    await connection.execute(
+      "INSERT INTO code_setting_migrations (migration_key) VALUES (?)",
+      ["superadmin_record_codes_v1"],
+    );
+    await connection.commit();
+    transactionStarted = false;
+  } catch (error) {
+    if (transactionStarted) await connection.rollback();
+    throw error;
+  } finally {
+    if (lockAcquired) {
+      await connection.query("SELECT RELEASE_LOCK('superadmin_record_codes_v1')");
+    }
+    connection.release();
+  }
 }
 
 async function initializeDriversTable(pool) {

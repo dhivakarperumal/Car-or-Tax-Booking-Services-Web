@@ -1013,7 +1013,7 @@ export default function PaymentManagement({ shopType = "all" }) {
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
-              placeholder={isPlanShopView ? "Search agency, operator, code..." : "Search agency, operator, txn ID..."}
+              placeholder={isPlanShopView ? "Search agency, operator, code..." : "Search payment, agency, operator, txn ID..."}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -1142,10 +1142,11 @@ export default function PaymentManagement({ shopType = "all" }) {
           )}
         </div>
         <div className="overflow-x-auto overscroll-x-contain bg-slate-50/60 px-3 pb-2 sm:px-4">
-          <table className="w-full min-w-[1040px] border-separate border-spacing-x-0 border-spacing-y-2 text-left text-xs">
+          <table className="w-full min-w-[1180px] border-separate border-spacing-x-0 border-spacing-y-2 text-left text-xs">
             <thead>
               <tr className="bg-gradient-to-r from-[#071210] via-[#102925] to-[#1AA728] font-extrabold uppercase tracking-[0.08em] text-white shadow-sm">
-                <th className="whitespace-nowrap rounded-tl-xl px-4 py-4 text-[10px]">Agency ID</th>
+                <th className="whitespace-nowrap rounded-tl-xl px-4 py-4 text-[10px]">Payment ID</th>
+                <th className="whitespace-nowrap px-4 py-4 text-[10px]">Agency ID</th>
                 <th className="whitespace-nowrap px-4 py-3.5 text-[10px]">Fleet Agency</th>
                 <th className="whitespace-nowrap px-4 py-3.5 text-[10px]">Subscription plan</th>
                 <th className="whitespace-nowrap px-4 py-3.5 text-center text-[10px]">Plan status</th>
@@ -1158,7 +1159,7 @@ export default function PaymentManagement({ shopType = "all" }) {
               {loadingList ? (
                 [...Array(5)].map((_, i) => (
                   <tr key={i}>
-                    <td colSpan={7} className="px-1 py-1">
+                    <td colSpan={8} className="px-1 py-1">
                       <div className="h-[58px] animate-pulse border border-slate-100 bg-white">
                         <div className="flex h-full items-center gap-4 px-5">
                           <span className="h-6 w-20 rounded-lg bg-slate-100" />
@@ -1172,7 +1173,7 @@ export default function PaymentManagement({ shopType = "all" }) {
                 ))
               ) : payments.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="px-4 py-16 text-center">
+                  <td colSpan={8} className="px-4 py-16 text-center">
                     <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-white text-slate-400 shadow-sm">
                       <Wallet className="h-7 w-7 stroke-[1.5]" />
                     </span>
@@ -1192,6 +1193,12 @@ export default function PaymentManagement({ shopType = "all" }) {
                 payments.map((p) => (
                   <tr key={p.id ?? p.shopId} className="group">
                     <td className="whitespace-nowrap border-y border-l border-slate-100 bg-white px-4 py-4 transition-colors group-hover:bg-emerald-50/60">
+                      <span className="inline-flex rounded-lg border border-sky-100 bg-sky-50 px-2.5 py-1.5 font-mono text-[10px] font-black tracking-wide text-sky-800">
+                        {p.paymentId || "—"}
+                      </span>
+                    </td>
+
+                    <td className="whitespace-nowrap border-y border-slate-100 bg-white px-4 py-4 transition-colors group-hover:bg-emerald-50/60">
                       <span className="inline-flex rounded-lg border border-emerald-100 bg-emerald-50 px-2.5 py-1.5 font-mono text-[10px] font-black tracking-wide text-emerald-800">
                         {p.shopCode}
                       </span>

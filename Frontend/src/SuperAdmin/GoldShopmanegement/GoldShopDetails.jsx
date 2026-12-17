@@ -275,7 +275,6 @@ export default function GoldShopDetails() {
                   <SectionHeading icon={CarFront} title="Agency overview" description="Operator, contact, location, and audit information." />
                   <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     <InfoCard label="Agency code" value={shop.shop_code} />
-                    <InfoCard label="Agency UUID" value={shop.shop_uuid} />
                     <InfoCard label="Operator name" value={shop.owner_name} />
                     <InfoCard label="Mobile" value={shop.mobile} />
                     <InfoCard label="Email" value={shop.email} />

@@ -10,6 +10,12 @@ const CODE_TYPES = [
   { key: "review", prefix: "REV" },
 ];
 
+const SUPERADMIN_CODE_TYPES = [
+  { key: "agency", prefix: "AG" },
+  { key: "subscriptionPlan", prefix: "PLAN" },
+  { key: "payment", prefix: "PAY" },
+];
+
 const LEGACY_KEYS = {
   vehicle: "product",
   booking: "tackOrder",
@@ -19,15 +25,23 @@ const LEGACY_KEYS = {
   expense: "billing",
 };
 
-function getDefaultCodeSettings() {
+function createDefaultSettings(codeTypes) {
   return {
     shopPrefix: "CB",
     separator: "-",
-    codes: Object.fromEntries(CODE_TYPES.map(({ key, prefix }) => [
+    codes: Object.fromEntries(codeTypes.map(({ key, prefix }) => [
       key,
       { prefix, digits: 3 },
     ])),
   };
+}
+
+function getDefaultCodeSettings() {
+  return createDefaultSettings(CODE_TYPES);
+}
+
+function getDefaultSuperAdminCodeSettings() {
+  return createDefaultSettings(SUPERADMIN_CODE_TYPES);
 }
 
 function getMigratedCodeSettings(value) {
@@ -48,7 +62,7 @@ function getMigratedCodeSettings(value) {
   });
 }
 
-function normalizeCodeSettings(value) {
+function normalizeSettings(value, codeTypes) {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { error: "Code settings must be an object." };
   }
@@ -67,7 +81,7 @@ function normalizeCodeSettings(value) {
   }
 
   const codes = {};
-  for (const { key } of CODE_TYPES) {
+  for (const { key } of codeTypes) {
     const config = value.codes[key];
     if (!config || typeof config !== "object" || Array.isArray(config)) {
       return { error: `Settings for ${key} are required.` };
@@ -95,4 +109,18 @@ function normalizeCodeSettings(value) {
   };
 }
 
-module.exports = { getDefaultCodeSettings, getMigratedCodeSettings, normalizeCodeSettings };
+function normalizeCodeSettings(value) {
+  return normalizeSettings(value, CODE_TYPES);
+}
+
+function normalizeSuperAdminCodeSettings(value) {
+  return normalizeSettings(value, SUPERADMIN_CODE_TYPES);
+}
+
+module.exports = {
+  getDefaultCodeSettings,
+  getDefaultSuperAdminCodeSettings,
+  getMigratedCodeSettings,
+  normalizeCodeSettings,
+  normalizeSuperAdminCodeSettings,
+};

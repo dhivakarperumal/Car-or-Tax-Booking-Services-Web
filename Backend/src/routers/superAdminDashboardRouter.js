@@ -177,7 +177,7 @@ function createSuperAdminDashboardRouter(pool) {
            WHERE gs.archived_at IS NULL AND gs.approval_status = 'approved'`,
         ),
         pool.execute(
-          `SELECT gs.id, gs.shop_uuid AS shop_code, gs.shop_name, gs.owner_name, gs.email, gs.mobile,
+          `SELECT gs.id, gs.shop_code, gs.shop_name, gs.owner_name, gs.email, gs.mobile,
                   s.plan_name, gs.created_at, gs.approval_status
            FROM gold_shops gs
            LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
@@ -186,7 +186,7 @@ function createSuperAdminDashboardRouter(pool) {
            LIMIT 8`,
         ),
         pool.execute(
-          `SELECT pay.id, gs.shop_name, s.plan_name, pay.amount, pay.payment_date,
+          `SELECT pay.id, pay.payment_code, gs.shop_name, s.plan_name, pay.amount, pay.payment_date,
                   pay.payment_method, pay.payment_status
            FROM gold_shop_payments pay
            JOIN gold_shops gs ON gs.id = pay.shop_id
@@ -215,7 +215,7 @@ function createSuperAdminDashboardRouter(pool) {
           recentPayments: recentPayments.map((payment) => ({
             ...payment,
             id: Number(payment.id),
-            paymentId: `PAY-${payment.id}`,
+            paymentId: payment.payment_code,
             amount: number(payment.amount),
             payment_method: payment.payment_method === "upi"
               ? "UPI"

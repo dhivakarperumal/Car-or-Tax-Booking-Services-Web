@@ -1,6 +1,9 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
-const { normalizeCodeSettings } = require("../modules/codeSettings");
+const {
+  normalizeCodeSettings,
+  normalizeSuperAdminCodeSettings,
+} = require("../modules/codeSettings");
 
 function requireAdminAuth(request, response, next) {
   const authorization = request.get("authorization") || "";
@@ -21,9 +24,25 @@ function requireAdminAuth(request, response, next) {
   return next();
 }
 
-function parseSettings(value) {
+function getSettingsScope(request, response) {
+  const scope = request.query.scope || "admin";
+  if (!["admin", "superadmin"].includes(scope)) {
+    response.status(400).json({ message: "Choose a valid code settings scope." });
+    return null;
+  }
+  if (scope === "superadmin" && request.auth?.role !== "superadmin") {
+    response.status(403).json({ message: "Super admin access is required for these code settings." });
+    return null;
+  }
+  return {
+    id: scope === "superadmin" ? 2 : 1,
+    normalize: scope === "superadmin" ? normalizeSuperAdminCodeSettings : normalizeCodeSettings,
+  };
+}
+
+function parseSettings(value, normalize) {
   const settings = typeof value === "string" ? JSON.parse(value) : value;
-  const result = normalizeCodeSettings(settings);
+  const result = normalize(settings);
   if (result.error) throw new Error(`Stored code settings are invalid: ${result.error}`);
   return result.settings;
 }
@@ -33,24 +52,28 @@ function createCodeSettingsRouter(pool) {
   router.use(requireAdminAuth);
 
   router.get("/", async (request, response, next) => {
+    const scope = getSettingsScope(request, response);
+    if (!scope) return;
     try {
-      const [rows] = await pool.query("SELECT settings FROM code_settings WHERE id = 1");
+      const [rows] = await pool.execute("SELECT settings FROM code_settings WHERE id = ?", [scope.id]);
       if (!rows[0]) throw new Error("Code settings have not been initialized.");
-      return response.json(parseSettings(rows[0].settings));
+      return response.json(parseSettings(rows[0].settings, scope.normalize));
     } catch (error) {
       return next(error);
     }
   });
 
   router.put("/", async (request, response, next) => {
-    const result = normalizeCodeSettings(request.body);
+    const scope = getSettingsScope(request, response);
+    if (!scope) return;
+    const result = scope.normalize(request.body);
     if (result.error) return response.status(400).json({ message: result.error });
 
     try {
       await pool.execute(
-        `INSERT INTO code_settings (id, settings) VALUES (1, ?)
+        `INSERT INTO code_settings (id, settings) VALUES (?, ?)
          ON DUPLICATE KEY UPDATE settings = ?`,
-        [JSON.stringify(result.settings), JSON.stringify(result.settings)],
+        [scope.id, JSON.stringify(result.settings), JSON.stringify(result.settings)],
       );
       return response.json(result.settings);
     } catch (error) {

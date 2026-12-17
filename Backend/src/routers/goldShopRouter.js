@@ -5,6 +5,7 @@ const express = require("express");
 const multer = require("multer");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const { generateSuperAdminRecordCode } = require("../modules/recordCodes");
 
 const uploadsDirectory = path.resolve(__dirname, "..", "..", "uploads", "gold-shops");
 const profileUpload = multer({
@@ -200,10 +201,6 @@ function mapShop(row, { includeAadhaar = true } = {}) {
   return shop;
 }
 
-function createShopCode() {
-  return `AG-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
-}
-
 function createShopRouter(pool) {
   const router = express.Router();
   router.use(requireSuperadmin);
@@ -316,10 +313,11 @@ function createShopRouter(pool) {
         amount === 0 ? "active" : "pending", amount === 0 ? "paid" : "pending",
         request.auth.user_id || String(request.auth.id || "")],
     );
+    const paymentCode = await generateSuperAdminRecordCode(connection, "payment");
     await connection.execute(
-      `INSERT INTO gold_shop_payments (shop_id, subscription_id, amount, payment_status, payment_date)
-       VALUES (?, ?, ?, ?, ${amount === 0 ? "CURRENT_TIMESTAMP" : "NULL"})`,
-      [shopId, result.insertId, amount, amount === 0 ? "paid" : "pending"],
+      `INSERT INTO gold_shop_payments (payment_code, shop_id, subscription_id, amount, payment_status, payment_date)
+       VALUES (?, ?, ?, ?, ?, ${amount === 0 ? "CURRENT_TIMESTAMP" : "NULL"})`,
+      [paymentCode, shopId, result.insertId, amount, amount === 0 ? "paid" : "pending"],
     );
     await connection.execute(
       `UPDATE gold_shops
@@ -481,11 +479,12 @@ function createShopRouter(pool) {
       await connection.beginTransaction();
       transactionStarted = true;
       const shopUuid = crypto.randomUUID();
+      const shopCode = await generateSuperAdminRecordCode(connection, "agency");
       const [result] = await connection.execute(
         `INSERT INTO gold_shops
           (shop_uuid, shop_code, ${Object.keys(data).join(", ")}, created_by_user_id, updated_by_user_id)
          VALUES (?, ?, ${Object.keys(data).map(() => "?").join(", ")}, ?, ?)`,
-        [shopUuid, createShopCode(), ...Object.values(data),
+        [shopUuid, shopCode, ...Object.values(data),
           request.auth.user_id || String(request.auth.id || ""), request.auth.user_id || String(request.auth.id || "")],
       );
       await createSubscription(

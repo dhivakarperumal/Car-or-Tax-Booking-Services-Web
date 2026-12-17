@@ -60,9 +60,9 @@ function mapPayment(row) {
   const expired = status !== "cancelled" && endDate && endDate < today;
   return {
     id: Number(row.payment_id),
-    paymentId: `PAY-${row.payment_id}`,
+    paymentId: row.payment_code,
     shopId: Number(row.shop_id),
-    shopCode: row.shop_code || row.shop_uuid,
+    shopCode: row.shop_code,
     shopName: row.shop_name,
     ownerName: row.owner_name,
     email: row.email,
@@ -151,9 +151,9 @@ function createSuperAdminPaymentRouter(pool) {
 
     const search = typeof request.query.search === "string" ? request.query.search.trim().slice(0, 120) : "";
     if (search) {
-      conditions.push("(gs.shop_name LIKE ? OR gs.shop_code LIKE ? OR gs.owner_name LIKE ? OR gs.email LIKE ? OR gs.shop_uuid LIKE ? OR pay.transaction_id LIKE ?)");
+      conditions.push("(pay.payment_code LIKE ? OR gs.shop_name LIKE ? OR gs.shop_code LIKE ? OR gs.owner_name LIKE ? OR gs.email LIKE ? OR gs.shop_uuid LIKE ? OR pay.transaction_id LIKE ?)");
       const searchValue = `%${search}%`;
-      values.push(searchValue, searchValue, searchValue, searchValue, searchValue, searchValue);
+      values.push(searchValue, searchValue, searchValue, searchValue, searchValue, searchValue, searchValue);
     }
     if (request.query.status && !PAYMENT_STATUSES.has(request.query.status)) {
       return response.status(400).json({ message: "Select a valid payment status." });
@@ -203,7 +203,7 @@ function createSuperAdminPaymentRouter(pool) {
         values,
       );
       const [rows] = await pool.query(
-        `SELECT pay.id AS payment_id, gs.id AS shop_id, gs.shop_code, gs.shop_uuid, gs.shop_name, gs.owner_name,
+        `SELECT pay.id AS payment_id, pay.payment_code, gs.id AS shop_id, gs.shop_code, gs.shop_uuid, gs.shop_name, gs.owner_name,
                 gs.email, gs.mobile, s.plan_id, s.plan_name, s.duration, s.start_date, s.end_date,
                 s.subscription_status, pay.amount, pay.payment_status, pay.payment_method,
                 pay.transaction_id
@@ -230,7 +230,7 @@ function createSuperAdminPaymentRouter(pool) {
     if (!paymentId) return response.status(400).json({ message: "Invalid payment ID." });
     try {
       const [rows] = await pool.execute(
-        `SELECT pay.id AS payment_id, pay.amount, pay.transaction_id, pay.payment_method,
+        `SELECT pay.id AS payment_id, pay.payment_code, pay.amount, pay.transaction_id, pay.payment_method,
                 pay.payment_status, pay.verification_remarks, pay.payment_date, pay.created_at,
                 gs.shop_code, gs.shop_uuid, gs.shop_name, gs.owner_name, gs.mobile, gs.email, gs.gst_number,
                 s.plan_name, s.duration, s.subscription_status, s.start_date, s.end_date
@@ -244,12 +244,12 @@ function createSuperAdminPaymentRouter(pool) {
       if (!row) return response.status(404).json({ message: "Payment not found." });
       return response.json({
         data: {
-          paymentId: `PAY-${row.payment_id}`,
+          paymentId: row.payment_code,
           amount: Number(row.amount),
           paymentStatus: row.payment_status,
           refundAmount: 0,
           transactionId: row.transaction_id || "PENDING",
-          invoiceNumber: `PAY-${row.payment_id}`,
+          invoiceNumber: row.payment_code,
           paymentMethod: displayPaymentMethod(row.payment_method),
           paymentReference: row.transaction_id || "—",
           paymentDate: row.payment_date,
@@ -258,7 +258,7 @@ function createSuperAdminPaymentRouter(pool) {
           rejectionReason: row.payment_status === "failed" ? row.verification_remarks : null,
           shop: {
             name: row.shop_name,
-            code: row.shop_code || row.shop_uuid,
+            code: row.shop_code,
             owner: row.owner_name,
             mobile: row.mobile,
             email: row.email,

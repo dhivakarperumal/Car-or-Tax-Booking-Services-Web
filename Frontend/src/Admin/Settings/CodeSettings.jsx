@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { toast } from "react-hot-toast";
 import api from "../../api";
 
-const CODE_TYPES = [
+const ADMIN_CODE_TYPES = [
   { key: "vehicle", label: "Vehicle", hint: "Fleet catalog units" },
   { key: "booking", label: "Booking", hint: "Ride & rental reservations" },
   { key: "customer", label: "Customer", hint: "Registered riders" },
@@ -16,11 +16,17 @@ const CODE_TYPES = [
   { key: "review", label: "Review", hint: "Customer feedback" },
 ];
 
-function getSettingsPayload(settings) {
+const SUPERADMIN_CODE_TYPES = [
+  { key: "agency", label: "Fleet Agency", hint: "Registered fleet agencies" },
+  { key: "subscriptionPlan", label: "Subscription Plan", hint: "Super Admin plan catalog" },
+  { key: "payment", label: "Payment", hint: "Agency subscription payments" },
+];
+
+function getSettingsPayload(settings, codeTypes) {
   return {
     ...settings,
     codes: Object.fromEntries(
-      CODE_TYPES.map(({ key }) => [
+      codeTypes.map(({ key }) => [
         key,
         { ...settings.codes[key], digits: Number(settings.codes[key].digits) },
       ]),
@@ -28,25 +34,33 @@ function getSettingsPayload(settings) {
   };
 }
 
-const CodeSettings = ({ backTo = "/admin/settings" }) => {
+const CodeSettings = ({ backTo = "/admin/settings", scope = "admin" }) => {
+  const codeTypes = scope === "superadmin" ? SUPERADMIN_CODE_TYPES : ADMIN_CODE_TYPES;
   const [settings, setSettings] = useState(null);
   const [savedSettings, setSavedSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadedScope, setLoadedScope] = useState(null);
 
   useEffect(() => {
     let active = true;
     api
-      .get("/code-settings")
+      .get("/code-settings", { params: { scope } })
       .then(({ data }) => {
         if (active) {
           setSettings(data);
           setSavedSettings(data);
+          setLoadedScope(scope);
         }
       })
       .catch((error) => {
         console.error("Failed to load code settings:", error);
         toast.error(error.response?.data?.message || "Could not load code settings.");
+        if (active) {
+          setSettings(null);
+          setSavedSettings(null);
+          setLoadedScope(scope);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -54,7 +68,7 @@ const CodeSettings = ({ backTo = "/admin/settings" }) => {
     return () => {
       active = false;
     };
-  }, []);
+  }, [scope]);
 
   const updateSetting = (field, value) => {
     setSettings((current) => ({ ...current, [field]: value }));
@@ -71,9 +85,9 @@ const CodeSettings = ({ backTo = "/admin/settings" }) => {
   };
 
   const hasChanges =
-    settings && savedSettings
-      ? JSON.stringify(getSettingsPayload(settings)) !==
-        JSON.stringify(getSettingsPayload(savedSettings))
+    loadedScope === scope && settings && savedSettings
+      ? JSON.stringify(getSettingsPayload(settings, codeTypes)) !==
+        JSON.stringify(getSettingsPayload(savedSettings, codeTypes))
       : false;
 
   const handleReset = () => {
@@ -87,8 +101,8 @@ const CodeSettings = ({ backTo = "/admin/settings" }) => {
     if (!settings || saving || !hasChanges) return;
     setSaving(true);
     try {
-      const payload = getSettingsPayload(settings);
-      const { data } = await api.put("/code-settings", payload);
+      const payload = getSettingsPayload(settings, codeTypes);
+      const { data } = await api.put("/code-settings", payload, { params: { scope } });
       setSettings(data);
       setSavedSettings(data);
       toast.success("Code settings updated successfully.");
@@ -115,7 +129,9 @@ const CodeSettings = ({ backTo = "/admin/settings" }) => {
         </p>
         <h1 className="mt-1 text-2xl font-extrabold tracking-tight">Code Generation</h1>
         <p className="mt-1 text-sm text-emerald-100/85">
-          Customize the business prefix, record type codes, separators, and sequence padding for new records.
+          {scope === "superadmin"
+            ? "Customize identifiers for fleet agencies, subscription plans, and payments."
+            : "Customize the business prefix, record type codes, separators, and sequence padding for new records."}
         </p>
       </div>
 
@@ -124,7 +140,7 @@ const CodeSettings = ({ backTo = "/admin/settings" }) => {
         onSubmit={saveSettings}
         className="space-y-6 rounded-2xl border border-[#E2E8E5] bg-white p-6 shadow-xs"
       >
-        {loading ? (
+        {loading || loadedScope !== scope ? (
           <div className="flex flex-col items-center justify-center gap-4 py-20">
             <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#004D40]/20 border-t-[#004D40]" />
             <p className="text-xs font-bold uppercase tracking-widest text-slate-400">
@@ -194,7 +210,7 @@ const CodeSettings = ({ backTo = "/admin/settings" }) => {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {CODE_TYPES.map(({ key, label, hint }) => {
+                    {codeTypes.map(({ key, label, hint }) => {
                       const config = settings.codes?.[key] || { prefix: "XX", digits: 3 };
                       const preview = [
                         settings.shopPrefix || "CB",
@@ -249,7 +265,9 @@ const CodeSettings = ({ backTo = "/admin/settings" }) => {
             {/* Footer Actions */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-5">
               <p className="text-xs text-slate-400">
-                Changes apply to newly generated codes. Existing records keep their original IDs.
+                {scope === "superadmin"
+                  ? "Existing agency, plan, and payment codes are migrated once; future changes apply to new records."
+                  : "Changes apply to newly generated codes. Existing records keep their original IDs."}
               </p>
 
               <div className="flex items-center gap-2.5">

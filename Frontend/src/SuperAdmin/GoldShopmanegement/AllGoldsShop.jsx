@@ -391,7 +391,7 @@ function ShopDetails({ shop, loading, onConfirmPayment }) {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
         <div>
           <h3 className="text-lg font-bold text-stone-900">{shop.shop_name}</h3>
-          <p className="mt-1 text-xs text-stone-600">Agency UUID: {shop.shop_uuid}</p>
+          <p className="mt-1 text-xs text-stone-600">Agency code: {shop.shop_code}</p>
         </div>
         <StatusBadge value={approvalStatus(shop)} />
       </div>
@@ -1458,7 +1458,6 @@ export default function AllGoldsShop() {
               <h3 className="mb-3 font-bold text-slate-800">Agency information</h3>
               <dl className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <div className="rounded-lg bg-white p-3"><dt className="text-xs font-semibold text-slate-500">Agency name</dt><dd className="mt-1 font-semibold text-slate-800">{pendingApproval.shop_name || "—"}</dd></div>
-                <div className="rounded-lg bg-white p-3"><dt className="text-xs font-semibold text-slate-500">Agency UUID</dt><dd className="mt-1 break-all font-semibold text-slate-800">{pendingApproval.shop_uuid || "—"}</dd></div>
                 <div className="rounded-lg bg-white p-3"><dt className="text-xs font-semibold text-slate-500">Agency status</dt><dd className="mt-1 font-semibold capitalize text-slate-800">{pendingApproval.status || "—"}</dd></div>
                 {shopInformationFields(pendingApproval).map(([label, value]) => (
                   <div key={label} className="rounded-lg bg-white p-3">

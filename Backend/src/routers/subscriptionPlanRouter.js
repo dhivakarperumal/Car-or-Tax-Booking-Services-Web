@@ -1,6 +1,6 @@
 const express = require("express");
-const { randomBytes } = require("node:crypto");
 const jwt = require("jsonwebtoken");
+const { generateSuperAdminRecordCode } = require("../modules/recordCodes");
 
 const PLAN_COLUMNS = `
   id, plan_code, plan_name, description, plan_type, trial_days, trial_amount,
@@ -131,11 +131,6 @@ function normalizePlan(body) {
   return { data: values };
 }
 
-function createPlanCode(name) {
-  const prefix = name.toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "PLAN";
-  return `${prefix}-${randomBytes(3).toString("hex").toUpperCase()}`;
-}
-
 function mapPlan(row) {
   const plan = { ...row, active_subscriptions: 0 };
   for (const [, column] of [...PRICE_FIELDS, ["trialAmount", "trial_amount"], ["lifetimePrice", "lifetime_price"], ["daysPrice", "days_price"]]) {
@@ -253,7 +248,7 @@ function createSubscriptionPlanRouter(pool) {
     if (error) return response.status(400).json({ message: error });
 
     try {
-      const planCode = createPlanCode(data.plan_name);
+      const planCode = await generateSuperAdminRecordCode(pool, "subscriptionPlan");
       const columns = Object.keys(data);
       const [result] = await pool.execute(
         `INSERT INTO subscription_plans (plan_code, ${columns.join(", ")})
@@ -350,7 +345,7 @@ function createSubscriptionPlanRouter(pool) {
       const [result] = await pool.execute(
         `INSERT INTO subscription_plans (plan_code, ${columns.join(", ")})
          VALUES (?, ${columns.map(() => "?").join(", ")})`,
-        [createPlanCode(data.data.plan_name), ...columns.map((column) => data.data[column])],
+        [await generateSuperAdminRecordCode(pool, "subscriptionPlan"), ...columns.map((column) => data.data[column])],
       );
       const [created] = await pool.execute(`SELECT ${PLAN_COLUMNS} FROM subscription_plans WHERE id = ?`, [result.insertId]);
       return response.status(201).json({ message: "Subscription plan duplicated.", plan: mapPlan(created[0]) });

@@ -427,7 +427,6 @@ export default function Usermanagementdetails() {
                                             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                                                 <DetailCard label="Agency name" value={shop.shop_name} />
                                                 <DetailCard label="Agency code" value={shop.shop_code} />
-                                                <DetailCard label="Agency UUID" value={shop.shop_uuid} />
                                                 <DetailCard label="Operator name" value={shop.owner_name} />
                                                 <DetailCard label="Mobile" value={shop.mobile} />
                                                 <DetailCard label="Agency email" value={shop.email} />
