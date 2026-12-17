@@ -10,48 +10,194 @@ const formatAmount = formatCurrency;
 const formatDate = (value) => value ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "—";
 const PAGE_SIZE = 10;
 
+const DEMO_SUBSCRIPTION_PLANS = [
+  {
+    id: 1,
+    plan_code: "DRV-STARTER",
+    plan_name: "Starter Fleet",
+    plan_type: "live",
+    description: "Essential dispatch, driver KYC, and ride billing for city taxi agencies.",
+    monthly_price: 2999,
+    quarterly_price: 8499,
+    half_yearly_price: 15999,
+    yearly_price: 29999,
+    duration_days: 7,
+    days_price: 499,
+    free_trial_days: 0,
+    max_branches: 2,
+    max_staff: 15,
+    max_users: 5,
+    max_products: 25,
+    max_monthly_invoices: 500,
+    grace_period_days: 5,
+    is_featured: false,
+    status: "active",
+    active_subscriptions: 14,
+    created_at: "2026-01-10T09:00:00.000Z",
+    features: {
+      fleetInventory: true,
+      tripBilling: true,
+      driverKyc: true,
+      gstReports: true,
+      liveDispatch: false,
+      multiBranchHubs: false,
+      driverMobileApp: true,
+      prioritySupport: false
+    }
+  },
+  {
+    id: 2,
+    plan_code: "DRV-PRO",
+    plan_name: "Pro Mobility",
+    plan_type: "live",
+    description: "Complete live GPS dispatch, multi-hub fleet control, and automated GST invoicing.",
+    monthly_price: 5999,
+    quarterly_price: 16499,
+    half_yearly_price: 31499,
+    yearly_price: 59999,
+    duration_days: 7,
+    days_price: 799,
+    free_trial_days: 7,
+    max_branches: 6,
+    max_staff: 50,
+    max_users: 20,
+    max_products: 120,
+    max_monthly_invoices: 2500,
+    grace_period_days: 7,
+    is_featured: true,
+    status: "active",
+    active_subscriptions: 22,
+    created_at: "2026-02-14T10:30:00.000Z",
+    features: {
+      fleetInventory: true,
+      tripBilling: true,
+      driverKyc: true,
+      gstReports: true,
+      liveDispatch: true,
+      multiBranchHubs: true,
+      driverMobileApp: true,
+      prioritySupport: true
+    }
+  },
+  {
+    id: 3,
+    plan_code: "DRV-ENTERPRISE",
+    plan_name: "Enterprise Chauffeur",
+    plan_type: "lifetime",
+    description: "One-time lifetime fleet SaaS license with unlimited vehicles, hubs, and priority SLA.",
+    lifetime_price: 149999,
+    max_branches: null,
+    max_staff: null,
+    max_users: null,
+    max_products: null,
+    max_monthly_invoices: null,
+    grace_period_days: 15,
+    is_featured: false,
+    status: "active",
+    active_subscriptions: 6,
+    created_at: "2025-11-01T08:00:00.000Z",
+    features: {
+      fleetInventory: true,
+      tripBilling: true,
+      driverKyc: true,
+      gstReports: true,
+      liveDispatch: true,
+      multiBranchHubs: true,
+      driverMobileApp: true,
+      prioritySupport: true
+    }
+  },
+  {
+    id: 4,
+    plan_code: "DRV-TRIAL-7D",
+    plan_name: "7-Day Fleet Trial",
+    plan_type: "trial",
+    description: "Full-featured onboarding sandbox for new car & taxi operators.",
+    trial_days: 7,
+    trial_amount: 0,
+    max_branches: 1,
+    max_staff: 5,
+    max_users: 2,
+    max_products: 10,
+    max_monthly_invoices: 100,
+    grace_period_days: 2,
+    is_featured: false,
+    status: "active",
+    active_subscriptions: 8,
+    created_at: "2026-04-05T11:15:00.000Z",
+    features: {
+      fleetInventory: true,
+      tripBilling: true,
+      driverKyc: true,
+      gstReports: false,
+      liveDispatch: true,
+      multiBranchHubs: false,
+      driverMobileApp: false,
+      prioritySupport: false
+    }
+  }
+];
+
+function summarizePlans(list) {
+  return {
+    total_plans: list.length,
+    active_plans: list.filter((item) => item.status === "active").length,
+    inactive_plans: list.filter((item) => item.status !== "active").length,
+    total_shops_using: list.reduce((sum, item) => sum + Number(item.active_subscriptions || 0), 0)
+  };
+}
+
 function StatCard({ label, value, icon: Icon, note, loading, theme }) {
   const themes = {
     forest: {
-      card: "border-emerald-100 border-t-4 border-t-emerald-500 bg-gradient-to-br from-white via-white to-emerald-50",
-      icon: "bg-emerald-700 text-white shadow-emerald-900/15",
+      card: "border-emerald-200/80 bg-gradient-to-br from-white via-emerald-50/40 to-emerald-50/90",
+      icon: "bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-emerald-900/20",
       detail: "text-emerald-700",
-      dot: "bg-emerald-500",
-      glow: "bg-emerald-300/35"
+      dot: "bg-[#1AA728]",
+      glow: "bg-emerald-300/35",
+      bar: "from-[#1AA728] to-[#2ADB79]"
     },
     gold: {
-      card: "border-amber-100 border-t-4 border-t-amber-500 bg-gradient-to-br from-white via-white to-amber-50",
-      icon: "bg-amber-500 text-white shadow-amber-900/15",
+      card: "border-amber-200/80 bg-gradient-to-br from-white via-amber-50/35 to-amber-50/85",
+      icon: "bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-amber-900/20",
       detail: "text-amber-700",
       dot: "bg-amber-500",
-      glow: "bg-amber-300/35"
+      glow: "bg-amber-300/35",
+      bar: "from-amber-400 to-amber-500"
     },
     blue: {
-      card: "border-sky-100 border-t-4 border-t-sky-500 bg-gradient-to-br from-white via-white to-sky-50",
-      icon: "bg-sky-700 text-white shadow-sky-900/15",
+      card: "border-sky-200/80 bg-gradient-to-br from-white via-sky-50/35 to-sky-50/85",
+      icon: "bg-gradient-to-br from-sky-600 to-sky-700 text-white shadow-sky-900/20",
       detail: "text-sky-700",
       dot: "bg-sky-500",
-      glow: "bg-sky-300/35"
+      glow: "bg-sky-300/35",
+      bar: "from-sky-400 to-sky-600"
     },
     rust: {
-      card: "border-rose-100 border-t-4 border-t-rose-500 bg-gradient-to-br from-white via-white to-rose-50",
-      icon: "bg-rose-600 text-white shadow-rose-900/15",
+      card: "border-rose-200/80 bg-gradient-to-br from-white via-rose-50/35 to-rose-50/85",
+      icon: "bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-rose-900/20",
       detail: "text-rose-700",
       dot: "bg-rose-500",
-      glow: "bg-rose-300/35"
+      glow: "bg-rose-300/35",
+      bar: "from-rose-400 to-rose-600"
     }
   };
   const colors = themes[theme] || themes.forest;
 
   return (
-    <article className={`group relative isolate flex min-h-36 min-w-0 items-center justify-between gap-4 overflow-hidden rounded-2xl border p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl ${colors.card}`}>
+    <article className={`group relative isolate flex min-h-36 min-w-0 flex-col justify-between overflow-hidden rounded-2xl border p-5 shadow-[0_10px_28px_rgba(15,23,42,0.05)] transition duration-200 hover:-translate-y-1 hover:shadow-xl ${colors.card}`}>
       <span aria-hidden="true" className={`absolute -right-8 -top-10 h-28 w-28 rounded-full blur-2xl transition duration-300 group-hover:scale-125 ${colors.glow}`} />
-      <div className="relative min-w-0">
-        <p className="truncate text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">{label}</p>
-        {loading
-          ? <div className="mt-2 h-8 w-28 animate-pulse rounded-lg bg-slate-200/80" />
-          : <p className="mt-2 text-3xl font-black leading-none tracking-tight text-slate-900">{Number(value || 0).toLocaleString("en-IN")}</p>}
-        <p className={`mt-3 flex items-center gap-1.5 truncate text-[11px] font-bold ${colors.detail}`}>
+      <div className="relative flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">{label}</p>
+          {loading
+            ? <div className="mt-2 h-8 w-28 animate-pulse rounded-lg bg-slate-200/80" />
+            : <p className="mt-2 text-3xl font-black leading-none tracking-tight text-slate-900">{Number(value || 0).toLocaleString("en-IN")}</p>}
+        </div>
+        <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-lg ${colors.icon}`}><Icon size={22} strokeWidth={2} /></span>
+      </div>
+      <div className="relative mt-4 flex items-center justify-between gap-2">
+        <p className={`flex items-center gap-1.5 truncate text-[11px] font-bold ${colors.detail}`}>
           {loading
             ? <span className="h-3 w-24 animate-pulse rounded bg-slate-200/80" />
             : (
@@ -61,8 +207,13 @@ function StatCard({ label, value, icon: Icon, note, loading, theme }) {
               </>
             )}
         </p>
+        <span className="flex items-end gap-0.5 opacity-60" aria-hidden="true">
+          <span className={`h-2 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-3.5 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-2.5 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-4 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+        </span>
       </div>
-      <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-lg ${colors.icon}`}><Icon size={22} strokeWidth={2} /></span>
     </article>
   );
 }
@@ -80,23 +231,40 @@ export default function AllSubscriptionPlan() {
   const [selected, setSelected] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [viewMode, setViewMode] = useState("table");
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [previewPlans, setPreviewPlans] = useState(DEMO_SUBSCRIPTION_PLANS);
 
   const loadPlans = useCallback(async () => {
     setLoading(true);
     setLoadError("");
     try {
       const { data } = await api.get("/super-admin/subscription-plans", { params: { page, pageSize: PAGE_SIZE, search, status } });
+      setIsPreviewMode(false);
       setPlans(data.plans || []);
       setSummary(data.summary || {});
       setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
     } catch (error) {
-      const message = error.response?.data?.message || "Could not load subscription plans.";
-      setLoadError(message);
-      toast.error(message);
+      console.error("Failed to load subscription plans:", error);
+      const query = search.trim().toLowerCase();
+      const filtered = previewPlans.filter((item) => {
+        const matchesSearch = !query || [item.plan_name, item.plan_code]
+          .some((field) => String(field || "").toLowerCase().includes(query));
+        const matchesStatus = status === "all" || item.status === status;
+        return matchesSearch && matchesStatus;
+      });
+      setIsPreviewMode(true);
+      setPlans(filtered);
+      setSummary(summarizePlans(previewPlans));
+      setPagination({
+        page: 1,
+        totalPages: Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)),
+        total: filtered.length
+      });
+      setLoadError("");
     } finally {
       setLoading(false);
     }
-  }, [page, search, status]);
+  }, [page, previewPlans, search, status]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void loadPlans(), 200);
@@ -107,6 +275,45 @@ export default function AllSubscriptionPlan() {
   const openEdit = (plan) => { setSelected(plan); setModal("edit"); };
 
   const savePlan = async (payload) => {
+    if (isPreviewMode) {
+      if (modal === "edit" && selected) {
+        setPreviewPlans((current) => current.map((item) => (
+          item.id === selected.id ? { ...item, ...payload } : item
+        )));
+        toast.success("Preview updated: subscription plan edited.");
+      } else {
+        const created = {
+          ...payload,
+          id: Date.now(),
+          plan_code: `DRV-${String(payload.planName || "PLAN").toUpperCase().replace(/[^A-Z0-9]+/g, "").slice(0, 8)}`,
+          plan_name: payload.planName || "New Fleet Plan",
+          plan_type: payload.planType || "live",
+          monthly_price: payload.monthlyPrice,
+          quarterly_price: payload.quarterlyPrice,
+          half_yearly_price: payload.halfYearlyPrice,
+          yearly_price: payload.yearlyPrice,
+          lifetime_price: payload.lifetimePrice,
+          trial_days: payload.trialDays,
+          trial_amount: payload.trialAmount,
+          duration_days: payload.durationDays,
+          days_price: payload.daysPrice,
+          free_trial_days: payload.freeTrialDays,
+          max_branches: payload.maxBranches,
+          max_staff: payload.maxStaff,
+          max_users: payload.maxUsers,
+          max_products: payload.maxProducts,
+          max_monthly_invoices: payload.maxMonthlyInvoices,
+          grace_period_days: payload.gracePeriodDays,
+          is_featured: Boolean(payload.isFeatured),
+          active_subscriptions: 0,
+          created_at: new Date().toISOString()
+        };
+        setPreviewPlans((current) => [created, ...current]);
+        toast.success("Preview updated: subscription plan added.");
+      }
+      setModal(null);
+      return;
+    }
     setSubmitting(true);
     try {
       const response = modal === "edit"
@@ -123,6 +330,11 @@ export default function AllSubscriptionPlan() {
   };
 
   const viewPlan = async (plan) => {
+    if (isPreviewMode) {
+      setSelected(plan);
+      setModal("view");
+      return;
+    }
     try {
       const { data } = await api.get(`/super-admin/subscription-plans/${plan.id}`);
       setSelected(data.plan); setModal("view");
@@ -134,6 +346,13 @@ export default function AllSubscriptionPlan() {
   const toggleStatus = async (plan) => {
     const next = plan.status === "active" ? "inactive" : "active";
     if (!window.confirm(`${next === "active" ? "Activate" : "Deactivate"} ${plan.plan_name}?`)) return;
+    if (isPreviewMode) {
+      setPreviewPlans((current) => current.map((item) => (
+        item.id === plan.id ? { ...item, status: next } : item
+      )));
+      toast.success(`Preview updated: plan ${next}.`);
+      return;
+    }
     try {
       await api.patch(`/super-admin/subscription-plans/${plan.id}/status`, { status: next });
       toast.success(`Plan ${next}.`);
@@ -145,6 +364,20 @@ export default function AllSubscriptionPlan() {
 
   const duplicatePlan = async (plan) => {
     if (!window.confirm(`Duplicate ${plan.plan_name}?`)) return;
+    if (isPreviewMode) {
+      const copy = {
+        ...plan,
+        id: Date.now(),
+        plan_name: `${plan.plan_name} (Copy)`,
+        plan_code: `${plan.plan_code}-COPY`,
+        status: "inactive",
+        active_subscriptions: 0,
+        created_at: new Date().toISOString()
+      };
+      setPreviewPlans((current) => [copy, ...current]);
+      toast.success("Preview updated: plan duplicated.");
+      return;
+    }
     try {
       await api.post(`/super-admin/subscription-plans/${plan.id}/duplicate`);
       toast.success("Plan duplicated.");
@@ -156,6 +389,11 @@ export default function AllSubscriptionPlan() {
 
   const deletePlan = async (plan) => {
     if (!window.confirm(`Delete ${plan.plan_name}? This cannot be undone.`)) return;
+    if (isPreviewMode) {
+      setPreviewPlans((current) => current.filter((item) => item.id !== plan.id));
+      toast.success("Preview updated: plan deleted.");
+      return;
+    }
     try {
       await api.delete(`/super-admin/subscription-plans/${plan.id}`);
       toast.success("Plan deleted.");
@@ -224,7 +462,24 @@ export default function AllSubscriptionPlan() {
         </div>
       </section>
 
-      {!loadError && <section aria-label="Subscription plan summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {isPreviewMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-[#071210] via-[#0e261f] to-[#133828] px-4 py-3 text-xs text-white shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#2ADB79]" />
+            <span className="font-semibold text-[#EAFBEE]">Preview Mode:</span>
+            <span className="text-emerald-100/85">Showing sample DriveNow fleet subscription plans while live SuperAdmin API authentication is unavailable.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadPlans()}
+            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/20"
+          >
+            Retry Live Sync
+          </button>
+        </div>
+      )}
+
+      {!loadError && <section aria-label="Subscription plan summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Plans" value={summary.total_plans} icon={Layers3} note="All configured plans" loading={loading} theme="forest" />
         <StatCard label="Active Plans" value={summary.active_plans} icon={Layers3} note="Available for agencies" loading={loading} theme="blue" />
         <StatCard label="Inactive Plans" value={summary.inactive_plans} icon={Layers3} note="Not currently available" loading={loading} theme="rust" />

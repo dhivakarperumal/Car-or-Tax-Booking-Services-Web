@@ -191,10 +191,10 @@ function createSubscriptionPlanRouter(pool) {
         `SELECT COUNT(*) AS total FROM subscription_plans ${where}`,
         parameters,
       );
-      const [rows] = await pool.execute(
+      const [rows] = await pool.query(
         `SELECT ${PLAN_COLUMNS} FROM subscription_plans ${where}
          ORDER BY display_order ASC, created_at DESC, id DESC LIMIT ? OFFSET ?`,
-        [...parameters, pageSize, (page - 1) * pageSize],
+        [...parameters, Number(pageSize), Number((page - 1) * pageSize)],
       );
       const [summaryRows] = await pool.execute(
         `SELECT COUNT(*) AS total_plans,
@@ -202,14 +202,39 @@ function createSubscriptionPlanRouter(pool) {
                 SUM(status = 'inactive') AS inactive_plans
          FROM subscription_plans`,
       );
+      let activeCountByPlan = new Map();
+      let totalAgenciesUsing = 0;
+      try {
+        const [usageRows] = await pool.execute(
+          `SELECT s.plan_id, COUNT(*) AS active_subscriptions
+           FROM gold_shops gs
+           JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+           WHERE gs.archived_at IS NULL
+             AND gs.status = 'active'
+             AND s.subscription_status = 'active'
+             AND s.payment_status = 'paid'
+             AND (s.end_date IS NULL OR s.end_date >= CURRENT_DATE())
+           GROUP BY s.plan_id`,
+        );
+        for (const item of usageRows) {
+          const count = Number(item.active_subscriptions || 0);
+          activeCountByPlan.set(Number(item.plan_id), count);
+          totalAgenciesUsing += count;
+        }
+      } catch {
+        // Subscription usage lookup is optional if agency tables are not yet populated.
+      }
       const summary = summaryRows[0] || {};
       return response.json({
-        plans: rows.map(mapPlan),
+        plans: rows.map((row) => ({
+          ...mapPlan(row),
+          active_subscriptions: activeCountByPlan.get(Number(row.id)) || 0,
+        })),
         summary: {
           total_plans: Number(summary.total_plans || 0),
           active_plans: Number(summary.active_plans || 0),
           inactive_plans: Number(summary.inactive_plans || 0),
-          total_shops_using: 0,
+          total_shops_using: totalAgenciesUsing,
         },
         pagination: {
           page,

@@ -633,7 +633,6 @@ export default function PaymentManagement({ shopType = "all" }) {
               <option value="pending">Pending</option>
               <option value="failed">Failed</option>
               <option value="refunded">Refunded</option>
-              <option value="cancelled">Cancelled</option>
             </CustomSelect>
           </div>}
 

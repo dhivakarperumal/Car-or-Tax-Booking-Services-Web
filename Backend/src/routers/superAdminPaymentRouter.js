@@ -41,10 +41,23 @@ function displayPaymentMethod(method) {
   return method.toLowerCase() === "upi" ? "UPI" : "Cash";
 }
 
+function dateOnly(value) {
+  if (!value) return null;
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function mapPayment(row) {
-  const endDate = row.end_date ? String(row.end_date).slice(0, 10) : null;
+  const startDate = dateOnly(row.start_date);
+  const endDate = dateOnly(row.end_date);
+  const today = dateOnly(new Date());
   const status = row.subscription_status;
-  const expired = endDate && endDate < new Date().toISOString().slice(0, 10);
+  const expired = status !== "cancelled" && endDate && endDate < today;
   return {
     id: Number(row.payment_id),
     paymentId: `PAY-${row.payment_id}`,
@@ -57,7 +70,7 @@ function mapPayment(row) {
     planId: row.plan_id === null ? null : Number(row.plan_id),
     planName: row.plan_name || "No plan",
     subscriptionDuration: row.duration,
-    subscriptionStartDate: row.start_date,
+    subscriptionStartDate: startDate,
     subscriptionEndDate: endDate,
     subscriptionStatus: expired ? "expired" : status,
     amount: row.amount === null ? null : Number(row.amount),
@@ -67,7 +80,7 @@ function mapPayment(row) {
     transactionId: row.transaction_id || "PENDING",
     refundAmount: 0,
     daysRemaining: endDate
-      ? Math.max(0, Math.ceil((new Date(`${endDate}T00:00:00Z`) - new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`)) / 86400000))
+      ? Math.max(0, Math.ceil((new Date(`${endDate}T00:00:00Z`) - new Date(`${today}T00:00:00Z`)) / 86400000))
       : null,
     hasPaymentRecord: row.payment_id !== null,
   };
@@ -239,8 +252,8 @@ function createSuperAdminPaymentRouter(pool) {
             planName: row.plan_name,
             duration: row.duration,
             status: row.subscription_status,
-            startDate: row.start_date,
-            endDate: row.end_date,
+            startDate: dateOnly(row.start_date),
+            endDate: dateOnly(row.end_date),
           },
         },
       });
