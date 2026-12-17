@@ -1,7 +1,16 @@
 const isPassenger = Boolean(process.env.PASSENGER_APP_ENV || process.env.PASSENGER_APP_ROOT);
+const path = require("node:path");
 
-if (!isPassenger) {
-  require("dotenv").config();
+if (typeof process.loadEnvFile === "function") {
+  try {
+    process.loadEnvFile(path.resolve(__dirname, ".env"));
+  } catch (error) {
+    if (error.code !== "ENOENT") {
+      throw error;
+    }
+  }
+} else if (!isPassenger) {
+  require("dotenv").config({ path: path.resolve(__dirname, ".env") });
 }
 
 const cors = require("cors");
