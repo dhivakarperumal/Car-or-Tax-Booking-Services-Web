@@ -91,7 +91,7 @@ export default function PaymentInvoiceModal({ paymentId, onClose }) {
         <div className="p-8 space-y-6 flex-1" id="printable-invoice-card">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-16 gap-3">
-              <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#07564B] border-t-transparent" />
+              <div className="h-8 w-8 animate-spin rounded-full border-4 border-[#1AA728] border-t-transparent" />
               <p className="text-sm font-semibold text-slate-500">Loading invoice details...</p>
             </div>
           ) : (
@@ -99,12 +99,12 @@ export default function PaymentInvoiceModal({ paymentId, onClose }) {
               {/* Invoice Header */}
               <div className="flex justify-between items-start border-b border-slate-200 pb-6">
                 <div>
-                  <h1 className="text-2xl font-black text-[#07564B] tracking-tight">
+                  <h1 className="text-2xl font-black text-[#102925] tracking-tight">
                     TAX INVOICE / RECEIPT
                   </h1>
-                  <p className="text-xs text-slate-500 mt-1">Sri Golds SaaS Platform Subscription</p>
+                  <p className="text-xs text-slate-500 mt-1">DriveNow Fleet SaaS Platform Subscription</p>
                   <p className="text-xs text-slate-500 font-mono mt-0.5">
-                    GSTIN: 33AAECQ1234F1Z5 • Support: admin@srigolds.com
+                    GSTIN: 33AAECQ1234F1Z5 • Support: support@drivenow.in
                   </p>
                 </div>
                 <div className="text-right">
@@ -178,7 +178,7 @@ export default function PaymentInvoiceModal({ paymentId, onClose }) {
                       <td className="py-3 px-3">
                         <div className="font-bold text-slate-900">{sub.planName} Subscription</div>
                         <div className="text-[11px] text-slate-500">
-                          Gold Shop SaaS management access ({formatDate(sub.startDate)} - {formatDate(sub.endDate)})
+                          Fleet Agency SaaS management access ({formatDate(sub.startDate)} - {formatDate(sub.endDate)})
                         </div>
                       </td>
                       <td className="py-3 px-3 capitalize text-slate-700 font-medium">
@@ -222,7 +222,7 @@ export default function PaymentInvoiceModal({ paymentId, onClose }) {
 
               {/* Footer Note */}
               <div className="text-center text-[11px] text-slate-400 border-t border-slate-100 pt-4">
-                This is a computer-generated invoice from Sri Golds Super Admin platform. No physical signature required.
+                This is a computer-generated invoice from DriveNow Super Admin platform. No physical signature required.
               </div>
             </div>
           )}

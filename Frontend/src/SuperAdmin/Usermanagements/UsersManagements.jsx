@@ -79,7 +79,7 @@ const formatJoinDate = (value, options) => {
 };
 
 const getInitials = (name) =>
-    String(name || "Customer")
+    String(name || "Operator")
         .trim()
         .split(/\s+/)
         .slice(0, 2)
@@ -324,12 +324,12 @@ const Usersmanagements = () => {
                 role: "admin",
             };
             await api.put(`/auth/users/${editUserId}`, payload);
-            toast.success("Shop admin updated successfully.");
+            toast.success("Agency admin updated successfully.");
             setIsModalOpen(false);
             await fetchUsers();
         } catch (error) {
-            console.error("Failed to save customer:", error);
-            toast.error(error.response?.data?.message || "Could not update this shop admin.");
+            console.error("Failed to save operator:", error);
+            toast.error(error.response?.data?.message || "Could not update this agency admin.");
         } finally {
             setSubmitLoading(false);
         }
@@ -337,14 +337,14 @@ const Usersmanagements = () => {
 
     const handleDeleteUser = async (user) => {
         if (refreshing) return;
-        if (!window.confirm(`Delete ${user.name} from the customer list? This cannot be undone.`)) return;
+        if (!window.confirm(`Delete ${user.name} from the fleet operators list? This cannot be undone.`)) return;
         try {
             await api.delete(`/auth/users/${user.id}`);
-            toast.success("Customer deleted.");
+            toast.success("Operator deleted.");
             await fetchUsers();
         } catch (error) {
-            console.error("Failed to delete customer:", error);
-            toast.error(error.response?.data?.message || "Could not delete this customer.");
+            console.error("Failed to delete operator:", error);
+            toast.error(error.response?.data?.message || "Could not delete this operator.");
         }
     };
 
@@ -375,10 +375,10 @@ const Usersmanagements = () => {
     };
 
     const statCards = [
-        { label: "Total Shop Admins", value: users.length, note: "Registered shop accounts", icon: FiUserPlus, tone: "forest" },
+        { label: "Total Agency Admins", value: users.length, note: "Registered agency accounts", icon: FiUserPlus, tone: "forest" },
         { label: "New Today", value: todayCount, note: "Joined today", icon: FiUserCheck, tone: "gold" },
-        { label: "Active Shop Admins", value: activeCount, note: "Active accounts", icon: FiUser, tone: "blue" },
-        { label: "Inactive Shop Admins", value: inactiveCount, note: "Inactive accounts", icon: FiUserX, tone: "rust" },
+        { label: "Active Operators", value: activeCount, note: "Active accounts", icon: FiUser, tone: "blue" },
+        { label: "Inactive Operators", value: inactiveCount, note: "Inactive accounts", icon: FiUserX, tone: "rust" },
     ];
 
     return (
@@ -421,8 +421,8 @@ const Usersmanagements = () => {
                             <input
                                 value={searchTerm}
                                 onChange={(event) => setSearchTerm(event.target.value)}
-                                placeholder="Search shop admins by name, phone, email, or ID..."
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-3 text-xs outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#008577] focus:bg-white focus:ring-4 focus:ring-emerald-100/70"
+                                placeholder="Search fleet operators by name, phone, email, or ID..."
+                                className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-10 pr-3 text-xs outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-[#1AA728] focus:bg-white focus:ring-4 focus:ring-emerald-100/70"
                             />
                         </label>
                         <div className="flex flex-wrap items-center gap-2 lg:justify-end">
@@ -441,20 +441,20 @@ const Usersmanagements = () => {
                                         type="button"
                                         onClick={() => setStatusFilter(value)}
                                         aria-pressed={statusFilter === value}
-                                        className={`rounded-lg px-3 py-2 text-xs font-bold transition ${statusFilter === value ? "bg-gradient-to-r from-[#00695C] to-[#008577] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
+                                        className={`rounded-lg px-3 py-2 text-xs font-bold transition ${statusFilter === value ? "bg-gradient-to-r from-[#102925] to-[#1AA728] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
                                     >
                                         {label}
                                     </button>
                                 ))}
                             </div>
-                            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1" role="group" aria-label="Customer view mode">
+                            <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1" role="group" aria-label="Operator view mode">
                                 <button
                                     type="button"
                                     onClick={() => setViewMode("card")}
                                     aria-label="Card view"
                                     title="Card view"
                                     aria-pressed={viewMode === "card"}
-                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${viewMode === "card" ? "bg-gradient-to-br from-[#00695C] to-[#008577] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
+                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${viewMode === "card" ? "bg-gradient-to-br from-[#102925] to-[#1AA728] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
                                 >
                                     <FiGrid size={15} />
                                 </button>
@@ -464,17 +464,17 @@ const Usersmanagements = () => {
                                     aria-label="Table view"
                                     title="Table view"
                                     aria-pressed={viewMode === "table"}
-                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${viewMode === "table" ? "bg-gradient-to-br from-[#00695C] to-[#008577] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
+                                    className={`inline-flex h-8 w-8 items-center justify-center rounded-lg transition ${viewMode === "table" ? "bg-gradient-to-br from-[#102925] to-[#1AA728] text-white shadow-sm" : "text-slate-600 hover:bg-white"}`}
                                 >
                                     <FiList size={15} />
                                 </button>
                             </div>
                             <button
                                 type="button"
-                                onClick={() => navigate("/superadmin/goldshop", { state: { openAddShop: true } })}
-                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00695C] to-[#008577] px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:shadow-lg"
+                                onClick={() => navigate("/superadmin/agencies", { state: { openAddShop: true } })}
+                                className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#102925] to-[#1AA728] px-4 py-2.5 text-sm font-bold text-white shadow-md shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:shadow-lg"
                             >
-                                <FiPlus /> Add Shop
+                                <FiPlus /> Add Agency
                             </button>
                         </div>
                     </div>
@@ -482,9 +482,9 @@ const Usersmanagements = () => {
                         {viewMode === "table" ? <div className="overflow-x-auto">
                             <table className="w-full min-w-[720px] border-separate border-spacing-0 text-left">
                                 <thead>
-                                    <tr className="bg-gradient-to-r from-[#063E38] via-[#00695C] to-[#008577] text-[10px] font-extrabold uppercase tracking-[0.12em] text-white">
+                                    <tr className="bg-gradient-to-r from-[#071210] via-[#102925] to-[#1AA728] text-[10px] font-extrabold uppercase tracking-[0.12em] text-white">
                                         <th className="rounded-tl-xl px-4 py-4">S No</th>
-                                        <th className="px-4 py-4">Shop Admin</th>
+                                        <th className="px-4 py-4">Agency Admin</th>
                                         <th className="px-4 py-4">Contact</th>
                                         <th className="px-4 py-4">Role</th>
                                         <th className="px-4 py-4">Status</th>
@@ -494,9 +494,9 @@ const Usersmanagements = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {loading ? (
-                                        <tr><td colSpan="7" className="px-4 py-12 text-center text-sm text-slate-400">Loading shop admins...</td></tr>
+                                        <tr><td colSpan="7" className="px-4 py-12 text-center text-sm text-slate-400">Loading fleet operators...</td></tr>
                                     ) : currentItems.length === 0 ? (
-                                        <tr><td colSpan="7" className="px-4 py-12 text-center text-sm text-slate-400">No shop admins match your search.</td></tr>
+                                        <tr><td colSpan="7" className="px-4 py-12 text-center text-sm text-slate-400">No fleet operators match your search.</td></tr>
                                     ) : currentItems.map((user, index) => (
                                         <tr
                                             key={user.id ?? `${user.email}-${index}`}
@@ -505,7 +505,7 @@ const Usersmanagements = () => {
                                             <td className="px-3 py-3 text-xs font-medium text-slate-400">{(safePage - 1) * PAGE_SIZE + index + 1}</td>
                                             <td className="px-3 py-3">
                                                 <div className="flex items-center gap-2.5">
-                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#FFF6D8] to-[#EBD48C] text-xs font-extrabold text-[#795713] shadow-sm ring-2 ring-white">{getInitials(user.name)}</div>
+                                                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#EAFBEE] to-[#C1E3D3] text-xs font-extrabold text-[#102925] shadow-sm ring-2 ring-white">{getInitials(user.name)}</div>
                                                     <span className="max-w-[150px] truncate text-xs font-bold text-slate-800">{user.name}</span>
                                                 </div>
                                             </td>
@@ -530,9 +530,9 @@ const Usersmanagements = () => {
                                             <td className="px-3 py-3 text-xs text-slate-500">{formatJoinDate(user.created_at, { day: "2-digit", month: "short", year: "numeric" })}</td>
                                             <td className="px-3 py-3">
                                                 <div className="flex justify-end gap-1.5">
-                                                    <button type="button" title="View shop admin" aria-label={`View ${user.name}`} onClick={(event) => { event.stopPropagation(); openUserDetails(user); }} className="rounded-md border border-slate-200 p-2 text-slate-600 hover:border-emerald-300 hover:text-[#008577]"><FiEye size={14} /></button>
-                                                    <button type="button" disabled={refreshing} title="Edit shop admin" aria-label={`Edit ${user.name}`} onClick={(event) => { event.stopPropagation(); openEditModal(user); }} className="rounded-md border border-slate-200 p-2 text-slate-600 hover:border-amber-300 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-50"><FiEdit2 size={14} /></button>
-                                                    <button type="button" disabled={refreshing} title="Delete shop admin" aria-label={`Delete ${user.name}`} onClick={(event) => { event.stopPropagation(); handleDeleteUser(user); }} className="rounded-md border border-rose-100 p-2 text-rose-500 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"><FiTrash2 size={14} /></button>
+                                                    <button type="button" title="View agency admin" aria-label={`View ${user.name}`} onClick={(event) => { event.stopPropagation(); openUserDetails(user); }} className="rounded-md border border-slate-200 p-2 text-slate-600 hover:border-emerald-300 hover:text-[#1AA728]"><FiEye size={14} /></button>
+                                                    <button type="button" disabled={refreshing} title="Edit agency admin" aria-label={`Edit ${user.name}`} onClick={(event) => { event.stopPropagation(); openEditModal(user); }} className="rounded-md border border-slate-200 p-2 text-slate-600 hover:border-emerald-300 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"><FiEdit2 size={14} /></button>
+                                                    <button type="button" disabled={refreshing} title="Delete agency admin" aria-label={`Delete ${user.name}`} onClick={(event) => { event.stopPropagation(); handleDeleteUser(user); }} className="rounded-md border border-rose-100 p-2 text-rose-500 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"><FiTrash2 size={14} /></button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -542,9 +542,9 @@ const Usersmanagements = () => {
                         </div> : (
                             <div className="p-4">
                                 {loading ? (
-                                    <p className="py-12 text-center text-sm text-slate-400">Loading shop admins...</p>
+                                    <p className="py-12 text-center text-sm text-slate-400">Loading fleet operators...</p>
                                 ) : currentItems.length === 0 ? (
-                                    <p className="py-12 text-center text-sm text-slate-400">No shop admins match your search.</p>
+                                    <p className="py-12 text-center text-sm text-slate-400">No fleet operators match your search.</p>
                                 ) : (
                                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
                                         {currentItems.map((user) => (
@@ -568,9 +568,9 @@ const Usersmanagements = () => {
                                                     <p className="capitalize text-slate-500">{user.role} · Joined {formatJoinDate(user.created_at, { day: "2-digit", month: "short", year: "numeric" })}</p>
                                                 </div>
                                                 <div className="mt-3 flex justify-end gap-1.5 border-t border-slate-100 pt-3">
-                                                    <button type="button" title="View shop admin" aria-label={`View ${user.name}`} onClick={(event) => { event.stopPropagation(); openUserDetails(user); }} className="rounded-md border border-slate-200 p-2 text-slate-600 hover:border-emerald-300 hover:text-[#008577]"><FiEye size={14} /></button>
-                                                    <button type="button" disabled={refreshing} title="Edit shop admin" aria-label={`Edit ${user.name}`} onClick={(event) => { event.stopPropagation(); openEditModal(user); }} className="rounded-md border border-slate-200 p-2 text-slate-600 hover:border-amber-300 hover:text-amber-700 disabled:cursor-not-allowed disabled:opacity-50"><FiEdit2 size={14} /></button>
-                                                    <button type="button" disabled={refreshing} title="Delete shop admin" aria-label={`Delete ${user.name}`} onClick={(event) => { event.stopPropagation(); handleDeleteUser(user); }} className="rounded-md border border-rose-100 p-2 text-rose-500 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"><FiTrash2 size={14} /></button>
+                                                    <button type="button" title="View agency admin" aria-label={`View ${user.name}`} onClick={(event) => { event.stopPropagation(); openUserDetails(user); }} className="rounded-md border border-slate-200 p-2 text-slate-600 hover:border-emerald-300 hover:text-[#1AA728]"><FiEye size={14} /></button>
+                                                    <button type="button" disabled={refreshing} title="Edit agency admin" aria-label={`Edit ${user.name}`} onClick={(event) => { event.stopPropagation(); openEditModal(user); }} className="rounded-md border border-slate-200 p-2 text-slate-600 hover:border-emerald-300 hover:text-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"><FiEdit2 size={14} /></button>
+                                                    <button type="button" disabled={refreshing} title="Delete agency admin" aria-label={`Delete ${user.name}`} onClick={(event) => { event.stopPropagation(); handleDeleteUser(user); }} className="rounded-md border border-rose-100 p-2 text-rose-500 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50"><FiTrash2 size={14} /></button>
                                                 </div>
                                             </article>
                                         ))}
@@ -581,11 +581,11 @@ const Usersmanagements = () => {
 
                         <div className="flex flex-col gap-3 border-t border-slate-100 bg-slate-50/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-xs text-slate-500">
-                                Showing {filteredUsers.length ? (safePage - 1) * PAGE_SIZE + 1 : 0} to {Math.min(safePage * PAGE_SIZE, filteredUsers.length)} of {filteredUsers.length} shop admins
+                                Showing {filteredUsers.length ? (safePage - 1) * PAGE_SIZE + 1 : 0} to {Math.min(safePage * PAGE_SIZE, filteredUsers.length)} of {filteredUsers.length} fleet operators
                             </p>
                             <div className="flex items-center justify-end gap-1">
                                 <button type="button" onClick={() => setCurrentPage((page) => Math.max(1, page - 1))} disabled={safePage <= 1 || loading} aria-label="Previous page" className="rounded-md border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 disabled:opacity-40"><FiChevronLeft /></button>
-                                <span className="min-w-9 rounded-lg bg-gradient-to-br from-[#00695C] to-[#008577] px-2.5 py-2 text-center text-xs font-bold text-white shadow-sm">{safePage}</span>
+                                <span className="min-w-9 rounded-lg bg-gradient-to-br from-[#102925] to-[#1AA728] px-2.5 py-2 text-center text-xs font-bold text-white shadow-sm">{safePage}</span>
                                 <span className="px-1 text-xs text-slate-400">of {Math.max(totalPages, 1)}</span>
                                 <button type="button" onClick={() => setCurrentPage((page) => Math.min(Math.max(totalPages, 1), page + 1))} disabled={safePage >= totalPages || loading} aria-label="Next page" className="rounded-md border border-slate-200 p-2 text-slate-500 hover:bg-slate-50 disabled:opacity-40"><FiChevronRight /></button>
                             </div>
@@ -604,25 +604,25 @@ const Usersmanagements = () => {
                         aria-labelledby="shop-admin-modal-title"
                         className="w-full max-w-2xl rounded-3xl border border-white/70 bg-white shadow-2xl shadow-slate-950/30"
                     >
-                        <div className="flex items-center justify-between gap-4 rounded-t-3xl bg-gradient-to-r from-[#063E38] via-[#00695C] to-[#008577] px-5 py-5 text-white sm:px-7">
+                        <div className="flex items-center justify-between gap-4 rounded-t-3xl bg-gradient-to-r from-[#071210] via-[#102925] to-[#17463a] px-5 py-5 text-white sm:px-7">
                             <div className="flex min-w-0 items-center gap-3">
-                                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-amber-200 shadow-inner">
+                                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#2ADB79]/30 bg-[#1AA728]/20 text-[#2ADB79] shadow-inner">
                                     <FiUserPlus size={22} />
                                 </span>
                                 <div className="min-w-0">
-                                    <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-emerald-100/80">Shop admin account</p>
-                                    <h2 id="shop-admin-modal-title" className="mt-1 truncate text-lg font-extrabold sm:text-xl">Edit Shop Admin</h2>
-                                    <p className="mt-1 text-xs text-emerald-50/80">Update the shop admin profile and contact details.</p>
+                                    <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#2ADB79]">Agency admin account</p>
+                                    <h2 id="shop-admin-modal-title" className="mt-1 truncate text-lg font-extrabold sm:text-xl">Edit Agency Admin</h2>
+                                    <p className="mt-1 text-xs text-emerald-50/80">Update the fleet operator profile and contact details.</p>
                                 </div>
                             </div>
                             <button type="button" onClick={() => setIsModalOpen(false)} aria-label="Close dialog" className="shrink-0 rounded-xl p-2.5 text-white/80 transition hover:bg-white/10 hover:text-white"><FiX size={19} /></button>
                         </div>
                         <div className="grid gap-x-5 gap-y-4 p-5 sm:grid-cols-2 sm:p-7">
                             <div className="flex items-center gap-3 sm:col-span-2">
-                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-100 text-[10px] font-black text-amber-800">01</span>
+                                <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-100 text-[10px] font-black text-emerald-800">01</span>
                                 <div>
                                     <h3 className="text-xs font-extrabold text-slate-800">Profile information</h3>
-                                    <p className="mt-0.5 text-[10px] text-slate-500">Update the shop admin&apos;s profile information.</p>
+                                    <p className="mt-0.5 text-[10px] text-slate-500">Update the agency admin&apos;s profile information.</p>
                                 </div>
                             </div>
                             {[
@@ -652,7 +652,7 @@ const Usersmanagements = () => {
                         </div>
                         <div className="flex justify-end gap-2 rounded-b-3xl border-t border-slate-100 bg-slate-50/80 px-5 py-4 sm:px-7">
                             <button type="button" onClick={() => setIsModalOpen(false)} className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-600 transition hover:border-slate-300 hover:bg-slate-50">Cancel</button>
-                            <button type="submit" disabled={submitLoading} className="inline-flex min-w-36 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#00695C] to-[#008577] px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60">
+                            <button type="submit" disabled={submitLoading} className="inline-flex min-w-36 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#102925] to-[#1AA728] px-5 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-900/15 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-not-allowed disabled:opacity-60">
                                 {submitLoading && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
                                 Save Changes
                             </button>

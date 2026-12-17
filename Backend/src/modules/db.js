@@ -612,6 +612,149 @@ async function initializeDatabase(pool) {
   await initializeFundTables(pool);
   await initializeSettingsFeatureTables(pool);
   await initializeCodeSettingsTable(pool);
+  await initializeSubscriptionPlansTable(pool);
+  await initializeGoldShopTables(pool);
+}
+
+async function initializeSubscriptionPlansTable(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS subscription_plans (
+      id INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      plan_code VARCHAR(50) NOT NULL UNIQUE,
+      plan_name VARCHAR(80) NOT NULL,
+      description TEXT NULL,
+      plan_type ENUM('live', 'trial', 'lifetime') NOT NULL,
+      trial_days INT NULL,
+      trial_amount DECIMAL(12,2) NULL,
+      monthly_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+      quarterly_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+      half_yearly_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+      yearly_price DECIMAL(12,2) NOT NULL DEFAULT 0,
+      lifetime_price DECIMAL(12,2) NULL,
+      duration_days INT NULL,
+      days_price DECIMAL(12,2) NULL,
+      free_trial_days INT NOT NULL DEFAULT 0,
+      max_branches INT NULL,
+      max_staff INT NULL,
+      max_users INT NULL,
+      max_products INT NULL,
+      max_monthly_invoices INT NULL,
+      grace_period_days INT NOT NULL DEFAULT 0,
+      status ENUM('active', 'inactive') NOT NULL DEFAULT 'active',
+      is_featured TINYINT(1) NOT NULL DEFAULT 0,
+      display_order INT NOT NULL DEFAULT 0,
+      features JSON NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      KEY subscription_plans_status_order_index (status, display_order, id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+}
+
+async function initializeGoldShopTables(pool) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gold_shops (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shop_uuid CHAR(36) NOT NULL UNIQUE,
+      shop_code VARCHAR(32) NOT NULL UNIQUE,
+      shop_name VARCHAR(150) NOT NULL,
+      owner_name VARCHAR(150) NOT NULL,
+      mobile CHAR(10) NOT NULL UNIQUE,
+      email VARCHAR(191) NOT NULL UNIQUE,
+      aadhaar_number TEXT NOT NULL,
+      gst_number VARCHAR(15) NULL,
+      address TEXT NOT NULL,
+      city VARCHAR(120) NOT NULL,
+      district VARCHAR(120) NOT NULL,
+      state VARCHAR(120) NOT NULL,
+      pincode CHAR(6) NOT NULL,
+      max_branches INT NOT NULL DEFAULT 1,
+      max_staff INT NOT NULL DEFAULT 1,
+      notes TEXT NULL,
+      status ENUM('pending', 'active', 'inactive', 'suspended', 'rejected') NOT NULL DEFAULT 'pending',
+      approval_status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+      owner_username VARCHAR(150) NOT NULL,
+      owner_user_id BIGINT UNSIGNED NULL,
+      pending_password_hash VARCHAR(255) NULL,
+      profile_photo_url VARCHAR(2048) NULL,
+      current_subscription_id BIGINT UNSIGNED NULL,
+      created_by_user_id VARCHAR(255) NULL,
+      updated_by_user_id VARCHAR(255) NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      archived_at TIMESTAMP NULL,
+      KEY gold_shops_status_created_index (status, created_at),
+      KEY gold_shops_subscription_index (current_subscription_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gold_shop_subscriptions (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shop_id BIGINT UNSIGNED NOT NULL,
+      plan_id INT NOT NULL,
+      plan_name VARCHAR(80) NOT NULL,
+      duration ENUM('monthly', 'quarterly', 'half_yearly', 'yearly', 'days', 'lifetime') NOT NULL,
+      duration_days INT NULL,
+      amount DECIMAL(12,2) NOT NULL,
+      start_date DATE NOT NULL,
+      end_date DATE NULL,
+      is_lifetime TINYINT(1) NOT NULL DEFAULT 0,
+      subscription_status ENUM('pending', 'active', 'expired', 'cancelled') NOT NULL DEFAULT 'pending',
+      payment_status ENUM('pending', 'paid', 'unpaid', 'failed', 'refunded') NOT NULL DEFAULT 'pending',
+      created_by_user_id VARCHAR(255) NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY gold_shop_subscriptions_shop_index (shop_id, created_at),
+      KEY gold_shop_subscriptions_plan_index (plan_id),
+      CONSTRAINT gold_shop_subscriptions_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE,
+      CONSTRAINT gold_shop_subscriptions_plan_fk FOREIGN KEY (plan_id) REFERENCES subscription_plans(id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gold_shop_payments (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shop_id BIGINT UNSIGNED NOT NULL,
+      subscription_id BIGINT UNSIGNED NOT NULL UNIQUE,
+      amount DECIMAL(12,2) NOT NULL,
+      transaction_id VARCHAR(191) NULL,
+      payment_method ENUM('cash', 'upi') NULL,
+      payment_status ENUM('pending', 'unpaid', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'pending',
+      verification_remarks VARCHAR(1000) NULL,
+      verified_by_user_id VARCHAR(255) NULL,
+      payment_date TIMESTAMP NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY gold_shop_payments_shop_index (shop_id, created_at),
+      CONSTRAINT gold_shop_payments_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE,
+      CONSTRAINT gold_shop_payments_subscription_fk FOREIGN KEY (subscription_id) REFERENCES gold_shop_subscriptions(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gold_shop_documents (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shop_id BIGINT UNSIGNED NOT NULL,
+      original_name VARCHAR(255) NOT NULL,
+      stored_name VARCHAR(80) NOT NULL UNIQUE,
+      mime_type VARCHAR(100) NOT NULL,
+      file_size INT UNSIGNED NOT NULL,
+      document_type VARCHAR(80) NOT NULL DEFAULT 'profile_photo',
+      uploaded_by_user_id VARCHAR(255) NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY gold_shop_documents_shop_index (shop_id, created_at),
+      CONSTRAINT gold_shop_documents_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS gold_shop_activity (
+      id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      shop_id BIGINT UNSIGNED NOT NULL,
+      action VARCHAR(80) NOT NULL,
+      actor_user_id VARCHAR(255) NULL,
+      actor_name VARCHAR(150) NOT NULL DEFAULT 'Super Admin',
+      details JSON NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      KEY gold_shop_activity_shop_index (shop_id, created_at),
+      CONSTRAINT gold_shop_activity_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
 }
 
 async function initializeDriversTable(pool) {

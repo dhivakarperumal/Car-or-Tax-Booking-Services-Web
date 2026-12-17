@@ -58,7 +58,7 @@ export default function SubscriptionRevenueSection({
             <div className="relative mt-4">
               <div className="flex justify-between text-[11px] font-semibold text-slate-500 mb-1">
                 <span>Revenue Share</span>
-                <span className="text-[#07564B] font-bold">{plan.percentageShare}%</span>
+                <span className="text-[#1AA728] font-bold">{plan.percentageShare}%</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
                 <div
@@ -112,7 +112,7 @@ export default function SubscriptionRevenueSection({
         <div className="overflow-x-auto bg-slate-50/50 px-3 pb-2 sm:px-4">
           <table className="w-full border-separate border-spacing-0 text-left text-xs">
             <thead>
-              <tr className="bg-gradient-to-r from-[#064E3B] via-[#08796B] to-[#0D776D] text-[10px] font-extrabold uppercase tracking-[0.08em] text-white">
+              <tr className="bg-gradient-to-r from-[#071210] via-[#102925] to-[#1AA728] text-[10px] font-extrabold uppercase tracking-[0.08em] text-white">
                 <th className="rounded-tl-xl py-3 px-4">Plan Name</th>
                 <th className="py-3 px-4 text-right">Subscription Amount</th>
                 <th className="py-3 px-4 text-center">Number of Subscribers</th>
@@ -152,7 +152,7 @@ export default function SubscriptionRevenueSection({
                     {formatCurrency(plan.totalRevenue)}
                   </td>
                   <td className="py-4 px-4 text-right">
-                    <span className="font-bold text-[#07564B] bg-emerald-50 px-2 py-1 rounded-md border border-emerald-200">
+                    <span className="font-bold text-[#102925] bg-emerald-50 px-2 py-1 rounded-md border border-emerald-200">
                       {plan.percentageShare}%
                     </span>
                   </td>

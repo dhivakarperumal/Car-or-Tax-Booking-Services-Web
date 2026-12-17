@@ -75,6 +75,7 @@ export default function AllSubscriptionPlan() {
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [modal, setModal] = useState(null);
   const [selected, setSelected] = useState(null);
   const [submitting, setSubmitting] = useState(false);
@@ -82,13 +83,16 @@ export default function AllSubscriptionPlan() {
 
   const loadPlans = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const { data } = await api.get("/super-admin/subscription-plans", { params: { page, pageSize: PAGE_SIZE, search, status } });
       setPlans(data.plans || []);
       setSummary(data.summary || {});
       setPagination(data.pagination || { page: 1, totalPages: 1, total: 0 });
     } catch (error) {
-      toast.error(error.response?.data?.message || "Could not load subscription plans.");
+      const message = error.response?.data?.message || "Could not load subscription plans.";
+      setLoadError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -182,11 +186,11 @@ export default function AllSubscriptionPlan() {
           ...(selected.duration_days ? [[`Custom term (${selected.duration_days} days)`, formatAmount(selected.days_price)]] : []),
           ...(Number(selected.free_trial_days) > 0 ? [["Free Trial", `${selected.free_trial_days} days`]] : [])
         ]),
-    ["Branches", selected.max_branches ?? "Unlimited"],
-    ["Staff", selected.max_staff ?? "Unlimited"],
+    ["Hubs / Branches", selected.max_branches ?? "Unlimited"],
+    ["Drivers / Staff", selected.max_staff ?? "Unlimited"],
     ["Users", selected.max_users ?? "Unlimited"],
-    ["Products", selected.max_products ?? "Unlimited"],
-    ["Monthly Invoices", selected.max_monthly_invoices ?? "Unlimited"],
+    ["Fleet Vehicles", selected.max_products ?? "Unlimited"],
+    ["Monthly Bookings", selected.max_monthly_invoices ?? "Unlimited"],
     ["Grace Period", `${selected.grace_period_days || 0} days`],
     ["Status", selected.status],
     ["Created", formatDate(selected.created_at)]
@@ -194,38 +198,38 @@ export default function AllSubscriptionPlan() {
 
   return (
     <main className="space-y-5 pb-6">
-      <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#063B35] via-[#075F54] to-[#0D776D] p-5 text-white shadow-[0_18px_38px_rgba(4,78,67,0.2)] sm:p-6">
+      <section className="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-[#071210] via-[#102925] to-[#17463a] p-5 text-white shadow-[0_18px_38px_rgba(7,18,16,0.22)] sm:p-6">
         <div aria-hidden="true" className="absolute -right-12 -top-24 h-64 w-64 rounded-full border border-white/10 bg-white/5" />
-        <div aria-hidden="true" className="absolute -right-2 -top-14 h-44 w-44 rounded-full border border-amber-200/20 bg-amber-300/10 blur-sm" />
+        <div aria-hidden="true" className="absolute -right-2 -top-14 h-44 w-44 rounded-full border border-[#2ADB79]/25 bg-[#1AA728]/15 blur-sm" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
-            <span className="mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-amber-200 shadow-inner">
+            <span className="mt-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#2ADB79]/30 bg-[#1AA728]/20 text-[#2ADB79] shadow-inner">
               <Layers3 size={23} />
             </span>
             <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-amber-200">Super Admin · Control Center</p>
+              <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#2ADB79]">Super Admin · Fleet Plans</p>
               <h2 className="mt-1 text-xl font-black tracking-tight sm:text-2xl">Subscription plan portfolio</h2>
-              <p className="mt-1 max-w-2xl text-xs leading-5 text-emerald-50/80 sm:text-sm">Manage pricing, plan availability, and shop subscriptions from one place.</p>
+              <p className="mt-1 max-w-2xl text-xs leading-5 text-emerald-50/80 sm:text-sm">Manage fleet pricing, plan availability, and agency subscriptions from one place.</p>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-3 sm:justify-end">
             <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-[11px] font-bold text-white/90 backdrop-blur">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-300" />
+              <span className="h-2 w-2 animate-pulse rounded-full bg-[#2ADB79]" />
               Plan operations
             </span>
-            <button type="button" onClick={openCreate} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-400 px-4 py-2.5 text-sm font-extrabold text-emerald-950 shadow-lg shadow-black/15 transition hover:-translate-y-0.5 hover:from-amber-200 hover:to-yellow-300 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200/40">
+            <button type="button" onClick={openCreate} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#1AA728] to-[#2ADB79] px-4 py-2.5 text-sm font-extrabold text-[#071210] shadow-lg shadow-black/20 transition hover:-translate-y-0.5 hover:brightness-105 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2ADB79]/40">
               <Plus size={17} /> Create Plan
             </button>
           </div>
         </div>
       </section>
 
-      <section aria-label="Subscription plan summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {!loadError && <section aria-label="Subscription plan summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Plans" value={summary.total_plans} icon={Layers3} note="All configured plans" loading={loading} theme="forest" />
-        <StatCard label="Active Plans" value={summary.active_plans} icon={Layers3} note="Available for shops" loading={loading} theme="blue" />
+        <StatCard label="Active Plans" value={summary.active_plans} icon={Layers3} note="Available for agencies" loading={loading} theme="blue" />
         <StatCard label="Inactive Plans" value={summary.inactive_plans} icon={Layers3} note="Not currently available" loading={loading} theme="rust" />
-        <StatCard label="Shops Using Plans" value={summary.total_shops_using} icon={Layers3} note="With active subscriptions" loading={loading} theme="gold" />
-      </section>
+        <StatCard label="Agencies Using Plans" value={summary.total_shops_using} icon={Layers3} note="With active subscriptions" loading={loading} theme="gold" />
+      </section>}
 
       <section aria-label="Plan search and filters" className="rounded-2xl border border-slate-200/80 bg-white p-3 shadow-[0_8px_24px_rgba(15,23,42,0.06)] sm:p-4">
         <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
@@ -276,7 +280,13 @@ export default function AllSubscriptionPlan() {
             {Number(pagination.total || 0).toLocaleString("en-IN")} plans
           </span>
         </header>
-        {loading ? (
+        {loadError ? (
+          <div className="flex min-h-64 flex-col items-center justify-center px-5 py-12 text-center">
+            <h3 className="text-sm font-extrabold text-rose-800">Could not load subscription plans</h3>
+            <p role="alert" className="mt-2 max-w-lg text-xs leading-5 text-slate-600">{loadError}</p>
+            <button type="button" onClick={() => void loadPlans()} className="mt-4 rounded-xl bg-emerald-800 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-700">Try again</button>
+          </div>
+        ) : loading ? (
           <div className="space-y-3 p-5" aria-label="Loading subscription plans" role="status">
             {[1, 2, 3, 4].map((row) => <div key={row} className="h-14 animate-pulse rounded-xl bg-gradient-to-r from-slate-100 via-slate-50 to-slate-100" />)}
           </div>
@@ -284,7 +294,7 @@ export default function AllSubscriptionPlan() {
           <div className="flex min-h-64 flex-col items-center justify-center px-5 py-12 text-center">
             <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-800 ring-1 ring-inset ring-emerald-100"><Layers3 size={25} /></span>
             <h3 className="mt-4 text-sm font-extrabold text-slate-800">{search || status !== "all" ? "No plans match these filters" : "No subscription plans yet"}</h3>
-            <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">{search || status !== "all" ? "Try changing the search or status filter to find the plan you’re looking for." : "Create the first plan to start managing shop subscriptions."}</p>
+            <p className="mt-1 max-w-sm text-xs leading-5 text-slate-500">{search || status !== "all" ? "Try changing the search or status filter to find the plan you’re looking for." : "Create the first plan to start managing agency subscriptions."}</p>
             {search || status !== "all" ? (
               <button type="button" onClick={() => { setPage(1); setSearch(""); setStatus("all"); }} className="mt-4 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:border-emerald-200 hover:text-emerald-800">Clear filters</button>
             ) : (
@@ -297,7 +307,7 @@ export default function AllSubscriptionPlan() {
               <article key={plan.id} className="group relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br from-white via-white to-emerald-50/40 p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="inline-flex max-w-full truncate rounded-md bg-amber-50 px-2 py-1 font-mono text-[10px] font-black tracking-wide text-amber-800">{plan.plan_code}</p>
+                    <p className="inline-flex max-w-full truncate rounded-md bg-emerald-50 px-2 py-1 font-mono text-[10px] font-black tracking-wide text-emerald-800">{plan.plan_code}</p>
                     <h3 className="mt-2 truncate font-bold text-slate-900">{plan.plan_name}</h3>
                     <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wide ${plan.plan_type === "lifetime" ? "bg-violet-50 text-violet-800" : plan.plan_type === "trial" ? "bg-amber-50 text-amber-800" : "bg-emerald-50 text-emerald-800"}`}>
                       {plan.plan_type === "lifetime" ? "Lifetime" : plan.plan_type === "trial" ? "Trial Plan" : "Live Plan"}
@@ -312,7 +322,7 @@ export default function AllSubscriptionPlan() {
                 <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-xl border border-slate-100 bg-white/80 p-3"><dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{plan.plan_type === "lifetime" ? "One-time payment" : plan.plan_type === "trial" ? `${plan.trial_days || 0}-day trial amount` : "Monthly price"}</dt><dd className="mt-1 font-extrabold text-slate-800">{formatAmount(plan.plan_type === "lifetime" ? plan.lifetime_price : plan.plan_type === "trial" ? plan.trial_amount : plan.monthly_price)}</dd></div>
                   {plan.plan_type === "live" && plan.duration_days && <div className="rounded-xl border border-slate-100 bg-white/80 p-3"><dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">{plan.duration_days}-day term</dt><dd className="mt-1 font-extrabold text-slate-800">{formatAmount(plan.days_price)}</dd></div>}
-                  <div className="rounded-xl border border-slate-100 bg-white/80 p-3"><dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Active shops</dt><dd className="mt-1 font-extrabold text-emerald-800">{Number(plan.active_subscriptions || 0).toLocaleString("en-IN")}</dd></div>
+                  <div className="rounded-xl border border-slate-100 bg-white/80 p-3"><dt className="text-[10px] font-bold uppercase tracking-wide text-slate-400">Active agencies</dt><dd className="mt-1 font-extrabold text-emerald-800">{Number(plan.active_subscriptions || 0).toLocaleString("en-IN")}</dd></div>
                 </dl>
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                   <span className="text-[10px] font-semibold text-slate-500">Plan actions</span>
@@ -330,7 +340,7 @@ export default function AllSubscriptionPlan() {
         ) : (
           <div className="overflow-x-auto">
             <table aria-label="Subscription plans" className="w-full min-w-[1160px] table-auto overflow-hidden rounded-t-2xl text-left text-sm">
-              <thead className="bg-gradient-to-r from-[#063B35] via-[#08796B] to-[#0D776D] text-[10px] font-extrabold uppercase tracking-[0.1em] text-white">
+              <thead className="bg-gradient-to-r from-[#071210] via-[#102925] to-[#1AA728] text-[10px] font-extrabold uppercase tracking-[0.1em] text-white">
                 <tr>
                   <th className="whitespace-nowrap rounded-tl-2xl px-4 py-4">S No</th>
                   <th className="whitespace-nowrap px-4 py-4">Plan ID</th>
@@ -338,7 +348,7 @@ export default function AllSubscriptionPlan() {
                   <th className="whitespace-nowrap px-4 py-4">Type</th>
                   <th className="whitespace-nowrap px-4 py-4">Plan Code</th>
                   <th className="whitespace-nowrap px-4 py-4">Price</th>
-                  <th className="whitespace-nowrap px-4 py-4">Active Shops</th>
+                  <th className="whitespace-nowrap px-4 py-4">Active Agencies</th>
                   <th className="px-4 py-4">Status</th>
                   <th className="whitespace-nowrap px-4 py-4">Created</th>
                   <th className="whitespace-nowrap rounded-tr-2xl px-4 py-4 text-right">Actions</th>
@@ -402,7 +412,7 @@ export default function AllSubscriptionPlan() {
       {modal === "view" && selected && (
         <div className="fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6">
           <section role="dialog" aria-modal="true" aria-label="Plan details" className="my-auto w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <header className="flex items-center justify-between border-b border-slate-100 bg-[#153B35] px-5 py-4 text-white"><h2 className="text-lg font-bold">{selected.plan_name}</h2><button type="button" onClick={() => setModal(null)} className="rounded-full p-2 hover:bg-white/10"><X size={18} /></button></header>
+            <header className="flex items-center justify-between border-b border-slate-100 bg-[#071210] px-5 py-4 text-white"><h2 className="text-lg font-bold">{selected.plan_name}</h2><button type="button" onClick={() => setModal(null)} className="rounded-full p-2 hover:bg-white/10"><X size={18} /></button></header>
             <div className="max-h-[75vh] overflow-y-auto p-5">
               <dl className="grid gap-3 sm:grid-cols-2">
                 {selectedPlanDetails.map(([label, value]) => (

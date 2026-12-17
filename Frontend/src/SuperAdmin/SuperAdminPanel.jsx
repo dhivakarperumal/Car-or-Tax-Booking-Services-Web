@@ -27,7 +27,7 @@ const SuperAdminLayout = () => {
     }, []);
 
     return (
-        <div className="admin-root flex h-screen min-h-0 overflow-hidden bg-[#F8F9FC] text-slate-900">
+        <div className="admin-root flex h-screen min-h-0 overflow-hidden bg-[#FAFCFE] text-slate-900">
 
             {/* Sidebar */}
             <Sidebar
@@ -57,7 +57,7 @@ const SuperAdminLayout = () => {
 
                 {/* Footer */}
                 <footer className="glass-footer shrink-0 border-t border-slate-200 bg-white px-4 py-4 text-center text-xs font-medium text-slate-500">
-                    © {new Date().getFullYear()} Q-Techx Solutions. All rights reserved.
+                    © {new Date().getFullYear()} DriveNow Car &amp; Taxi Booking. All rights reserved.
                 </footer>
 
             </div>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
     ArrowLeft,
-    Box,
+    CarFront,
     ClipboardList,
     Clock3,
     CreditCard,
@@ -10,7 +10,6 @@ import {
     FileText,
     History,
     ReceiptText,
-    Store,
     UserRound,
     UsersRound,
     WalletCards,
@@ -162,7 +161,7 @@ function ShopDataState({ loading, error, shop, onRetry, children }) {
         return (
             <div role="status" className="flex min-h-48 items-center justify-center text-sm font-medium text-slate-500">
                 <span className="mr-2 h-5 w-5 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-700" />
-                Loading shop details…
+                Loading agency details…
             </div>
         );
     }
@@ -176,7 +175,7 @@ function ShopDataState({ loading, error, shop, onRetry, children }) {
             </div>
         );
     }
-    if (!shop) return <EmptyState>No shop is linked to this account.</EmptyState>;
+    if (!shop) return <EmptyState>No fleet agency is linked to this account.</EmptyState>;
     return children;
 }
 
@@ -310,18 +309,18 @@ export default function Usermanagementdetails() {
                 </div>
             ) : user ? (
                 <>
-                    <header className="overflow-hidden rounded-[28px] bg-gradient-to-br from-[#063E38] via-[#00695C] to-[#008577] p-6 text-white shadow-lg sm:p-8">
+                    <header className="overflow-hidden rounded-[28px] bg-gradient-to-br from-[#071210] via-[#102925] to-[#17463a] p-6 text-white shadow-lg sm:p-8">
                         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
                             <div className="flex min-w-0 items-center gap-4">
                                 {user.profile_image ? (
                                     <img src={user.profile_image} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-2 ring-white/30" />
                                 ) : (
-                                    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-amber-200 text-xl font-black text-emerald-950">
+                                    <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#2ADB79] text-xl font-black text-[#071210]">
                                         {initials}
                                     </span>
                                 )}
                                 <div className="min-w-0">
-                                    <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-100">Account profile</p>
+                                    <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#2ADB79]">Operator profile</p>
                                     <h1 className="mt-1 break-words text-2xl font-black sm:text-3xl">{user.name || user.username}</h1>
                                     <p className="mt-1 text-sm text-white/70">User ID #{user.id} · {user.username}</p>
                                 </div>
@@ -334,7 +333,7 @@ export default function Usermanagementdetails() {
                                     onClick={() => navigate("/superadmin/users")}
                                     className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white transition hover:bg-white/20"
                                 >
-                                    <ArrowLeft size={15} /> Back to users
+                                    <ArrowLeft size={15} /> Back to operators
                                 </button>
                             </div>
                         </div>
@@ -342,16 +341,16 @@ export default function Usermanagementdetails() {
 
                     <div className="grid items-start gap-5 lg:grid-cols-[240px_minmax(0,1fr)]">
                         <nav aria-label="User details sections" className="rounded-3xl border border-slate-200 bg-white p-3 shadow-sm lg:sticky lg:top-4">
-                            <p className="px-3 pb-3 pt-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-700">User information</p>
+                            <p className="px-3 pb-3 pt-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#1AA728]">Operator information</p>
                             <div role="tablist" aria-label="User detail sections" className="flex gap-1.5 overflow-x-auto border-t border-slate-100 pt-2 lg:flex-col">
                                 {[
                                     { id: "account", label: "Account details", icon: UserRound },
-                                    { id: "shop-overview", label: "Shop overview", icon: Store },
+                                    { id: "shop-overview", label: "Agency overview", icon: CarFront },
                                     { id: "subscriptions", label: "Subscriptions", icon: CreditCard },
                                     { id: "payments", label: "Payments", icon: Wallet },
                                     { id: "documents", label: "Documents", icon: FileText },
                                     { id: "activity", label: "Activity history", icon: History },
-                                    { id: "counts", label: "Business counts", icon: ClipboardList },
+                                    { id: "counts", label: "Fleet & booking counts", icon: ClipboardList },
                                 ].map(({ id: tabId, label, icon: Icon }) => (
                                     <button
                                         key={tabId}
@@ -361,9 +360,9 @@ export default function Usermanagementdetails() {
                                         aria-selected={activeTab === tabId}
                                         aria-controls={`user-details-panel-${tabId}`}
                                         onClick={() => setActiveTab(tabId)}
-                                        className={`inline-flex min-w-max items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold transition lg:w-full ${activeTab === tabId ? "bg-[#063E38] text-white shadow-md" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
+                                        className={`inline-flex min-w-max items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold transition lg:w-full ${activeTab === tabId ? "bg-[#071210] text-white shadow-md" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
                                     >
-                                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${activeTab === tabId ? "bg-white/10 text-amber-200" : "bg-slate-100 text-slate-500"}`}>
+                                        <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${activeTab === tabId ? "bg-white/10 text-[#2ADB79]" : "bg-slate-100 text-slate-500"}`}>
                                             <Icon size={16} />
                                         </span>
                                         <span>{label}</span>
@@ -398,7 +397,7 @@ export default function Usermanagementdetails() {
                                         <DetailCard label="Phone number" value={user.phone} />
                                         <DetailCard label="Role" value={user.role} />
                                         <DetailCard label="Account status" value={<StatusBadge status={user.status} />} />
-                                        <DetailCard label="Gold shop ID" value={user.gold_shop_id} />
+                                        <DetailCard label="Fleet agency ID" value={user.gold_shop_id} />
                                         <DetailCard label="Address" value={user.address} wide />
                                         <DetailCard label="Created" value={formatDate(user.created_at)} />
                                         <DetailCard label="Last updated" value={formatDate(user.updated_at)} />
@@ -413,24 +412,24 @@ export default function Usermanagementdetails() {
                                 >
                                     {shop && (
                                         <>
-                                            <SectionHeading icon={Store} title="Shop overview" description="Shop identity, owner, contact, and location details." />
+                                            <SectionHeading icon={CarFront} title="Agency overview" description="Agency identity, operator, contact, and location details." />
                                             <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                                <DetailCard label="Shop name" value={shop.shop_name} />
-                                                <DetailCard label="Shop code" value={shop.shop_code} />
-                                                <DetailCard label="Shop UUID" value={shop.shop_uuid} />
-                                                <DetailCard label="Owner name" value={shop.owner_name} />
+                                                <DetailCard label="Agency name" value={shop.shop_name} />
+                                                <DetailCard label="Agency code" value={shop.shop_code} />
+                                                <DetailCard label="Agency UUID" value={shop.shop_uuid} />
+                                                <DetailCard label="Operator name" value={shop.owner_name} />
                                                 <DetailCard label="Mobile" value={shop.mobile} />
-                                                <DetailCard label="Shop email" value={shop.email} />
-                                                <DetailCard label="Owner account email" value={shop.owner_email} />
-                                                <DetailCard label="Owner login username" value={shop.owner_username} />
+                                                <DetailCard label="Agency email" value={shop.email} />
+                                                <DetailCard label="Operator account email" value={shop.owner_email} />
+                                                <DetailCard label="Operator login username" value={shop.owner_username} />
                                                 <DetailCard label="GST number" value={shop.gst_number} />
                                                 <DetailCard label="City / District / State" value={[shop.city, shop.district, shop.state].filter(Boolean).join(", ")} />
                                                 <DetailCard label="Pincode" value={shop.pincode} />
                                                 <DetailCard label="Address" value={shop.address} wide />
                                                 <DetailCard label="Approval status" value={<StatusBadge status={shop.approval_status || (shop.approved_at ? "approved" : "pending")} />} />
                                                 <DetailCard label="Operational status" value={<StatusBadge status={shop.status} />} />
-                                                <DetailCard label="Maximum branches" value={shop.max_branches} />
-                                                <DetailCard label="Maximum staff" value={shop.max_staff} />
+                                                <DetailCard label="Maximum hubs / branches" value={shop.max_branches} />
+                                                <DetailCard label="Maximum drivers / staff" value={shop.max_staff} />
                                                 <DetailCard label="Created by" value={shop.created_by_name} />
                                                 <DetailCard label="Updated by" value={shop.updated_by_name} />
                                                 <DetailCard label="Created at" value={formatDate(shop.created_at)} />
@@ -470,7 +469,7 @@ export default function Usermanagementdetails() {
                                                         </tbody>
                                                     </table>
                                                 </div>
-                                            ) : <EmptyState>No subscription history is recorded for this shop.</EmptyState>}
+                                            ) : <EmptyState>No subscription history is recorded for this agency.</EmptyState>}
                                         </div>
                                     )}
                                 </ShopDataState>
@@ -508,7 +507,7 @@ export default function Usermanagementdetails() {
                                                         </tbody>
                                                     </table>
                                                 </div>
-                                            ) : <EmptyState>No payments are recorded for this shop.</EmptyState>}
+                                            ) : <EmptyState>No payments are recorded for this agency.</EmptyState>}
                                         </div>
                                     )}
                                 </ShopDataState>
@@ -521,13 +520,13 @@ export default function Usermanagementdetails() {
                                 >
                                     {shop && (
                                         <div className="space-y-5">
-                                            <SectionHeading icon={FileText} title="Documents" description="Private files uploaded for this shop." />
+                                            <SectionHeading icon={FileText} title="Documents" description="Private files uploaded for this agency." />
                                             {shop.documents?.length ? (
                                                 <ul className="space-y-3">
                                                     {shop.documents.map((document) => (
                                                         <li key={document.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
                                                             <div className="flex min-w-0 items-center gap-3">
-                                                                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><FileText size={19} /></span>
+                                                                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#1AA728]"><FileText size={19} /></span>
                                                                 <div className="min-w-0">
                                                                     <p className="truncate text-sm font-semibold text-slate-800">{document.original_name}</p>
                                                                     <p className="mt-1 text-xs capitalize text-slate-500">
@@ -535,13 +534,13 @@ export default function Usermanagementdetails() {
                                                                     </p>
                                                                 </div>
                                                             </div>
-                                                            <button type="button" onClick={() => downloadShopDocument(document)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-amber-300 hover:bg-amber-50">
+                                                            <button type="button" onClick={() => downloadShopDocument(document)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50">
                                                                 <Download size={14} /> Download
                                                             </button>
                                                         </li>
                                                     ))}
                                                 </ul>
-                                            ) : <EmptyState>No documents have been uploaded for this shop.</EmptyState>}
+                                            ) : <EmptyState>No documents have been uploaded for this agency.</EmptyState>}
                                         </div>
                                     )}
                                 </ShopDataState>
@@ -554,12 +553,12 @@ export default function Usermanagementdetails() {
                                 >
                                     {shop && (
                                         <div className="space-y-5">
-                                            <SectionHeading icon={History} title="Activity history" description="Recent changes and actions for this shop." />
+                                            <SectionHeading icon={History} title="Activity history" description="Recent changes and actions for this agency." />
                                             {shop.activity?.length ? (
                                                 <ol className="relative space-y-3 before:absolute before:bottom-5 before:left-[19px] before:top-5 before:w-px before:bg-slate-200">
                                                     {shop.activity.map((event) => (
                                                         <li key={event.id} className="relative flex flex-wrap items-start justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 pl-14">
-                                                            <span className="absolute left-2.5 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border-4 border-white bg-amber-100 text-amber-800"><Clock3 size={15} /></span>
+                                                            <span className="absolute left-2.5 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border-4 border-white bg-emerald-100 text-emerald-800"><Clock3 size={15} /></span>
                                                             <div className="min-w-0">
                                                                 <p className="font-semibold capitalize text-slate-800">{event.action.replaceAll(".", " ")}</p>
                                                                 <p className="mt-1 text-xs text-slate-500">{event.actor_name || "System"}</p>
@@ -569,7 +568,7 @@ export default function Usermanagementdetails() {
                                                         </li>
                                                     ))}
                                                 </ol>
-                                            ) : <EmptyState>No activity has been recorded for this shop.</EmptyState>}
+                                            ) : <EmptyState>No activity has been recorded for this agency.</EmptyState>}
                                         </div>
                                     )}
                                 </ShopDataState>
@@ -580,16 +579,16 @@ export default function Usermanagementdetails() {
                                             <ClipboardList size={20} />
                                         </span>
                                         <div>
-                                            <h2 className="text-lg font-bold text-slate-900">Business counts</h2>
-                                            <p className="mt-1 text-sm text-slate-500">Records associated with this user account.</p>
+                                            <h2 className="text-lg font-bold text-slate-900">Fleet &amp; booking counts</h2>
+                                            <p className="mt-1 text-sm text-slate-500">Mobility records associated with this operator account.</p>
                                         </div>
                                     </div>
                                     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                                        <CountCard label="Loans" count={user.usage_counts?.loans} icon={WalletCards} />
-                                        <CountCard label="Billings" count={user.usage_counts?.billings} icon={ReceiptText} />
-                                        <CountCard label="Tack orders" count={user.usage_counts?.tack_orders} icon={ClipboardList} />
-                                        <CountCard label="Customers" count={user.usage_counts?.customers} icon={UsersRound} />
-                                        <CountCard label="Products" count={user.usage_counts?.products} icon={Box} />
+                                        <CountCard label="Bookings" count={user.usage_counts?.loans} icon={WalletCards} />
+                                        <CountCard label="Invoices & Billing" count={user.usage_counts?.billings} icon={ReceiptText} />
+                                        <CountCard label="Scheduled Rides" count={user.usage_counts?.tack_orders} icon={ClipboardList} />
+                                        <CountCard label="Riders & Customers" count={user.usage_counts?.customers} icon={UsersRound} />
+                                        <CountCard label="Fleet Vehicles" count={user.usage_counts?.products} icon={CarFront} />
                                     </div>
                                 </>
                             )}

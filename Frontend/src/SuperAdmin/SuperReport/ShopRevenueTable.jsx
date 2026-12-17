@@ -1,5 +1,5 @@
 import CustomSelect from "../../Components/CustomSelect.jsx";
-import { Eye, Filter, Store, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Clock, CalendarDays } from "lucide-react";
+import { Eye, Filter, CarFront, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, Clock, CalendarDays } from "lucide-react";
 import { formatCurrency } from "../../utils/currency";
 
 export default function ShopRevenueTable({
@@ -51,14 +51,14 @@ export default function ShopRevenueTable({
       {/* Table Header with Search & Filter */}
       <div className="flex flex-col gap-4 border-b border-slate-100 bg-gradient-to-r from-white via-white to-emerald-50/70 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-700 to-teal-500 text-white shadow-md shadow-emerald-900/15">
-            <Store className="h-5 w-5" strokeWidth={2.25} />
+          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-md shadow-emerald-900/15">
+            <CarFront className="h-5 w-5" strokeWidth={2.25} />
           </span>
           <div>
-            <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-emerald-700">Collections overview</p>
-            <h3 className="mt-0.5 text-base font-black tracking-tight text-slate-900">Shop-wise Revenue</h3>
+            <p className="text-[9px] font-extrabold uppercase tracking-[0.16em] text-[#1AA728]">Collections overview</p>
+            <h3 className="mt-0.5 text-base font-black tracking-tight text-slate-900">Agency-wise Revenue</h3>
             <p className="mt-1 text-xs text-slate-500">
-              Revenue, billing obligations, and collections by registered Gold Shop
+              Revenue, billing obligations, and collections by registered Fleet Agency
             </p>
           </div>
         </div>
@@ -66,7 +66,7 @@ export default function ShopRevenueTable({
         <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-100 bg-white px-3 py-2 text-[11px] font-bold text-slate-600 shadow-sm">
             <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_3px_rgba(16,185,129,0.12)]" />
-            {pagination.total ?? shops.length} shops
+            {pagination.total ?? shops.length} agencies
           </span>
           {/* Status Filter */}
           <div className="relative flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
@@ -76,7 +76,7 @@ export default function ShopRevenueTable({
             <CustomSelect
               value={status}
               onChange={(e) => onStatusChange(e.target.value)}
-              aria-label="Filter shops by payment status"
+              aria-label="Filter agencies by payment status"
               className="border-0 bg-transparent py-2.5 pl-1 pr-3 text-xs font-bold text-slate-700 focus:outline-none focus:ring-0"
             >
               <option value="all">All Payment Statuses</option>
@@ -92,10 +92,10 @@ export default function ShopRevenueTable({
       <div className="overflow-x-auto bg-slate-50/50 px-3 pb-2 sm:px-4">
         <table className="w-full border-separate border-spacing-0 text-left text-xs">
           <thead>
-            <tr className="bg-gradient-to-r from-[#064E3B] via-[#08796B] to-[#0D776D] text-[10px] font-extrabold uppercase tracking-[0.08em] text-white">
+            <tr className="bg-gradient-to-r from-[#071210] via-[#102925] to-[#1AA728] text-[10px] font-extrabold uppercase tracking-[0.08em] text-white">
               <th className="rounded-tl-xl py-3 px-4 w-12 text-center">S.No</th>
-              <th className="py-3 px-4">Shop Name</th>
-              <th className="py-3 px-4">Shop ID</th>
+              <th className="py-3 px-4">Agency Name</th>
+              <th className="py-3 px-4">Agency ID</th>
               <th className="py-3 px-4">Subscription Plan</th>
               <th className="py-3 px-4 text-right">Total Amount</th>
               <th className="py-3 px-4 text-right">Paid Amount</th>
@@ -117,8 +117,8 @@ export default function ShopRevenueTable({
             ) : shops.length === 0 ? (
               <tr>
                 <td colSpan={10} className="py-12 text-center text-slate-400">
-                  <Store className="h-10 w-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
-                  <p className="text-sm font-semibold text-slate-600">No Gold Shops found</p>
+                  <CarFront className="h-10 w-10 mx-auto mb-2 text-slate-300 stroke-[1.5]" />
+                  <p className="text-sm font-semibold text-slate-600">No Fleet Agencies found</p>
                   <p className="text-xs text-slate-400 mt-1">Try modifying your search or status filter</p>
                 </td>
               </tr>
@@ -129,7 +129,7 @@ export default function ShopRevenueTable({
                 const collectedPercent = totalAmount > 0
                   ? Math.min(100, Math.max(0, (paidAmount / totalAmount) * 100))
                   : 0;
-                const shopInitials = (shop.shopName || "Gold Shop")
+                const shopInitials = (shop.shopName || "Agency")
                   .trim()
                   .split(/\s+/)
                   .slice(0, 2)
@@ -146,13 +146,13 @@ export default function ShopRevenueTable({
                     </td>
                     <td className="py-4 px-4">
                       <div className="flex min-w-[170px] items-center gap-2.5">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-gradient-to-br from-amber-50 to-orange-100 text-[11px] font-black text-amber-800 shadow-sm">
-                          {shopInitials || "GS"}
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-teal-100 text-[11px] font-black text-emerald-800 shadow-sm">
+                          {shopInitials || "FA"}
                         </span>
                         <div>
                           <div className="font-extrabold text-slate-900">{shop.shopName}</div>
                           <div className="mt-0.5 text-[10px] font-medium text-slate-500">
-                            {shop.ownerName || "Shop owner"}{shop.city ? ` · ${shop.city}` : ""}
+                            {shop.ownerName || "Fleet operator"}{shop.city ? ` · ${shop.city}` : ""}
                           </div>
                         </div>
                       </div>
@@ -208,7 +208,7 @@ export default function ShopRevenueTable({
                         type="button"
                         onClick={() => onSelectShop && onSelectShop(shop)}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-800 hover:text-white active:scale-95"
-                        title="View Detailed Shop Revenue Breakdown"
+                        title="View Detailed Agency Revenue Breakdown"
                       >
                         <Eye className="h-3.5 w-3.5" />
                         <span>Details</span>
@@ -226,7 +226,7 @@ export default function ShopRevenueTable({
       {pagination && pagination.totalPages > 1 && (
         <div className="flex flex-col gap-3 border-t border-slate-100 bg-white p-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <span className="font-medium">
-            Showing page {pagination.page || 1} of {pagination.totalPages || 1} ({pagination.total || 0} shops)
+            Showing page {pagination.page || 1} of {pagination.totalPages || 1} ({pagination.total || 0} agencies)
           </span>
           <div className="flex items-center gap-2">
             <button

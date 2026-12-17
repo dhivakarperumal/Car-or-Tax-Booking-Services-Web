@@ -60,6 +60,17 @@ const Users = React.lazy(() => import("./Admin/Customers/Users.jsx"));
 // Lazy Load Super Admin Components
 const SuperAdminPanel = React.lazy(() => import("./SuperAdmin/SuperAdminPanel.jsx"));
 const SuperDashboard = React.lazy(() => import("./SuperAdmin/SuperDashboard.jsx"));
+const AllSubscriptionPlan = React.lazy(() => import("./SuperAdmin/SubscriptionPlans/AllSubscriptionPlan.jsx"));
+const AllGoldsShop = React.lazy(() => import("./SuperAdmin/GoldShopmanegement/AllGoldsShop.jsx"));
+const GoldShopDetails = React.lazy(() => import("./SuperAdmin/GoldShopmanegement/GoldShopDetails.jsx"));
+const SuperPayments = React.lazy(() => import("./SuperAdmin/Paymentmanegement/Payment.jsx"));
+const TrialPayments = React.lazy(() => import("./SuperAdmin/Paymentmanegement/TrailPayment.jsx"));
+const ExpiredPayments = React.lazy(() => import("./SuperAdmin/Paymentmanegement/Expriedpayment.jsx"));
+const TodayExpiredPayments = React.lazy(() => import("./SuperAdmin/Paymentmanegement/TodayExperied.jsx"));
+const SuperRevenueReports = React.lazy(() => import("./SuperAdmin/SuperReport/RevenueReports.jsx"));
+const SuperUsersManagement = React.lazy(() => import("./SuperAdmin/Usermanagements/UsersManagements.jsx"));
+const SuperUserDetails = React.lazy(() => import("./SuperAdmin/Usermanagements/Usermanagementdetails.jsx"));
+const SuperProfile = React.lazy(() => import("./SuperAdmin/SuperSettings/SuperProfile.jsx"));
 
 const ErrorPage = React.lazy(() => import("./Admin/Pages/ErrorPage.jsx"));
 
@@ -151,6 +162,21 @@ const router = createHashRouter([
     errorElement: <ErrorPage />,
     children: [
       { index: true, element: <SuperDashboard /> },
+      { path: "subscription-plans", element: <AllSubscriptionPlan /> },
+      { path: "agencies", element: <AllGoldsShop /> },
+      { path: "agencies/:id", element: <GoldShopDetails /> },
+      { path: "goldshop", element: <AllGoldsShop /> },
+      { path: "goldshop/:id", element: <GoldShopDetails /> },
+      { path: "payments", element: <SuperPayments /> },
+      { path: "payments/trial-agencies", element: <TrialPayments /> },
+      { path: "payments/trial-shops", element: <TrialPayments /> },
+      { path: "payments/expired-agencies", element: <ExpiredPayments /> },
+      { path: "payments/expired-shops", element: <ExpiredPayments /> },
+      { path: "payments/today-expired", element: <TodayExpiredPayments /> },
+      { path: "revenue-reports", element: <SuperRevenueReports /> },
+      { path: "users", element: <SuperUsersManagement /> },
+      { path: "users/:id", element: <SuperUserDetails /> },
+      { path: "profile", element: <SuperProfile /> },
     ],
   },
 ]);

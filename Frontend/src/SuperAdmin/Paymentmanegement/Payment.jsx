@@ -17,7 +17,7 @@ import {
   ArrowUpDown,
   Calendar,
   CreditCard,
-  Building,
+  CarFront,
   User,
   Phone,
   Mail,
@@ -157,10 +157,10 @@ function PaymentDetailField({ label, value, mono = false, accent = false, classN
 
 export default function PaymentManagement({ shopType = "all" }) {
   const shopTypeLabel = {
-    all: "All Shops",
-    trial: "Trial Shops",
-    expired: "Expired Shops",
-    "today-expired": "Today Expired Shops"
+    all: "All Agencies",
+    trial: "Trial Agencies",
+    expired: "Expired Agencies",
+    "today-expired": "Today Expired Agencies"
   }[shopType];
   const isPlanShopView = shopType === "trial" || shopType === "expired" || shopType === "today-expired";
 
@@ -501,21 +501,21 @@ export default function PaymentManagement({ shopType = "all" }) {
   return (
     <div className="space-y-6 pb-12 font-sans">
       {/* ── TOP HEADER ──────────────────────────────────────────────────────── */}
-      <div className="relative overflow-hidden rounded-3xl border border-emerald-900/10 bg-gradient-to-br from-[#07564B] via-[#086257] to-[#0A7465] px-5 py-5 text-white shadow-lg shadow-emerald-950/10 sm:px-7 sm:py-6">
+      <div className="relative overflow-hidden rounded-3xl border border-emerald-900/10 bg-gradient-to-br from-[#071210] via-[#102925] to-[#17463a] px-5 py-5 text-white shadow-lg shadow-emerald-950/10 sm:px-7 sm:py-6">
         <span aria-hidden="true" className="absolute -right-10 -top-20 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
-        <span aria-hidden="true" className="absolute bottom-[-5rem] right-1/3 h-40 w-40 rounded-full bg-amber-300/10 blur-3xl" />
+        <span aria-hidden="true" className="absolute bottom-[-5rem] right-1/3 h-40 w-40 rounded-full bg-[#2ADB79]/15 blur-3xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-amber-200 shadow-inner">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#2ADB79]/30 bg-[#1AA728]/20 text-[#2ADB79] shadow-inner">
               <Wallet className="h-6 w-6" />
             </span>
             <div>
-              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-emerald-100/80">Super Admin | Finance</p>
+              <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[#2ADB79]">Super Admin | Fleet Finance</p>
               <h1 className="mt-1 text-xl font-black tracking-tight text-white sm:text-2xl">
                 {shopType === "trial"
                   ? "Plans Ending Soon"
                   : shopType === "expired"
-                    ? "Fully Expired Shops"
+                    ? "Fully Expired Agencies"
                     : shopType === "today-expired" ? "Plans Expiring Today" : "Payment Management"}
               </h1>
               <p className="mt-1 max-w-2xl text-xs font-medium leading-5 text-emerald-50/80 sm:text-sm">
@@ -535,11 +535,11 @@ export default function PaymentManagement({ shopType = "all" }) {
             onClick={() => {
               if (!isPlanShopView) loadOverview();
               loadPayments();
-              toast.success(isPlanShopView ? "Shops refreshed" : "Payments refreshed");
+              toast.success(isPlanShopView ? "Agencies refreshed" : "Payments refreshed");
             }}
             className="self-start inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-white/20 active:scale-95 sm:self-auto"
           >
-            <RefreshCw className="h-4 w-4 text-amber-200" />
+            <RefreshCw className="h-4 w-4 text-[#2ADB79]" />
             <span>Refresh List</span>
           </button>
         </div>
@@ -597,16 +597,16 @@ export default function PaymentManagement({ shopType = "all" }) {
       {/* ── 5. SEARCH & FILTERS BAR ─────────────────────────────────────────── */}
       <div className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm sm:p-5">
         <div className="mb-3 flex items-center gap-2 text-[10px] font-extrabold uppercase tracking-[0.14em] text-slate-500">
-          <Filter className="h-3.5 w-3.5 text-emerald-700" />
-          <span>{isPlanShopView ? "Find a shop" : "Find a transaction"}</span>
+          <Filter className="h-3.5 w-3.5 text-[#1AA728]" />
+          <span>{isPlanShopView ? "Find an agency" : "Find a transaction"}</span>
         </div>
         <div className={`grid grid-cols-1 gap-3 sm:grid-cols-2 ${isPlanShopView ? "xl:grid-cols-2" : "xl:grid-cols-5"}`}>
-          {/* Search by Shop Name / Txn ID */}
+          {/* Search by Agency Name / Txn ID */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
             <input
               type="text"
-              placeholder={isPlanShopView ? "Search shop, owner, shop code..." : "Search shop, owner, txn ID..."}
+              placeholder={isPlanShopView ? "Search agency, operator, code..." : "Search agency, operator, txn ID..."}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -716,14 +716,14 @@ export default function PaymentManagement({ shopType = "all" }) {
             <div>
               <h2 className="text-sm font-black tracking-tight text-slate-900 sm:text-base">
                 {shopType === "trial"
-                  ? "Shops with plans ending in 1 to 6 days"
+                  ? "Agencies with plans ending in 1 to 6 days"
                   : shopType === "expired"
-                    ? "Fully expired shops"
-                    : shopType === "today-expired" ? "Shops whose plans end today" : "Payment transactions"}
+                    ? "Fully expired agencies"
+                    : shopType === "today-expired" ? "Agencies whose plans end today" : "Payment transactions"}
               </h2>
               <p className="mt-0.5 text-[11px] font-medium text-slate-500">
                 {shopType === "trial"
-                  ? "Plans ending soon, including shops without a payment record"
+                  ? "Plans ending soon, including agencies without a payment record"
                   : shopType === "expired"
                     ? "Only subscriptions that ended before today"
                     : shopType === "today-expired"
@@ -735,16 +735,16 @@ export default function PaymentManagement({ shopType = "all" }) {
           {pagination && (
             <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-emerald-100 bg-emerald-50 px-3.5 py-1.5 text-[11px] font-extrabold text-emerald-800 sm:self-auto">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              {pagination.total || 0} {isPlanShopView ? "shops" : "records"}
+              {pagination.total || 0} {isPlanShopView ? "agencies" : "records"}
             </span>
           )}
         </div>
         <div className="overflow-x-auto overscroll-x-contain bg-slate-50/60 px-3 pb-2 sm:px-4">
           <table className="w-full min-w-[1040px] border-separate border-spacing-x-0 border-spacing-y-2 text-left text-xs">
             <thead>
-              <tr className="bg-gradient-to-r from-[#064E3B] via-[#08796B] to-[#0D776D] font-extrabold uppercase tracking-[0.08em] text-white shadow-sm">
-                <th className="whitespace-nowrap rounded-tl-xl px-4 py-4 text-[10px]">Shop ID</th>
-                <th className="whitespace-nowrap px-4 py-3.5 text-[10px]">Gold Shop</th>
+              <tr className="bg-gradient-to-r from-[#071210] via-[#102925] to-[#1AA728] font-extrabold uppercase tracking-[0.08em] text-white shadow-sm">
+                <th className="whitespace-nowrap rounded-tl-xl px-4 py-4 text-[10px]">Agency ID</th>
+                <th className="whitespace-nowrap px-4 py-3.5 text-[10px]">Fleet Agency</th>
                 <th className="whitespace-nowrap px-4 py-3.5 text-[10px]">Subscription plan</th>
                 <th className="whitespace-nowrap px-4 py-3.5 text-center text-[10px]">Plan status</th>
                 <th className="whitespace-nowrap px-4 py-3.5 text-right text-[10px]">Amount</th>
@@ -776,10 +776,10 @@ export default function PaymentManagement({ shopType = "all" }) {
                     </span>
                     <p className="text-sm font-extrabold text-slate-700">
                       {shopType === "trial"
-                        ? "No shops with plans ending in 1 to 6 days"
+                        ? "No agencies with plans ending in 1 to 6 days"
                         : shopType === "expired"
-                          ? "No fully expired shops"
-                          : shopType === "today-expired" ? "No shops whose plans end today" : "No payment records found"}
+                          ? "No fully expired agencies"
+                          : shopType === "today-expired" ? "No agencies whose plans end today" : "No payment records found"}
                     </p>
                     <p className="mt-1 text-xs font-medium text-slate-400">
                       {isPlanShopView ? "Try changing your search or plan filter" : "Try modifying your search or filters"}
@@ -797,8 +797,8 @@ export default function PaymentManagement({ shopType = "all" }) {
 
                     <td className="border-y border-slate-100 bg-white px-4 py-4 transition-colors group-hover:bg-emerald-50/60">
                       <div className="flex min-w-0 items-center gap-3">
-                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-800 to-emerald-600 text-white shadow-sm shadow-emerald-900/15">
-                          <Building className="h-4 w-4" />
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-sm shadow-emerald-900/15">
+                          <CarFront className="h-4 w-4" />
                         </span>
                         <div className="min-w-0">
                           <p className="max-w-[190px] truncate text-xs font-extrabold text-slate-900">{p.shopName}</p>
@@ -914,7 +914,7 @@ export default function PaymentManagement({ shopType = "all" }) {
         {pagination && pagination.totalPages > 1 && (
           <div className="flex flex-col gap-3 border-t border-slate-100 bg-white px-4 py-4 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <span className="font-medium">
-              Showing page {pagination.page || 1} of {pagination.totalPages || 1} ({pagination.total || 0} total {isPlanShopView ? "shops" : "payments"})
+              Showing page {pagination.page || 1} of {pagination.totalPages || 1} ({pagination.total || 0} total {isPlanShopView ? "agencies" : "payments"})
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -1027,10 +1027,10 @@ export default function PaymentManagement({ shopType = "all" }) {
                       )}
                     </PaymentDetailSection>
 
-                    <PaymentDetailSection title="Shop information" icon={Building}>
-                      <PaymentDetailField label="Shop name" value={fullDetail.shop.name} />
-                      <PaymentDetailField label="Shop ID" value={fullDetail.shop.code} mono accent />
-                      <PaymentDetailField label="Owner name" value={fullDetail.shop.owner} />
+                    <PaymentDetailSection title="Agency information" icon={CarFront}>
+                      <PaymentDetailField label="Agency name" value={fullDetail.shop.name} />
+                      <PaymentDetailField label="Agency ID" value={fullDetail.shop.code} mono accent />
+                      <PaymentDetailField label="Operator name" value={fullDetail.shop.owner} />
                       <PaymentDetailField label="Contact number" value={fullDetail.shop.mobile} />
                       {fullDetail.shop.email && (
                         <PaymentDetailField label="Email" value={fullDetail.shop.email} />
@@ -1110,7 +1110,7 @@ export default function PaymentManagement({ shopType = "all" }) {
                   placeholder="Enter Bank / Gateway Transaction ID"
                   value={approveForm.transactionId}
                   onChange={(e) => setApproveForm({ ...approveForm, transactionId: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-[#07564B] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-[#1AA728] focus:outline-none"
                 />
               </div>
 
@@ -1119,7 +1119,7 @@ export default function PaymentManagement({ shopType = "all" }) {
                 <CustomSelect
                   value={approveForm.paymentMethod}
                   onChange={(e) => setApproveForm({ ...approveForm, paymentMethod: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-[#07564B] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-[#1AA728] focus:outline-none"
                 >
                   <option value="Bank Transfer">Bank Transfer</option>
                   <option value="UPI">UPI</option>
@@ -1137,7 +1137,7 @@ export default function PaymentManagement({ shopType = "all" }) {
                   placeholder="e.g. UTR12345678"
                   value={approveForm.paymentReference}
                   onChange={(e) => setApproveForm({ ...approveForm, paymentReference: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-[#07564B] focus:outline-none"
+                  className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-[#1AA728] focus:outline-none"
                 />
               </div>
 
@@ -1152,7 +1152,7 @@ export default function PaymentManagement({ shopType = "all" }) {
                 <button
                   type="submit"
                   disabled={approving}
-                  className="rounded-xl bg-[#07564B] px-5 py-2 font-bold text-white shadow-sm hover:bg-[#06473E] disabled:opacity-50"
+                  className="rounded-xl bg-[#1AA728] px-5 py-2 font-bold text-white shadow-sm hover:bg-[#148820] disabled:opacity-50"
                 >
                   {approving ? "Approving..." : "Confirm & Approve"}
                 </button>
@@ -1277,7 +1277,7 @@ export default function PaymentManagement({ shopType = "all" }) {
                 <button
                   type="submit"
                   disabled={renewing || !plans.length || !hasRenewalAmount || (isTrialRenewal && (!hasTrialDays || !trialEndDate))}
-                  className="inline-flex items-center gap-2 rounded-xl bg-amber-600 px-5 py-2.5 font-bold text-white shadow-sm hover:bg-amber-700 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#1AA728] px-5 py-2.5 font-bold text-white shadow-sm hover:bg-[#148820] disabled:opacity-50"
                 >
                   {renewing && <RefreshCw className="h-4 w-4 animate-spin" />}
                   {renewing ? "Processing..." : "Renew & Pay"}

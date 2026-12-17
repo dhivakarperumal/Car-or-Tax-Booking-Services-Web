@@ -10,8 +10,8 @@ import {
   LogOut,
   ChevronDown,
   CreditCard,
-  Package,
-  Store,
+  CarFront,
+  Building2,
   X,
   AlertTriangle,
   Maximize,
@@ -52,56 +52,34 @@ const getHeaderProductImage = (product) => {
 };
 
 const pageTitles = {
-  "/superadmin/goldshop": "Gold Shops Management",
-  "/superadmin/users": "User Management",
+  "/superadmin/agencies": "Fleet Agencies Management",
+  "/superadmin/goldshop": "Fleet Agencies Management",
+  "/superadmin/users": "Fleet Operators Management",
   "/superadmin/subscription-plans": "Subscription Plan Management",
   "/superadmin/payments": "Payment Management",
+  "/superadmin/payments/trial-agencies": "Plans Ending Soon",
   "/superadmin/payments/trial-shops": "Plans Ending Soon",
-  "/superadmin/payments/expired-shops": "Fully Expired Shops",
+  "/superadmin/payments/expired-agencies": "Fully Expired Agencies",
+  "/superadmin/payments/expired-shops": "Fully Expired Agencies",
   "/superadmin/payments/today-expired": "Plans Expiring Today",
   "/superadmin/revenue-reports": "Revenue Analytics",
   "/superadmin/profile": "My Profile",
   "/admin": "Dashboard",
-  "/admin/products/all": "All Products",
-  "/admin/products/add": "Add Product",
-  "/admin/products/edit": "Edit Product",
-  "/admin/metals": "Add Metal",
-  "/admin/products/stock": "Stock Details",
-  "/admin/products/stock/add": "Add Stock",
-  "/admin/products": "Inventory",
-  "/admin/billings": "Billing",
-  "/admin/loans/customermanagement": "Customer Management",
-  "/admin/loans/customers": "Customer Management",
-  "/admin/loans/allloans": "All Loans",
-  "/admin/loans/stickerprint": "Sticker Print",
-  "/admin/loans/createloan": "All Loans",
-  "/admin/loans/edit": "All Loans",
-  "/admin/loans/details": "All Loans",
-  "/admin/loans/interestmanagement": "All Loans",
-  "/admin/loans/overdueloans": "Overdue Loans",
-  "/admin/loans/loanreniwel": "Loan Renewal",
-  "/admin/loans/goldrelease": "Gold Release",
-  "/admin/loans/completeloan": "Complete Loan",
-  "/admin/products/category": "Categories",
-  "/admin/orders/billing": "Billing",
-  "/admin/orders/shop-create": "Create Billing",
- 
-  "/admin/users/all": "Customers",
+  "/admin/products/all": "All Vehicles",
+  "/admin/products/add": "Add Vehicle",
+  "/admin/products/edit": "Edit Vehicle",
+  "/admin/products/category": "Vehicle Types",
+  "/admin/products": "Fleet",
+  "/admin/orders/billing": "Booking Payments",
+  "/admin/orders/shop-create": "Create Booking",
+  "/admin/users/all": "Riders & Customers",
   "/admin/users/new": "New Users",
-  
-  "/admin/banners": "Banners",
-  "/admin/videos": "Showcase Videos",
-  "/admin/reviews": "Reviews",
-  "/admin/enquiries": "Enquiries",
-  "/admin/enquiries/new": "Add Enquiry",
-  "/admin/enquiries/edit": "Edit Enquiry",
-  "/admin/dealers": "Dealer Management",
-  "/admin/dealers/purchases": "Dealer Purchases & Payables",
-  "/admin/dealers/jobs": "Goldsmith Job Work",
-  "/admin/dealers/refining": "Old Gold & Refining",
+  "/admin/banners": "Travel Promotions",
+  "/admin/videos": "Fleet Gallery",
+  "/admin/reviews": "Ride Reviews",
+  "/admin/dealers": "Fleet Partners",
   "/admin/reports": "Reports",
   "/admin/settings": "Settings",
-  "/admin/settings/daily-gold-rate": "Daily Gold Rate",
   "/admin/settings/receipt": "Receipt Settings",
   "/admin/profile": "Profile",
   "/admin/settings/profile": "Profile",
@@ -167,8 +145,8 @@ const SuperHeader = ({ onMenuClick }) => {
     }
     const currentPath = location.pathname.replace(/\/+$/, "") || "/";
     if (pageTitles[currentPath]) return pageTitles[currentPath];
-    if (currentPath.startsWith("/superadmin/users/")) return "User Details";
-    if (currentPath.startsWith("/superadmin/goldshop/")) return "Gold Shop Details";
+    if (currentPath.startsWith("/superadmin/users/")) return "Operator Details";
+    if (currentPath.startsWith("/superadmin/agencies/") || currentPath.startsWith("/superadmin/goldshop/")) return "Fleet Agency Details";
     if (currentPath.startsWith("/admin/enquiries/edit/")) return pageTitles["/admin/enquiries/edit"];
     if (/^\/admin\/products\/[^/]+$/.test(currentPath)
       && !["all", "add", "stock", "category"].includes(currentPath.split("/").at(-1))) {
@@ -227,12 +205,12 @@ const SuperHeader = ({ onMenuClick }) => {
           ...analytics.recentShops.map((shop) => ({
             id: `shop-${shop.id}`,
             type: "shop",
-            title: "Gold shop created",
-            path: `/superadmin/goldshop/${shop.id}`,
+            title: "Fleet agency registered",
+            path: `/superadmin/agencies/${shop.id}`,
             loan_number: shop.shop_name,
-            jewellery_type: shop.owner_name || shop.email || "New shop registration",
+            jewellery_type: shop.owner_name || shop.email || "New agency registration",
             loan_status: shop.approval_status || "pending",
-            message: `${shop.shop_name || "A gold shop"} · ${shop.owner_name || shop.email || "New registration"}`,
+            message: `${shop.shop_name || "A fleet agency"} · ${shop.owner_name || shop.email || "New registration"}`,
             date: shop.created_at,
           })),
           ...analytics.recentPayments.map((payment) => {
@@ -249,7 +227,7 @@ const SuperHeader = ({ onMenuClick }) => {
               jewellery_type: `${payment.shop_name} · ${payment.plan_name}`,
               loan_status: paymentStatus,
               principal_amount: payment.amount,
-              message: `${payment.shop_name || "Gold shop"} · ${payment.plan_name || "Subscription"} · ${payment.paymentId} · ${paymentStatus} · ${formatCurrency(payment.amount || 0)}`,
+              message: `${payment.shop_name || "Fleet agency"} · ${payment.plan_name || "Subscription"} · ${payment.paymentId} · ${paymentStatus} · ${formatCurrency(payment.amount || 0)}`,
               date: payment.payment_date,
             };
           })
@@ -354,35 +332,48 @@ const SuperHeader = ({ onMenuClick }) => {
     }
   }, [isSuperAdmin, navigate]);
 
-  // Pre-fetch products & loans for search on mount
+  // Pre-fetch searchable items on mount
   useEffect(() => {
     const loadSearchItems = async () => {
+      if (isSuperAdmin) {
+        setAllSearchItems([
+          { type: "page", id: "agencies", title: "Fleet Agencies", subtitle: "Manage car & taxi operators", meta: "Agencies", path: "/superadmin/agencies" },
+          { type: "page", id: "plans", title: "Subscription Plans", subtitle: "Manage fleet plans & pricing", meta: "Plans", path: "/superadmin/subscription-plans" },
+          { type: "page", id: "payments", title: "Payment Management", subtitle: "All agency transactions", meta: "Finance", path: "/superadmin/payments" },
+          { type: "page", id: "revenue", title: "Revenue Analytics", subtitle: "Platform income & reports", meta: "Reports", path: "/superadmin/revenue-reports" },
+          { type: "page", id: "users", title: "Fleet Operators", subtitle: "Agency admin accounts", meta: "Users", path: "/superadmin/users" },
+          { type: "page", id: "profile", title: "My Profile", subtitle: "Account & security settings", meta: "Settings", path: "/superadmin/profile" },
+        ]);
+        return;
+      }
+
       try {
-        const [prodRes, loanRes] = await Promise.allSettled([
-          api.get("/products"),
-          api.get("/loans")
+        const [vehRes, ordRes] = await Promise.allSettled([
+          api.get("/vehicles"),
+          api.get("/orders")
         ]);
 
         const items = [];
-        if (prodRes.status === "fulfilled" && Array.isArray(prodRes.value.data)) {
-          prodRes.value.data.forEach(p => items.push({
-            type: "product",
-            id: p.id,
-            title: p.name,
-            subtitle: p.category || "Jewellery",
-            meta: formatCurrency(p.mrp || p.offer_price || 0),
-            path: `/admin/products/${p.id}`
+        if (vehRes.status === "fulfilled") {
+          const vehicles = Array.isArray(vehRes.value.data) ? vehRes.value.data : (vehRes.value.data?.data || []);
+          vehicles.forEach(v => items.push({
+            type: "vehicle",
+            id: v.id,
+            title: v.name || v.title || `Vehicle #${v.id}`,
+            subtitle: v.category || "Fleet Vehicle",
+            meta: formatCurrency(v.dailyRate || v.price || 0),
+            path: `/admin/products/view/${v.id}`
           }));
         }
-        if (loanRes.status === "fulfilled") {
-          const loans = Array.isArray(loanRes.value.data) ? loanRes.value.data : (loanRes.value.data?.loans || []);
-          loans.forEach(l => items.push({
-            type: "loan",
-            id: l.id,
-            title: l.loan_number || `Loan #${l.id}`,
-            subtitle: l.jewellery_type || "Gold Loan",
-            meta: formatCurrency(l.principal_amount || 0),
-            path: `/admin/loans/details/${l.id}`
+        if (ordRes.status === "fulfilled") {
+          const orders = Array.isArray(ordRes.value.data) ? ordRes.value.data : (ordRes.value.data?.data || []);
+          orders.forEach(o => items.push({
+            type: "booking",
+            id: o.id,
+            title: o.booking_code || o.order_id || `Booking #${o.id}`,
+            subtitle: o.customer_name || o.vehicle_name || "Ride Booking",
+            meta: formatCurrency(o.total_amount || o.amount || 0),
+            path: `/admin/orders/${o.id}`
           }));
         }
         setAllSearchItems(items);
@@ -391,7 +382,7 @@ const SuperHeader = ({ onMenuClick }) => {
       }
     };
     loadSearchItems();
-  }, []);
+  }, [isSuperAdmin]);
 
   // Live search filter
   const handleSearchInput = (e) => {
@@ -543,7 +534,7 @@ const SuperHeader = ({ onMenuClick }) => {
               text-slate-800 tracking-tight truncate leading-none">
               {getPageTitle()}
             </h1>
-            <p className="hidden sm:block text-[10px] text-blue-600 font-bold uppercase tracking-[0.2em] mt-1 opacity-70">
+            <p className="hidden sm:block text-[10px] text-[#1AA728] font-bold uppercase tracking-[0.2em] mt-1 opacity-85">
               Hi Welcome, {userName} ({userRole})
             </p>
           </div>
@@ -563,8 +554,8 @@ const SuperHeader = ({ onMenuClick }) => {
                   value={searchQuery}
                   onChange={handleSearchInput}
                   onFocus={() => searchQuery && setShowSearchResults(true)}
-                  placeholder="Search products, loans, customers..."
-                  className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-8 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#008577]/20 focus:border-[#008577] text-slate-700 transition-all"
+                  placeholder="Search vehicles, agencies, bookings..."
+                  className="w-full bg-white border border-slate-200 rounded-xl pl-9 pr-8 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1AA728]/20 focus:border-[#1AA728] text-slate-700 transition-all"
                 />
                 {searchQuery && (
                   <button onClick={clearSearch} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700">
@@ -609,7 +600,7 @@ const SuperHeader = ({ onMenuClick }) => {
                       <div className="px-4 py-6 text-center">
                         <Search className="w-6 h-6 text-slate-200 mx-auto mb-2" />
                         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">No results found</p>
-                        <p className="text-[9px] text-slate-300 mt-1">Try product name or loan number</p>
+                        <p className="text-[9px] text-slate-300 mt-1">Try vehicle name, agency, or booking ID</p>
                       </div>
                     )}
                   </div>
@@ -620,8 +611,8 @@ const SuperHeader = ({ onMenuClick }) => {
               onClick={() => { setShowSearch(p => !p); if (showSearch) clearSearch(); }}
               className={`p-2.5 rounded-xl transition-all active:scale-95
               ${showSearch
-                ? 'bg-gradient-to-br from-[#004D40] to-[#008577] text-white shadow-lg shadow-emerald-900/20'
-                : 'bg-gradient-to-br from-[#004D40] to-[#008577] text-white shadow-md shadow-emerald-900/20 hover:shadow-lg hover:scale-105'}`}
+                ? 'bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-lg shadow-emerald-900/20'
+                : 'bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-md shadow-emerald-900/20 hover:shadow-lg hover:scale-105'}`}
             >
               <Search className="w-[18px] h-[18px]" />
             </button>
@@ -699,8 +690,8 @@ const SuperHeader = ({ onMenuClick }) => {
                       );
                     }) : (
                       <div className="px-6 py-10 text-center">
-                        <Package className="mx-auto w-10 h-10 opacity-10 mb-3" />
-                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">All stock healthy</p>
+                        <CarFront className="mx-auto w-10 h-10 opacity-10 mb-3" />
+                        <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">All fleet healthy</p>
                       </div>
                     )}
                   </div>
@@ -726,12 +717,12 @@ const SuperHeader = ({ onMenuClick }) => {
               }}
               className={`relative p-2.5 rounded-xl transition-all active:scale-95
               ${showNotifications
-                ? 'bg-gradient-to-br from-[#004D40] to-[#008577] text-white shadow-lg shadow-emerald-900/20'
-                : 'bg-gradient-to-br from-[#004D40] to-[#008577] text-white shadow-md shadow-emerald-900/20 hover:shadow-lg hover:scale-105'}`}
+                ? 'bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-lg shadow-emerald-900/20'
+                : 'bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-md shadow-emerald-900/20 hover:shadow-lg hover:scale-105'}`}
             >
               <Bell className="w-[18px] h-[18px]" />
               {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[9px] font-black text-[#004D40] ring-2 ring-[#008577]">
+                <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-white text-[9px] font-black text-[#071210] ring-2 ring-[#1AA728]">
                   {unreadCount}
                 </span>
               )}
@@ -787,21 +778,21 @@ const SuperHeader = ({ onMenuClick }) => {
                                 }}
                                 className="w-full px-5 py-4 flex items-start gap-4 hover:bg-emerald-50/30 transition-all text-left group"
                               >
-                                <div className="w-10 h-10 rounded-xl bg-amber-100/60 flex items-center justify-center text-amber-700 shrink-0 group-hover:scale-110 transition-transform shadow-sm">
+                                <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-[#1AA728] shrink-0 group-hover:scale-110 transition-transform shadow-sm">
                                   {isSuperAdmin
-                                    ? loan.type === "shop" ? <Store className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />
-                                    : <Package className="w-5 h-5" />}
+                                    ? loan.type === "shop" ? <CarFront className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />
+                                    : <CarFront className="w-5 h-5" />}
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-0.5">
-                                    <p className="text-sm font-black text-slate-800 tracking-tight">{loan.loan_number || `#GL-${loan.id}`}</p>
+                                    <p className="text-sm font-black text-slate-800 tracking-tight">{loan.loan_number || `#BK-${loan.id}`}</p>
                                     {loan.principal_amount != null && (
-                                      <p className="text-[12px] text-[#008577] font-black">{formatCurrency(loan.principal_amount)}</p>
+                                      <p className="text-[12px] text-[#1AA728] font-black">{formatCurrency(loan.principal_amount)}</p>
                                     )}
                                   </div>
                                   <div className="flex items-center justify-between">
                                     <p className="text-[10px] text-slate-500 font-bold truncate">
-                                      {loan.jewellery_type || "Gold Loan"}
+                                      {loan.jewellery_type || "Fleet Booking"}
                                     </p>
                                     <span className="text-[9px] bg-emerald-50 text-emerald-700 font-black px-1.5 py-0.5 rounded uppercase">
                                       {loan.loan_status || "Active"}
@@ -832,19 +823,19 @@ const SuperHeader = ({ onMenuClick }) => {
                               >
                                 <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400 shrink-0 group-hover:scale-110 transition-transform">
                                   {isSuperAdmin
-                                    ? loan.type === "shop" ? <Store className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />
-                                    : <Package className="w-5 h-5" />}
+                                    ? loan.type === "shop" ? <CarFront className="w-5 h-5" /> : <CreditCard className="w-5 h-5" />
+                                    : <CarFront className="w-5 h-5" />}
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center justify-between mb-0.5">
-                                    <p className="text-sm font-black text-slate-800 tracking-tight">{loan.loan_number || `#GL-${loan.id}`}</p>
+                                    <p className="text-sm font-black text-slate-800 tracking-tight">{loan.loan_number || `#BK-${loan.id}`}</p>
                                     {loan.principal_amount != null && (
                                       <p className="text-[12px] text-slate-600 font-black">{formatCurrency(loan.principal_amount)}</p>
                                     )}
                                   </div>
                                   <div className="flex items-center justify-between">
                                     <p className="text-[10px] text-slate-400 font-bold truncate">
-                                      {loan.jewellery_type || "Gold Loan"}
+                                      {loan.jewellery_type || "Fleet Booking"}
                                     </p>
                                     <span className="text-[9px] bg-slate-100 text-slate-500 font-black px-1.5 py-0.5 rounded uppercase">
                                       {loan.loan_status || "Active"}
@@ -858,7 +849,7 @@ const SuperHeader = ({ onMenuClick }) => {
                       </div>
                     ) : (
                       <div className="px-6 py-12 text-center text-slate-400">
-                        <Package className="mx-auto w-12 h-12 opacity-10 mb-3" />
+                        <CarFront className="mx-auto w-12 h-12 opacity-10 mb-3" />
                         <p className="text-[10px] font-black uppercase tracking-[0.2em] opacity-50">
                           {isSuperAdmin ? "No recent platform activity" : "No pending notifications"}
                         </p>
@@ -867,11 +858,11 @@ const SuperHeader = ({ onMenuClick }) => {
                   </div>
 
                   <Link
-                    to={isSuperAdmin ? "/superadmin/goldshop" : "/admin/loans/allloans"}
+                    to={isSuperAdmin ? "/superadmin/agencies" : "/admin/orders/all"}
                     onClick={() => setShowNotifications(false)}
-                    className="block w-full py-3.5 text-center text-[10px] font-black text-[#004D40] uppercase tracking-[0.2em] bg-emerald-50/60 hover:bg-emerald-50 transition-colors border-t border-slate-50"
+                    className="block w-full py-3.5 text-center text-[10px] font-black text-[#071210] uppercase tracking-[0.2em] bg-emerald-50/60 hover:bg-emerald-50 transition-colors border-t border-slate-50"
                   >
-                    {isSuperAdmin ? "Manage Gold Shops" : "View All Loans"} →
+                    {isSuperAdmin ? "Manage Fleet Agencies" : "View All Bookings"} →
                   </Link>
                 </div>
             )}
@@ -901,7 +892,7 @@ const SuperHeader = ({ onMenuClick }) => {
                 ? 'bg-emerald-50 border border-emerald-200 shadow-md'
                 : 'bg-slate-50 border border-slate-200 hover:bg-emerald-50 hover:border-emerald-200'}`}
             >
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#004D40] to-[#008577] flex items-center justify-center text-white text-xs font-black shadow-md shadow-emerald-900/20">
+              <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-[#071210] to-[#1AA728] flex items-center justify-center text-white text-xs font-black shadow-md shadow-emerald-900/20">
                 {userName.charAt(0).toUpperCase()}
               </div>
 
@@ -909,7 +900,7 @@ const SuperHeader = ({ onMenuClick }) => {
                 <p className="text-xs font-black text-slate-800">
                   {userName}
                 </p>
-                <p className="text-[9px] text-[#008577] font-bold uppercase tracking-widest opacity-90">
+                <p className="text-[9px] text-[#1AA728] font-bold uppercase tracking-widest opacity-90">
                   {userRole}
                 </p>
               </div>
@@ -977,9 +968,9 @@ const SuperHeader = ({ onMenuClick }) => {
               aria-live="polite"
               className="flex items-start gap-3 rounded-2xl border border-emerald-100 bg-white p-4 shadow-[0_16px_50px_rgba(15,23,42,0.2)]"
             >
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#008577]">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#1AA728]">
                 {alert.type === "shop"
-                  ? <Store className="h-5 w-5" />
+                  ? <CarFront className="h-5 w-5" />
                   : <CreditCard className="h-5 w-5" />}
               </div>
               <button
@@ -1014,14 +1005,14 @@ const SuperHeader = ({ onMenuClick }) => {
             aria-labelledby="superadmin-desktop-notification-title"
             className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
           >
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-[#008577]">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-50 text-[#1AA728]">
               <Bell className="h-6 w-6" />
             </div>
             <h2 id="superadmin-desktop-notification-title" className="text-lg font-black text-slate-800">
               Enable superadmin desktop alerts?
             </h2>
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              Get notified when an admin creates a new loan, even while you are working in another app.
+              Get notified when a fleet agency registers or a new subscription payment arrives, even while you are working in another app.
             </p>
             {desktopNotificationError && (
               <p role="alert" className="mt-3 text-sm text-rose-700">{desktopNotificationError}</p>
@@ -1040,7 +1031,7 @@ const SuperHeader = ({ onMenuClick }) => {
                   void requestBrowserNotificationPermission();
                   setShowDesktopNotificationPrompt(false);
                 }}
-                className="rounded-xl bg-[#008577] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#00695C]"
+                className="rounded-xl bg-[#1AA728] px-4 py-2.5 text-sm font-bold text-white hover:bg-[#148820]"
               >
                 Enable notifications
               </button>

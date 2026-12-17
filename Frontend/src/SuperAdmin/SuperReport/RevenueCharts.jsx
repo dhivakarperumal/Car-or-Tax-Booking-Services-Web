@@ -53,8 +53,8 @@ export default function RevenueCharts({
             {
               label: "Daily Revenue",
               data: daily.length > 0 ? daily.map((d) => d.revenue) : [0],
-              backgroundColor: "#07564B",
-              hoverBackgroundColor: "#0A6F62",
+              backgroundColor: "#1AA728",
+              hoverBackgroundColor: "#148820",
               borderRadius: 6,
               maxBarThickness: 32
             }
@@ -68,8 +68,8 @@ export default function RevenueCharts({
             {
               label: "Weekly Revenue",
               data: weekly.length > 0 ? weekly.map((w) => w.revenue) : [0],
-              backgroundColor: "#0A6F62",
-              hoverBackgroundColor: "#07564B",
+              backgroundColor: "#102925",
+              hoverBackgroundColor: "#1AA728",
               borderRadius: 8,
               maxBarThickness: 40
             }
@@ -83,8 +83,8 @@ export default function RevenueCharts({
             {
               label: "Yearly Revenue",
               data: yearly.length > 0 ? yearly.map((y) => y.revenue) : [0],
-              backgroundColor: "#07564B",
-              hoverBackgroundColor: "#0D9488",
+              backgroundColor: "#1AA728",
+              hoverBackgroundColor: "#2ADB79",
               borderRadius: 8,
               maxBarThickness: 48
             }
@@ -115,8 +115,8 @@ export default function RevenueCharts({
               type: "bar",
               label: "Revenue (₹)",
               data: growth.length > 0 ? growth.map((g) => g.revenue) : [0],
-              backgroundColor: "rgba(7, 86, 75, 0.8)",
-              hoverBackgroundColor: "#07564B",
+              backgroundColor: "rgba(16, 41, 37, 0.8)",
+              hoverBackgroundColor: "#102925",
               borderRadius: 6,
               maxBarThickness: 28,
               yAxisID: "y"
@@ -132,8 +132,8 @@ export default function RevenueCharts({
             {
               label: "Monthly Revenue",
               data: monthly.length > 0 ? monthly.map((m) => m.revenue) : [0],
-              backgroundColor: "#07564B",
-              hoverBackgroundColor: "#0D9488",
+              backgroundColor: "#1AA728",
+              hoverBackgroundColor: "#2ADB79",
               borderRadius: 8,
               maxBarThickness: 36
             }
@@ -220,10 +220,10 @@ export default function RevenueCharts({
     const labels = dataToUse.map((p) => p.planName);
     const revenues = dataToUse.map((p) => p.totalRevenue || 0);
     const colors = [
-      "#07564B",
-      "#0D9488",
-      "#10B981",
-      "#F59E0B",
+      "#1AA728",
+      "#2ADB79",
+      "#102925",
+      "#0EA5E9",
       "#6366F1",
       "#EC4899",
       "#8B5CF6"

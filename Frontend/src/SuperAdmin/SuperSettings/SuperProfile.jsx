@@ -280,7 +280,7 @@ export default function SuperProfile() {
         </span>
         <h2 className="mt-4 text-lg font-extrabold text-stone-900">Your profile could not load</h2>
         <p className="mt-1 text-sm text-rose-800">{loadError}</p>
-        <button type="button" onClick={retryProfileLoad} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#123b32] to-[#1b5847] px-5 py-2.5 text-sm font-extrabold text-white shadow-md shadow-emerald-950/15 transition hover:-translate-y-0.5">
+        <button type="button" onClick={retryProfileLoad} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#102925] to-[#1AA728] px-5 py-2.5 text-sm font-extrabold text-white shadow-md shadow-emerald-950/15 transition hover:-translate-y-0.5">
           <RefreshCw size={15} />
           Try again
         </button>
@@ -290,25 +290,25 @@ export default function SuperProfile() {
 
   return (
     <main className="mx-auto w-full max-w-[1400px] space-y-6 pb-8">
-      <section className="relative isolate overflow-hidden rounded-[28px] border border-emerald-950/10 bg-gradient-to-br from-[#123b32] via-[#174b3e] to-[#0d3029] p-5 text-white shadow-[0_24px_60px_-34px_rgba(18,59,50,0.85)] sm:p-8">
+      <section className="relative isolate overflow-hidden rounded-[28px] border border-emerald-950/10 bg-gradient-to-br from-[#071210] via-[#102925] to-[#17463a] p-5 text-white shadow-[0_24px_60px_-34px_rgba(7,18,16,0.85)] sm:p-8">
         <div aria-hidden="true" className="absolute -right-20 -top-32 -z-10 h-80 w-80 rounded-full border-[34px] border-white/[0.04]" />
-        <div aria-hidden="true" className="absolute -bottom-28 right-1/3 -z-10 h-56 w-56 rounded-full bg-amber-400/[0.08] blur-3xl" />
-        <div aria-hidden="true" className="absolute -left-20 -top-24 -z-10 h-64 w-64 rounded-full bg-emerald-300/[0.06] blur-3xl" />
+        <div aria-hidden="true" className="absolute -bottom-28 right-1/3 -z-10 h-56 w-56 rounded-full bg-[#2ADB79]/[0.1] blur-3xl" />
+        <div aria-hidden="true" className="absolute -left-20 -top-24 -z-10 h-64 w-64 rounded-full bg-[#1AA728]/[0.08] blur-3xl" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-5">
-            <div className="relative h-24 w-24 shrink-0 rounded-[26px] bg-gradient-to-br from-amber-200 to-amber-500 p-1 shadow-xl shadow-black/20">
-              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-[22px] bg-[#123b32] text-2xl font-black text-amber-100">
+            <div className="relative h-24 w-24 shrink-0 rounded-[26px] bg-gradient-to-br from-[#1AA728] to-[#2ADB79] p-1 shadow-xl shadow-black/20">
+              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-[22px] bg-[#071210] text-2xl font-black text-[#2ADB79]">
                 {profile.profile_image
                   ? <img src={photoUrl(profile.profile_image)} alt={`${profile.name || "Super Admin"} profile`} className="h-full w-full object-cover" />
                   : initials}
               </div>
-              <span className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-[#174b3e] bg-emerald-400 text-emerald-950">
+              <span className="absolute -bottom-2 -right-2 flex h-8 w-8 items-center justify-center rounded-full border-[3px] border-[#102925] bg-[#2ADB79] text-[#071210]">
                 <Check size={15} strokeWidth={3} />
               </span>
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full border border-amber-200/20 bg-amber-200/10 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.15em] text-amber-200">{roleLabel}</span>
+                <span className="rounded-full border border-[#2ADB79]/30 bg-[#1AA728]/20 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.15em] text-[#2ADB79]">{roleLabel}</span>
                 <span className="rounded-full border border-white/10 bg-white/[0.07] px-2.5 py-1 text-[10px] font-bold capitalize text-white/75">{profile.status || "Active"}</span>
               </div>
               <h2 className="mt-2 truncate text-2xl font-extrabold tracking-tight sm:text-3xl">{profile.name || profile.username}</h2>
@@ -325,7 +325,7 @@ export default function SuperProfile() {
               <Home size={15} /> Dashboard
             </Link>
             <input ref={photoInputRef} type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={uploadPhoto} />
-            <button type="button" disabled={uploadingPhoto} onClick={() => photoInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl border border-amber-200/30 bg-amber-300 px-4 py-2.5 text-xs font-extrabold text-emerald-950 shadow-sm transition hover:-translate-y-0.5 hover:bg-amber-200 disabled:opacity-60">
+            <button type="button" disabled={uploadingPhoto} onClick={() => photoInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#1AA728] to-[#2ADB79] px-4 py-2.5 text-xs font-extrabold text-[#071210] shadow-sm transition hover:-translate-y-0.5 hover:brightness-105 disabled:opacity-60">
               {uploadingPhoto ? <LoaderCircle size={15} className="animate-spin" /> : <Upload size={15} />}
               {uploadingPhoto ? "Updating..." : "Change photo"}
             </button>
@@ -340,7 +340,7 @@ export default function SuperProfile() {
 
       <div className="grid items-start gap-5 lg:grid-cols-[260px_minmax(0,1fr)]">
         <nav aria-label="Profile sections" className="rounded-3xl border border-stone-200/80 bg-white p-3 shadow-lg shadow-slate-900/[0.04]">
-            <p className="px-3 pb-3 pt-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-amber-700">Profile settings</p>
+            <p className="px-3 pb-3 pt-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#1AA728]">Profile settings</p>
             <div role="tablist" aria-label="Profile settings" className="flex gap-1.5 overflow-x-auto border-t border-stone-100 pt-2 lg:flex-col">
             {TABS.map(({ id, label, icon: Icon }) => (
               <button
@@ -351,16 +351,16 @@ export default function SuperProfile() {
                 aria-selected={activeTab === id}
                 aria-controls={`super-profile-panel-${id}`}
                 onClick={() => setSearchParams(id === "personal" ? {} : { tab: id })}
-                className={`inline-flex min-w-max items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold transition lg:w-full ${activeTab === id ? "bg-gradient-to-r from-[#123b32] to-[#1b5847] text-white shadow-lg shadow-emerald-950/15" : "text-stone-600 hover:bg-emerald-50/70 hover:text-emerald-950"}`}
+                className={`inline-flex min-w-max items-center gap-3 rounded-2xl px-3 py-3 text-left text-sm font-semibold transition lg:w-full ${activeTab === id ? "bg-gradient-to-r from-[#071210] to-[#102925] text-white shadow-lg shadow-emerald-950/15" : "text-stone-600 hover:bg-emerald-50/70 hover:text-emerald-950"}`}
               >
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${activeTab === id ? "bg-amber-300 text-emerald-950 shadow-sm" : "bg-stone-100 text-stone-500"}`}><Icon size={17} /></span>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${activeTab === id ? "bg-[#2ADB79] text-[#071210] shadow-sm" : "bg-stone-100 text-stone-500"}`}><Icon size={17} /></span>
                 <span>{label}</span>
-                {activeTab === id && <span className="ml-auto hidden h-2 w-2 rounded-full bg-amber-300 shadow-[0_0_0_4px_rgba(252,211,77,0.12)] lg:block" />}
+                {activeTab === id && <span className="ml-auto hidden h-2 w-2 rounded-full bg-[#2ADB79] shadow-[0_0_0_4px_rgba(42,219,121,0.16)] lg:block" />}
               </button>
             ))}
           </div>
-          <div className="mt-4 hidden rounded-2xl border border-amber-100 bg-gradient-to-br from-amber-50 to-orange-50/70 p-4 lg:block">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-amber-700 shadow-sm">
+          <div className="mt-4 hidden rounded-2xl border border-emerald-100 bg-gradient-to-br from-[#EAFBEE] to-emerald-50/50 p-4 lg:block">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#1AA728] shadow-sm">
               <Sparkles size={17} />
             </span>
             <p className="mt-3 text-xs font-extrabold text-stone-800">Keep your account secure</p>
@@ -405,7 +405,7 @@ export default function SuperProfile() {
                     </label>
                   </div>
                   <div className="flex justify-end border-t border-stone-100 pt-4">
-                    <button type="submit" disabled={savingProfile} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#123b32] to-[#1b5847] px-5 py-3 text-sm font-extrabold text-white shadow-md shadow-emerald-950/15 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-wait disabled:opacity-60">
+                    <button type="submit" disabled={savingProfile} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#102925] to-[#1AA728] px-5 py-3 text-sm font-extrabold text-white shadow-md shadow-emerald-950/15 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-wait disabled:opacity-60">
                       {savingProfile ? <LoaderCircle size={16} className="animate-spin" /> : <Save size={16} />}
                       {savingProfile ? "Saving..." : "Save changes"}
                     </button>
@@ -474,7 +474,7 @@ export default function SuperProfile() {
                     ))}
                   </div>
                   <div className="flex justify-end border-t border-stone-200/70 pt-4">
-                    <button type="submit" disabled={savingPassword} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#123b32] to-[#1b5847] px-5 py-3 text-sm font-extrabold text-white shadow-md shadow-emerald-950/15 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-wait disabled:opacity-60">
+                    <button type="submit" disabled={savingPassword} className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#102925] to-[#1AA728] px-5 py-3 text-sm font-extrabold text-white shadow-md shadow-emerald-950/15 transition hover:-translate-y-0.5 hover:shadow-lg disabled:cursor-wait disabled:opacity-60">
                       {savingPassword ? <LoaderCircle size={16} className="animate-spin" /> : <KeyRound size={16} />}
                       {savingPassword ? "Updating..." : "Update password"}
                     </button>
@@ -522,12 +522,12 @@ export default function SuperProfile() {
                 </div>
               </div>
               {[
-                ["email", "Email notifications", "Receive important account and platform updates by email."],
-                ["orders", "Order notifications", "Receive updates about new orders and enquiries."]
+                ["email", "Email notifications", "Receive important account and fleet platform updates by email."],
+                ["orders", "Booking & platform alerts", "Receive updates about new agency registrations, bookings, and enquiries."]
               ].map(([key, label, description]) => (
                 <div key={key} className="flex items-center justify-between gap-5 rounded-2xl border border-stone-200 bg-gradient-to-r from-white to-stone-50/70 p-4 shadow-sm transition hover:border-emerald-200 hover:shadow-md sm:p-5">
                   <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><Bell size={18} /></span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-[#1AA728]"><Bell size={18} /></span>
                     <div>
                       <h3 className="text-sm font-bold text-stone-800">{label}</h3>
                       <p className="mt-1 text-xs leading-5 text-stone-500">{description}</p>

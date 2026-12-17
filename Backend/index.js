@@ -40,6 +40,8 @@ const createGstSettingsRouter = require("./src/routers/gstSettingsRouter");
 const createCouponRouter = require("./src/routers/couponRouter");
 const createTagOfferRouter = require("./src/routers/tagOfferRouter");
 const createOffersRouter = require("./src/routers/offersRouter");
+const createSubscriptionPlanRouter = require("./src/routers/subscriptionPlanRouter");
+const createGoldShopRouter = require("./src/routers/goldShopRouter");
 
 const port = Number(process.env.PORT || 5000);
 
@@ -92,6 +94,8 @@ app.use("/api/gst-settings", createGstSettingsRouter(pool));
 app.use("/api/coupons", createCouponRouter(pool));
 app.use("/api/tag-offers", createTagOfferRouter(pool));
 app.use("/api/offers", createOffersRouter(pool));
+app.use("/api/super-admin/subscription-plans", createSubscriptionPlanRouter(pool));
+app.use("/api/super-admin/gold-shops", createGoldShopRouter(pool));
 
 app.use((error, request, response, next) => {
   console.error("Backend request failed:", error);

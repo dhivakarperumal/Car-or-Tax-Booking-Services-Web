@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   X,
-  Store,
+  CarFront,
   CreditCard,
   Calendar,
   CheckCircle2,
@@ -33,7 +33,7 @@ export default function ShopRevenueModal({ shopId, onClose }) {
         if (isMounted) setData(res.data.data);
       })
       .catch((err) => {
-        toast.error(err.response?.data?.message || "Failed to load shop details");
+        toast.error(err.response?.data?.message || "Failed to load agency details");
         onClose();
       })
       .finally(() => {
@@ -67,12 +67,12 @@ export default function ShopRevenueModal({ shopId, onClose }) {
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-100 bg-white/95 backdrop-blur px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-[#07564B]">
-              <Store className="h-6 w-6" />
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-50 text-[#1AA728]">
+              <CarFront className="h-6 w-6" />
             </div>
             <div>
               <h2 className="text-lg font-bold text-slate-900">
-                {shop.shop_name || "Gold Shop Revenue Details"}
+                {shop.shop_name || "Fleet Agency Revenue Details"}
               </h2>
               <p className="text-xs text-slate-500 font-mono">
                 {shop.shop_code} • {shop.city || "Tamil Nadu"}
@@ -103,8 +103,8 @@ export default function ShopRevenueModal({ shopId, onClose }) {
         <div className="p-6 space-y-6 flex-1" id="printable-shop-report">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-16 gap-3">
-              <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#07564B] border-t-transparent" />
-              <p className="text-sm font-semibold text-slate-500">Loading shop financials...</p>
+              <div className="h-10 w-10 animate-spin rounded-full border-4 border-[#1AA728] border-t-transparent" />
+              <p className="text-sm font-semibold text-slate-500">Loading agency financials...</p>
             </div>
           ) : (
             <>
@@ -136,14 +136,14 @@ export default function ShopRevenueModal({ shopId, onClose }) {
                 </div>
               </div>
 
-              {/* Shop & Owner Information */}
+              {/* Agency & Operator Information */}
               <div className="rounded-2xl border border-slate-100 bg-white p-5">
                 <h3 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">
-                  Shop Information
+                  Agency Information
                 </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                   <div>
-                    <span className="text-slate-400">Owner Name</span>
+                    <span className="text-slate-400">Operator Name</span>
                     <p className="font-bold text-slate-800 mt-0.5">{shop.owner_name || "—"}</p>
                   </div>
                   <div>

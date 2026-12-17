@@ -9,7 +9,7 @@ import {
   FileText,
   Filter,
   RefreshCw,
-  Store,
+  CarFront,
   Layers,
   CreditCard,
   Search,
@@ -261,7 +261,7 @@ export default function RevenueReports() {
   const handleExportExcel = () => {
     setExportOpen(false);
     if (activeView === "shops") {
-      const headers = ["S.No", "Shop Name", "Shop ID", "Plan", "Total Amount", "Paid Amount", "Pending Amount", "Status", "Last Payment Date"];
+      const headers = ["S.No", "Agency Name", "Agency ID", "Plan", "Total Amount", "Paid Amount", "Pending Amount", "Status", "Last Payment Date"];
       const rows = shops.map((s) => [
         s.sNo,
         s.shopName,
@@ -273,7 +273,7 @@ export default function RevenueReports() {
         s.paymentStatus,
         s.lastPaymentDate ? new Date(s.lastPaymentDate).toISOString().slice(0, 10) : "N/A"
       ]);
-      exportToExcel(`shop_revenue_${new Date().toISOString().slice(0, 10)}`, "Shop Revenue", headers, rows);
+      exportToExcel(`agency_revenue_${new Date().toISOString().slice(0, 10)}`, "Agency Revenue", headers, rows);
       toast.success("Excel report exported!");
     } else if (activeView === "plans") {
       const headers = ["Plan Name", "Monthly Price", "Subscribers", "Active", "Expired", "Total Revenue", "Share %"];
@@ -289,7 +289,7 @@ export default function RevenueReports() {
       exportToExcel(`subscription_revenue_${new Date().toISOString().slice(0, 10)}`, "Subscription Revenue", headers, rows);
       toast.success("Excel report exported!");
     } else {
-      const headers = ["Txn ID", "Invoice No", "Shop Name", "Shop ID", "Plan", "Payment Date", "Method", "Amount", "Status"];
+      const headers = ["Txn ID", "Invoice No", "Agency Name", "Agency ID", "Plan", "Payment Date", "Method", "Amount", "Status"];
       const rows = payments.map((p) => [
         p.transactionId,
         p.invoiceNumber,
@@ -316,7 +316,7 @@ export default function RevenueReports() {
       ? "payment-history-table-container"
       : "revenue-reports-main-content";
 
-    printElement(targetId, `Sri Golds Revenue Report - ${new Date().toLocaleDateString("en-IN")}`);
+    printElement(targetId, `DriveNow Revenue Report - ${new Date().toLocaleDateString("en-IN")}`);
   };
 
   // If user explicitly views the Coming Soon preview screen:
@@ -327,22 +327,22 @@ export default function RevenueReports() {
   return (
     <div className="space-y-6 pb-12 font-sans" id="revenue-reports-main-content">
       {/* ── TOP HEADER & ACTIONS ─────────────────────────────────────────── */}
-      <div className="relative isolate rounded-3xl border border-emerald-900/10 bg-gradient-to-br from-[#07564B] via-[#086257] to-[#0A7465] px-5 py-5 text-white shadow-lg shadow-emerald-950/10 sm:px-7 sm:py-6">
+      <div className="relative isolate rounded-3xl border border-emerald-900/10 bg-gradient-to-br from-[#071210] via-[#102925] to-[#17463a] px-5 py-5 text-white shadow-lg shadow-emerald-950/10 sm:px-7 sm:py-6">
         <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-14 h-48 w-48 rounded-full bg-white/10 blur-3xl" />
-        <span aria-hidden="true" className="pointer-events-none absolute bottom-[-4rem] right-1/3 h-36 w-36 rounded-full bg-amber-300/10 blur-3xl" />
+        <span aria-hidden="true" className="pointer-events-none absolute bottom-[-4rem] right-1/3 h-36 w-36 rounded-full bg-[#2ADB79]/15 blur-3xl" />
         <div className="relative flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-white/10 text-amber-200 shadow-inner">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#2ADB79]/30 bg-[#1AA728]/20 text-[#2ADB79] shadow-inner">
               <BarChart3 className="h-5 w-5" />
             </span>
             <div>
-              <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-emerald-100/80">Super Admin | Finance</p>
+              <p className="text-[9px] font-extrabold uppercase tracking-[0.2em] text-[#2ADB79]">Super Admin | Fleet Finance</p>
               <h1 className="mt-1 text-xl font-black tracking-tight text-white sm:text-2xl">
                 Revenue Reports
               </h1>
               <p className="mt-1 max-w-2xl text-xs font-medium leading-5 text-emerald-50/80 sm:text-sm">
-                Super Admin financial analytics, subscription income, and verified transaction ledgers
+                Super Admin financial analytics, fleet subscription income, and verified transaction ledgers
               </p>
             </div>
           </div>
@@ -362,7 +362,7 @@ export default function RevenueReports() {
             className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-white/20 active:scale-95"
             title="Refresh All Revenue Data"
           >
-            <RefreshCw className="h-3.5 w-3.5 text-amber-200" />
+            <RefreshCw className="h-3.5 w-3.5 text-[#2ADB79]" />
             <span className="hidden sm:inline">Refresh</span>
           </button>
 
@@ -371,7 +371,7 @@ export default function RevenueReports() {
             <button
               type="button"
               onClick={() => setExportOpen(!exportOpen)}
-              className="inline-flex items-center gap-2 rounded-xl border border-amber-200/70 bg-amber-300 px-4 py-2.5 text-xs font-extrabold text-emerald-950 shadow-md shadow-emerald-950/15 transition hover:bg-amber-200 active:scale-95"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#1AA728] to-[#2ADB79] px-4 py-2.5 text-xs font-extrabold text-[#071210] shadow-md shadow-black/20 transition hover:brightness-105 active:scale-95"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Export Reports</span>
@@ -436,7 +436,7 @@ export default function RevenueReports() {
               type="search"
               value={searchQuery}
               onChange={(e) => handleSearchChange(e.target.value)}
-              placeholder="Search shops, transactions, invoices..."
+              placeholder="Search agencies, transactions, invoices..."
               aria-label="Search revenue reports"
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 py-2.5 pl-9 pr-3 text-sm font-medium text-slate-800 transition focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/10"
             />
@@ -564,7 +564,7 @@ export default function RevenueReports() {
         {[
           { id: "all", label: "Executive Overview", icon: BarChart3 },
           { id: "analytics", label: "Analytics Charts", icon: TrendingUp },
-          { id: "shops", label: "Shop-wise Revenue", icon: Store },
+          { id: "shops", label: "Agency-wise Revenue", icon: CarFront },
           { id: "plans", label: "Subscription Revenue", icon: Layers },
           { id: "payments", label: "Payment History", icon: CreditCard }
         ].map((tab) => {
