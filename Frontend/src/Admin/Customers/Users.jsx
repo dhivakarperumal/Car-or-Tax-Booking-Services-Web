@@ -503,56 +503,50 @@ function Users({ initialTab = "All" }) {
 
       {/* Filter Bar */}
       <div className="flex flex-col gap-3 rounded-2xl border border-[#E2E8E5] bg-white p-4 shadow-xs xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-1 flex-wrap items-center gap-3">
-          <div className="relative w-full sm:w-72">
-            <Search
-              size={15}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => {
-                setSearchTerm(e.target.value);
+        <div className="relative w-full sm:w-72">
+          <Search
+            size={15}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
+          />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search name, email, phone, or ID..."
+            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-9 text-sm font-medium outline-none transition focus:border-[#004D40] focus:bg-white"
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearchTerm("");
                 setCurrentPage(1);
               }}
-              placeholder="Search name, email, phone, or ID..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-9 text-sm font-medium outline-none transition focus:border-[#004D40] focus:bg-white"
-            />
-            {searchTerm && (
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchTerm("");
-                  setCurrentPage(1);
-                }}
-                aria-label="Clear search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
-              >
-                <X size={14} />
-              </button>
-            )}
-          </div>
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 hover:bg-slate-200/70 hover:text-slate-700"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
 
-          <div className="inline-flex rounded-xl border border-slate-200 bg-slate-50 p-1">
-            {["All", "Active", "Inactive"].map((tab) => (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab);
-                  setCurrentPage(1);
-                }}
-                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-bold transition ${
-                  statusFilter === tab
-                    ? "bg-[#004D40] text-white shadow-xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                {tab}
-              </button>
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-3 xl:justify-end">
+          <select
+            aria-label="Filter by account status"
+            value={statusFilter}
+            onChange={(event) => {
+              setStatusFilter(event.target.value);
+              setCurrentPage(1);
+            }}
+            className="cursor-pointer rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-[#004D40]"
+          >
+            <option value="All">All Status</option>
+            <option value="Active">Active</option>
+            <option value="Inactive">Inactive</option>
+          </select>
 
           <select
             aria-label="Filter by role"
@@ -592,31 +586,31 @@ function Users({ initialTab = "All" }) {
               Reset filters
             </button>
           )}
-        </div>
 
-        <div className="flex items-center gap-1 self-end rounded-xl border border-slate-200 bg-slate-50 p-1 xl:self-auto">
-          <button
-            type="button"
-            onClick={() => setViewMode("table")}
-            aria-label="Table view"
-            title="Table view"
-            className={`cursor-pointer rounded-lg p-2 transition ${
-              viewMode === "table" ? "bg-[#004D40] text-white" : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <List size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("card")}
-            aria-label="Card view"
-            title="Card view"
-            className={`cursor-pointer rounded-lg p-2 transition ${
-              viewMode === "card" ? "bg-[#004D40] text-white" : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            <Grid3X3 size={16} />
-          </button>
+          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              aria-label="Table view"
+              title="Table view"
+              className={`cursor-pointer rounded-lg p-2 transition ${
+                viewMode === "table" ? "bg-[#004D40] text-white" : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <List size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("card")}
+              aria-label="Card view"
+              title="Card view"
+              className={`cursor-pointer rounded-lg p-2 transition ${
+                viewMode === "card" ? "bg-[#004D40] text-white" : "text-slate-500 hover:text-slate-800"
+              }`}
+            >
+              <Grid3X3 size={16} />
+            </button>
+          </div>
         </div>
       </div>
 

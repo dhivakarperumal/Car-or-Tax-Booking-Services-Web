@@ -6,6 +6,8 @@ import {
   CarFront,
   Edit2,
   Eye,
+  Grid3X3,
+  List,
   Plus,
   RefreshCw,
   Search,
@@ -36,6 +38,7 @@ function DriversAdmin() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [availabilityFilter, setAvailabilityFilter] = useState("All");
+  const [viewMode, setViewMode] = useState("table");
 
   const loadDrivers = useCallback(async () => {
     setLoading(true);
@@ -196,22 +199,181 @@ function DriversAdmin() {
           />
         </div>
 
-        <select
-          value={availabilityFilter}
-          onChange={(event) => setAvailabilityFilter(event.target.value)}
-          className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[#004D40]"
-        >
-          <option value="All">All Availability</option>
-          <option value="Available">Available</option>
-          <option value="Busy">Busy</option>
-          <option value="On Trip">On Trip</option>
-          <option value="On Leave">On Leave</option>
-          <option value="Off Duty">Off Duty</option>
-        </select>
+        <div className="flex items-center gap-2 sm:ml-auto">
+          <select
+            value={availabilityFilter}
+            onChange={(event) => setAvailabilityFilter(event.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[#004D40]"
+          >
+            <option value="All">All Availability</option>
+            <option value="Available">Available</option>
+            <option value="Busy">Busy</option>
+            <option value="On Trip">On Trip</option>
+            <option value="On Leave">On Leave</option>
+            <option value="Off Duty">Off Duty</option>
+          </select>
+
+          <div className="flex items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 p-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("table")}
+              aria-label="Table view"
+              title="Table mode"
+              className={`cursor-pointer rounded-lg p-2 transition ${
+                viewMode === "table"
+                  ? "bg-[#004D40] text-white shadow-xs"
+                  : "text-slate-500 hover:text-[#004D40]"
+              }`}
+            >
+              <List size={16} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("card")}
+              aria-label="Card view"
+              title="Card mode"
+              className={`cursor-pointer rounded-lg p-2 transition ${
+                viewMode === "card"
+                  ? "bg-[#004D40] text-white shadow-xs"
+                  : "text-slate-500 hover:text-[#004D40]"
+              }`}
+            >
+              <Grid3X3 size={16} />
+            </button>
+          </div>
+        </div>
       </div>
 
-      {/* Drivers Table */}
-      <div className="overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs">
+      {/* Drivers Results */}
+      {viewMode === "card" ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {loading ? (
+            [0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className="h-72 animate-pulse rounded-2xl border border-[#E2E8E5] bg-white"
+              />
+            ))
+          ) : filteredDrivers.length === 0 ? (
+            <div className="col-span-full rounded-2xl border border-[#E2E8E5] bg-white px-6 py-12 text-center">
+              <p className="text-sm font-bold text-slate-600">No drivers added yet.</p>
+              <p className="mt-1 text-xs text-slate-400">
+                Click &ldquo;Add New Driver&rdquo; above to register a chauffeur.
+              </p>
+            </div>
+          ) : (
+            filteredDrivers.map((driver) => {
+              const portraitSrc = driver.portrait ? resolveMediaUrl(driver.portrait) : "";
+              const verifyLabel =
+                driver.verificationStatus || (driver.licenseVerified ? "Verified" : "Pending");
+              return (
+                <article
+                  key={driver.id}
+                  className="overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs transition hover:-translate-y-0.5 hover:shadow-lg"
+                >
+                  <div className="bg-gradient-to-r from-[#002F28] to-[#004D40] px-5 pb-4 pt-5">
+                    <div className="flex items-start gap-3">
+                      {portraitSrc ? (
+                        <img
+                          src={portraitSrc}
+                          alt={driver.name}
+                          className="h-16 w-16 rounded-2xl border-2 border-white/30 object-cover object-top"
+                        />
+                      ) : (
+                        <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-white/20 bg-white/10 text-xl font-black text-[#F5C45E]">
+                          {driver.name?.charAt(0) || "D"}
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate text-base font-black text-white">{driver.name}</p>
+                            <p className="mt-0.5 text-[11px] font-bold text-[#F5C45E]">
+                              {driver.driverCode || `DRV-${driver.id}`}
+                            </p>
+                          </div>
+                          <span className="inline-flex shrink-0 items-center gap-1 text-xs font-bold text-amber-300">
+                            <Star size={12} className="fill-[#F5C45E] text-[#F5C45E]" />
+                            {Number(driver.rating || 4.8).toFixed(1)}
+                          </span>
+                        </div>
+                        <p className="mt-2 truncate text-xs font-semibold text-emerald-100/85">
+                          {driver.designation || "Driver"}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-5">
+                    <div className="grid grid-cols-2 gap-3">
+                      <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Vehicle</p>
+                        <p className="mt-1 truncate text-xs font-bold text-slate-700">
+                          {driver.assignedVehicleName || "Not assigned"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Experience</p>
+                        <p className="mt-1 text-xs font-bold text-slate-700">
+                          {driver.experienceYears ? `${driver.experienceYears} Years` : "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 space-y-1.5 text-xs">
+                      <p className="font-semibold text-slate-700">{driver.city || "City not set"}</p>
+                      <p className="text-slate-400">{driver.phone || "No phone added"}</p>
+                    </div>
+
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <span
+                        className={`inline-flex rounded-full px-2.5 py-1 text-[11px] font-bold ${
+                          VERIFICATION_STYLES[verifyLabel] || VERIFICATION_STYLES.Pending
+                        }`}
+                      >
+                        {verifyLabel}
+                      </span>
+                      <span
+                        className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                          AVAILABILITY_STYLES[driver.availability] || AVAILABILITY_STYLES.Available
+                        }`}
+                      >
+                        {driver.availability || "Available"}
+                      </span>
+                    </div>
+
+                    <div className="mt-4 flex gap-2 border-t border-slate-100 pt-3">
+                      <Link
+                        to={`/admin/drivers/view/${driver.id}`}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#004D40] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#002F28]"
+                      >
+                        <Eye size={14} />
+                        View
+                      </Link>
+                      <Link
+                        to={`/admin/drivers/add/${driver.id}`}
+                        aria-label={`Edit ${driver.name}`}
+                        className="inline-flex items-center justify-center rounded-lg border border-slate-200 px-3 text-slate-600 transition hover:border-[#004D40] hover:text-[#004D40]"
+                      >
+                        <Edit2 size={14} />
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => void handleDelete(driver)}
+                        aria-label={`Delete ${driver.name}`}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-rose-600 transition hover:border-rose-300 hover:bg-rose-50"
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              );
+            })
+          )}
+        </div>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-xs">
         <div className="overflow-x-auto">
           <table className="w-full border-collapse text-left">
             <thead>
@@ -351,6 +513,7 @@ function DriversAdmin() {
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 }

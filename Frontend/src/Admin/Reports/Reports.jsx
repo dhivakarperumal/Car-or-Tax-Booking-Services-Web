@@ -88,16 +88,16 @@ const Reports = () => {
   }, [range, refreshTick, setReportsCache]);
 
   const summary = useMemo(() => reportsData?.summary || {}, [reportsData]);
+  const topVehicles = useMemo(
+    () => (Array.isArray(reportsData?.topVehicles) ? reportsData.topVehicles : []),
+    [reportsData],
+  );
   const monthlySeries = useMemo(
     () => (Array.isArray(reportsData?.monthlySeries) ? reportsData.monthlySeries : []),
     [reportsData],
   );
   const categoryDistribution = useMemo(
     () => (Array.isArray(reportsData?.categoryDistribution) ? reportsData.categoryDistribution : []),
-    [reportsData],
-  );
-  const topVehicles = useMemo(
-    () => (Array.isArray(reportsData?.topVehicles) ? reportsData.topVehicles : []),
     [reportsData],
   );
   const paymentBreakdown = useMemo(() => reportsData?.paymentBreakdown || {}, [reportsData]);
@@ -637,6 +637,7 @@ const Reports = () => {
           </table>
         </div>
       </div>
+
     </div>
   );
 };
