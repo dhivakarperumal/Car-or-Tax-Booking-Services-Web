@@ -12,6 +12,7 @@ function MeetOurDriversSection({ drivers: propDrivers, loading = false }) {
   const [selectedDriver, setSelectedDriver] = useState(null);
   const [availabilityFilter, setAvailabilityFilter] = useState("All");
   const [paused, setPaused] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
   const carouselRef = useRef(null);
 
   useEffect(() => {
@@ -37,6 +38,36 @@ function MeetOurDriversSection({ drivers: propDrivers, loading = false }) {
     availabilityFilter === "Available"
       ? drivers.filter((driver) => driver.availability === "Available")
       : drivers;
+
+  const handleScroll = () => {
+    const carousel = carouselRef.current;
+    const firstCard = carousel?.firstElementChild;
+    if (!carousel || !firstCard) return;
+
+    const gap = Number.parseFloat(window.getComputedStyle(carousel).columnGap) || 0;
+    const step = firstCard.getBoundingClientRect().width + gap;
+    if (step > 0) {
+      const nextIndex = Math.max(
+        0,
+        Math.min(visibleDrivers.length - 1, Math.round(carousel.scrollLeft / step)),
+      );
+      setActiveIndex(nextIndex);
+    }
+  };
+
+  const scrollToIndex = (index) => {
+    const carousel = carouselRef.current;
+    const firstCard = carousel?.firstElementChild;
+    if (!carousel || !firstCard) return;
+
+    const gap = Number.parseFloat(window.getComputedStyle(carousel).columnGap) || 0;
+    const step = firstCard.getBoundingClientRect().width + gap;
+    const maxScroll = carousel.scrollWidth - carousel.clientWidth;
+    carousel.scrollTo({
+      left: Math.max(0, Math.min(maxScroll, index * step)),
+      behavior: "smooth",
+    });
+  };
 
   const scrollByCard = (direction) => {
     const carousel = carouselRef.current;
@@ -79,6 +110,7 @@ function MeetOurDriversSection({ drivers: propDrivers, loading = false }) {
 
   const handleFilterChange = (filter) => {
     setAvailabilityFilter(filter);
+    setActiveIndex(0);
     carouselRef.current?.scrollTo({ left: 0, behavior: "smooth" });
   };
 
@@ -143,21 +175,28 @@ function MeetOurDriversSection({ drivers: propDrivers, loading = false }) {
 
             {!loading && visibleDrivers.length > 1 && (
               <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1 rounded-full border border-[#E2E8E5] bg-white px-2.5 py-1 text-xs font-bold text-[#64748B] sm:hidden">
+                  <span className="text-[#002F28]">
+                    {Math.min(activeIndex + 1, visibleDrivers.length)}
+                  </span>
+                  <span>/</span>
+                  <span>{visibleDrivers.length}</span>
+                </span>
                 <button
                   type="button"
                   onClick={() => scrollByCard(-1)}
                   aria-label="Previous drivers"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E8E5] bg-white text-[#002F28] shadow-xs transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8E5] bg-white text-[#002F28] shadow-xs transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white sm:h-10 sm:w-10"
                 >
-                  <ChevronLeft size={19} aria-hidden="true" />
+                  <ChevronLeft size={18} aria-hidden="true" />
                 </button>
                 <button
                   type="button"
                   onClick={() => scrollByCard(1)}
                   aria-label="Next drivers"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[#E2E8E5] bg-white text-[#002F28] shadow-xs transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#E2E8E5] bg-white text-[#002F28] shadow-xs transition hover:border-[#004D40] hover:bg-[#004D40] hover:text-white sm:h-10 sm:w-10"
                 >
-                  <ChevronRight size={19} aria-hidden="true" />
+                  <ChevronRight size={18} aria-hidden="true" />
                 </button>
               </div>
             )}
@@ -169,14 +208,14 @@ function MeetOurDriversSection({ drivers: propDrivers, loading = false }) {
           <div
             role="status"
             aria-label="Loading professional drivers"
-            className="hide-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3"
+            className="hide-scrollbar flex w-full snap-x snap-mandatory gap-4 overflow-x-auto pb-3 sm:gap-5"
           >
             {Array.from({ length: 4 }, (_, index) => (
               <div
                 key={index}
-                className="w-[86%] shrink-0 snap-start overflow-hidden rounded-3xl border border-[#E2E8E5] bg-white p-4 shadow-xs sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]"
+                className="w-full shrink-0 snap-start overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white p-4 shadow-xs sm:w-[calc(50%-10px)] sm:rounded-3xl lg:w-[calc(25%-15px)]"
               >
-                <div className="aspect-[4/4] animate-pulse rounded-2xl bg-slate-200" />
+                <div className="aspect-[4/3] animate-pulse rounded-xl bg-slate-200 sm:aspect-[4/4] sm:rounded-2xl" />
                 <div className="mt-4 space-y-3">
                   <div className="h-5 w-1/2 animate-pulse rounded bg-slate-200" />
                   <div className="h-4 w-2/3 animate-pulse rounded bg-slate-100" />
@@ -185,8 +224,17 @@ function MeetOurDriversSection({ drivers: propDrivers, loading = false }) {
               </div>
             ))}
           </div>
+        ) : visibleDrivers.length === 0 ? (
+          <div
+            role="status"
+            className="rounded-2xl border border-[#E2E8E5] bg-white p-6 text-center text-sm font-medium text-[#64748B] shadow-xs sm:rounded-3xl"
+          >
+            No chauffeurs are currently marked as available. Switch to &ldquo;All Chauffeurs&rdquo;
+            to view our full driving team.
+          </div>
         ) : (
           <div
+            className="w-full min-w-0"
             onMouseEnter={() => setPaused(true)}
             onMouseLeave={() => setPaused(false)}
             onFocusCapture={() => setPaused(true)}
@@ -198,17 +246,40 @@ function MeetOurDriversSection({ drivers: propDrivers, loading = false }) {
           >
             <div
               ref={carouselRef}
-              className="hide-scrollbar flex snap-x snap-mandatory gap-5 overflow-x-auto pb-3 pt-1"
+              onScroll={handleScroll}
+              className="hide-scrollbar flex w-full snap-x snap-mandatory gap-4 overflow-x-auto pb-3 pt-1 sm:gap-5"
             >
               {visibleDrivers.map((driver) => (
                 <DriverCard
                   key={driver.id}
                   driver={driver}
                   onViewProfile={setSelectedDriver}
-                  className="w-[86%] shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]"
+                  className="w-full shrink-0 snap-start sm:w-[calc(50%-10px)] lg:w-[calc(25%-15px)]"
                 />
               ))}
             </div>
+
+            {visibleDrivers.length > 1 && (
+              <div
+                className="mt-2 flex items-center justify-center gap-1.5 sm:hidden"
+                aria-label="Driver carousel pagination"
+              >
+                {visibleDrivers.map((driver, index) => (
+                  <button
+                    key={driver.id}
+                    type="button"
+                    onClick={() => scrollToIndex(index)}
+                    aria-label={`View driver ${index + 1} of ${visibleDrivers.length}`}
+                    aria-current={activeIndex === index ? "true" : undefined}
+                    className={`h-1.5 rounded-full transition-all ${
+                      activeIndex === index
+                        ? "w-5 bg-[#004D40]"
+                        : "w-1.5 bg-slate-300 hover:bg-slate-400"
+                    }`}
+                  />
+                ))}
+              </div>
+            )}
           </div>
         )}
 
