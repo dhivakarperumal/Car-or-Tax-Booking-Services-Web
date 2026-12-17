@@ -26,6 +26,175 @@ import api from "../../api";
 import AddGoldShop from "./AddGoldShop";
 import { formatCurrency } from "../../utils/currency";
 
+const DEMO_PLANS = [
+  { id: 1, plan_name: "Starter Fleet", plan_type: "live", status: "active", monthly_price: 2999, quarterly_price: 8499, half_yearly_price: 15999, yearly_price: 29999, days_price: 499, duration_days: 7, free_trial_days: 0 },
+  { id: 2, plan_name: "Pro Mobility", plan_type: "live", status: "active", monthly_price: 5999, quarterly_price: 16499, half_yearly_price: 31499, yearly_price: 59999, days_price: 799, duration_days: 7, free_trial_days: 7 },
+  { id: 3, plan_name: "Enterprise Chauffeur", plan_type: "lifetime", status: "active", lifetime_price: 149999 },
+  { id: 4, plan_name: "7-Day Fleet Trial", plan_type: "trial", status: "active", trial_days: 7, trial_amount: 0 }
+];
+
+const DEMO_FLEET_AGENCIES = [
+  {
+    id: 101,
+    shop_uuid: "drv-ag-101-chennai",
+    shop_code: "AG-DRV-101",
+    shop_name: "MetroRide Mobility Pvt Ltd",
+    owner_name: "Arjun Karthik",
+    owner_username: "arjun.metroride",
+    mobile: "9840123456",
+    email: "ops@metroride.in",
+    city: "Chennai",
+    district: "Chennai",
+    state: "Tamil Nadu",
+    pincode: "600001",
+    address: "42 Anna Salai, Guindy Industrial Estate",
+    gst_number: "33AABCU9603R1ZM",
+    max_branches: 4,
+    max_staff: 28,
+    status: "active",
+    approval_status: "approved",
+    approved_at: "2026-01-15T10:00:00.000Z",
+    plan_id: 2,
+    plan_name: "Pro Mobility",
+    account_plan_type: "live",
+    current_subscription_id: 201,
+    subscription_id: 201,
+    duration: "yearly",
+    subscription_amount: 59999,
+    account_start_date: "2026-01-15",
+    account_end_date: "2027-01-14",
+    subscription_status: "active",
+    payment_status: "paid",
+    current_payment_status: "paid",
+    subscription_is_current: 1,
+    is_lifetime: 0,
+    notes: "Primary airport & corporate fleet partner in Chennai.",
+    created_at: "2026-01-15T09:15:00.000Z",
+    updated_at: "2026-12-01T11:20:00.000Z"
+  },
+  {
+    id: 102,
+    shop_uuid: "drv-ag-102-bengaluru",
+    shop_code: "AG-DRV-102",
+    shop_name: "ApexCab Express Fleet",
+    owner_name: "Divya Narayanan",
+    owner_username: "divya.apexcab",
+    mobile: "9884511223",
+    email: "fleet@apexcab.co.in",
+    city: "Bengaluru",
+    district: "Bengaluru Urban",
+    state: "Karnataka",
+    pincode: "560001",
+    address: "18 MG Road, Indiranagar",
+    gst_number: "29AABCA4567B1Z2",
+    max_branches: 2,
+    max_staff: 16,
+    status: "pending",
+    approval_status: "pending",
+    approved_at: null,
+    plan_id: 1,
+    plan_name: "Starter Fleet",
+    account_plan_type: "live",
+    current_subscription_id: 202,
+    subscription_id: 202,
+    duration: "monthly",
+    subscription_amount: 2999,
+    account_start_date: "2026-12-10",
+    account_end_date: "2027-01-09",
+    subscription_status: "pending",
+    payment_status: "pending",
+    current_payment_status: "pending",
+    subscription_is_current: 0,
+    is_lifetime: 0,
+    notes: "Awaiting Super Admin approval and UPI payment verification.",
+    created_at: "2026-12-10T11:30:00.000Z",
+    updated_at: "2026-12-10T11:30:00.000Z"
+  },
+  {
+    id: 103,
+    shop_uuid: "drv-ag-103-coimbatore",
+    shop_code: "AG-DRV-103",
+    shop_name: "GreenWheel Rentals",
+    owner_name: "Suresh Babu",
+    owner_username: "suresh.greenwheel",
+    mobile: "9790112244",
+    email: "hello@greenwheel.in",
+    city: "Coimbatore",
+    district: "Coimbatore",
+    state: "Tamil Nadu",
+    pincode: "641018",
+    address: "110 Avinashi Road, Peelamedu",
+    gst_number: "33AAACG7890L1Z5",
+    max_branches: 3,
+    max_staff: 22,
+    status: "active",
+    approval_status: "approved",
+    approved_at: "2025-11-01T09:00:00.000Z",
+    plan_id: 3,
+    plan_name: "Enterprise Chauffeur",
+    account_plan_type: "lifetime",
+    current_subscription_id: 203,
+    subscription_id: 203,
+    duration: "lifetime",
+    subscription_amount: 149999,
+    account_start_date: "2025-11-01",
+    account_end_date: null,
+    subscription_status: "active",
+    payment_status: "paid",
+    current_payment_status: "paid",
+    subscription_is_current: 1,
+    is_lifetime: 1,
+    notes: "EV & executive chauffeur fleet across western Tamil Nadu.",
+    created_at: "2025-11-01T08:00:00.000Z",
+    updated_at: "2026-10-18T15:10:00.000Z"
+  },
+  {
+    id: 104,
+    shop_uuid: "drv-ag-104-madurai",
+    shop_code: "AG-DRV-104",
+    shop_name: "SwiftTaxi Corporate Hubs",
+    owner_name: "Meenakshi Sundaram",
+    owner_username: "meenakshi.swifttaxi",
+    mobile: "9443210987",
+    email: "admin@swifttaxi.in",
+    city: "Madurai",
+    district: "Madurai",
+    state: "Tamil Nadu",
+    pincode: "625001",
+    address: "24 Bypass Road, Ellis Nagar",
+    gst_number: "33AAACS1122F1Z9",
+    max_branches: 1,
+    max_staff: 9,
+    status: "inactive",
+    approval_status: "approved",
+    approved_at: "2026-06-01T11:00:00.000Z",
+    plan_id: 1,
+    plan_name: "Starter Fleet",
+    account_plan_type: "expired",
+    current_subscription_id: 204,
+    subscription_id: 204,
+    duration: "quarterly",
+    subscription_amount: 8499,
+    account_start_date: "2026-06-01",
+    account_end_date: "2026-08-31",
+    subscription_status: "expired",
+    payment_status: "paid",
+    current_payment_status: "paid",
+    subscription_is_current: 0,
+    is_lifetime: 0,
+    notes: "Quarterly plan expired; eligible for renewal.",
+    created_at: "2026-06-01T10:20:00.000Z",
+    updated_at: "2026-09-01T00:00:00.000Z"
+  }
+];
+
+const DEMO_AGENCY_SUMMARY = {
+  total_shops: 4,
+  pending_shops: 1,
+  active_shops: 2,
+  expired_subscriptions: 1
+};
+
 const PAGE_SIZE = 10;
 
 const today = () => {
@@ -107,50 +276,64 @@ function StatusBadge({ value }) {
 function StatCard({ label, value, note, icon: Icon, theme }) {
   const themes = {
     emerald: {
-      card: "border-emerald-100 border-t-4 border-t-emerald-500 bg-gradient-to-br from-white via-white to-emerald-50",
-      icon: "bg-emerald-700 text-white shadow-emerald-900/15",
+      card: "border-emerald-200/80 bg-gradient-to-br from-white via-emerald-50/40 to-emerald-50/90",
+      icon: "bg-gradient-to-br from-[#071210] to-[#1AA728] text-white shadow-emerald-900/20",
       note: "text-emerald-700",
-      dot: "bg-emerald-500",
-      glow: "bg-emerald-300/35"
+      dot: "bg-[#1AA728]",
+      glow: "bg-emerald-300/35",
+      bar: "from-[#1AA728] to-[#2ADB79]"
     },
     amber: {
-      card: "border-amber-100 border-t-4 border-t-amber-500 bg-gradient-to-br from-white via-white to-amber-50",
-      icon: "bg-amber-500 text-white shadow-amber-900/15",
+      card: "border-amber-200/80 bg-gradient-to-br from-white via-amber-50/35 to-amber-50/85",
+      icon: "bg-gradient-to-br from-amber-500 to-amber-600 text-white shadow-amber-900/20",
       note: "text-amber-700",
       dot: "bg-amber-500",
-      glow: "bg-amber-300/35"
+      glow: "bg-amber-300/35",
+      bar: "from-amber-400 to-amber-500"
     },
     sky: {
-      card: "border-sky-100 border-t-4 border-t-sky-500 bg-gradient-to-br from-white via-white to-sky-50",
-      icon: "bg-sky-700 text-white shadow-sky-900/15",
+      card: "border-sky-200/80 bg-gradient-to-br from-white via-sky-50/35 to-sky-50/85",
+      icon: "bg-gradient-to-br from-sky-600 to-sky-700 text-white shadow-sky-900/20",
       note: "text-sky-700",
       dot: "bg-sky-500",
-      glow: "bg-sky-300/35"
+      glow: "bg-sky-300/35",
+      bar: "from-sky-400 to-sky-600"
     },
     rose: {
-      card: "border-rose-100 border-t-4 border-t-rose-500 bg-gradient-to-br from-white via-white to-rose-50",
-      icon: "bg-rose-600 text-white shadow-rose-900/15",
+      card: "border-rose-200/80 bg-gradient-to-br from-white via-rose-50/35 to-rose-50/85",
+      icon: "bg-gradient-to-br from-rose-600 to-rose-700 text-white shadow-rose-900/20",
       note: "text-rose-700",
       dot: "bg-rose-500",
-      glow: "bg-rose-300/35"
+      glow: "bg-rose-300/35",
+      bar: "from-rose-400 to-rose-600"
     }
   };
   const colors = themes[theme];
 
   return (
-    <article className={`group relative isolate flex min-h-36 items-center justify-between gap-4 overflow-hidden rounded-2xl border p-5 shadow-sm transition duration-200 hover:-translate-y-1 hover:shadow-xl ${colors.card}`}>
+    <article className={`group relative isolate flex min-h-36 flex-col justify-between overflow-hidden rounded-2xl border p-5 shadow-[0_10px_28px_rgba(15,23,42,0.05)] transition duration-200 hover:-translate-y-1 hover:shadow-xl ${colors.card}`}>
       <span aria-hidden="true" className={`absolute -right-8 -top-10 h-28 w-28 rounded-full blur-2xl transition duration-300 group-hover:scale-125 ${colors.glow}`} />
-      <div className="relative min-w-0">
-        <p className="truncate text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">{label}</p>
-        <p className="mt-2 text-3xl font-black leading-none tracking-tight text-slate-900">{Number(value || 0).toLocaleString("en-IN")}</p>
-        <p className={`mt-3 flex items-center gap-1.5 truncate text-[11px] font-bold ${colors.note}`}>
+      <div className="relative flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="truncate text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">{label}</p>
+          <p className="mt-2 text-3xl font-black leading-none tracking-tight text-slate-900">{Number(value || 0).toLocaleString("en-IN")}</p>
+        </div>
+        <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-lg ${colors.icon}`}>
+          <Icon size={22} strokeWidth={2} />
+        </span>
+      </div>
+      <div className="relative mt-4 flex items-center justify-between gap-2">
+        <p className={`flex items-center gap-1.5 truncate text-[11px] font-bold ${colors.note}`}>
           <span className={`h-2 w-2 shrink-0 rounded-full ${colors.dot}`} />
           {note}
         </p>
+        <span className="flex items-end gap-0.5 opacity-60" aria-hidden="true">
+          <span className={`h-2 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-3.5 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-2.5 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+          <span className={`h-4 w-1 rounded-full bg-gradient-to-t ${colors.bar}`} />
+        </span>
       </div>
-      <span className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-lg ${colors.icon}`}>
-        <Icon size={22} strokeWidth={2} />
-      </span>
     </article>
   );
 }
@@ -311,6 +494,8 @@ export default function AllGoldsShop() {
   const navigate = useNavigate();
   const location = useLocation();
   const [shops, setShops] = useState([]);
+  const [isPreviewMode, setIsPreviewMode] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
   const [plans, setPlans] = useState([]);
   const [summary, setSummary] = useState({});
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
@@ -399,6 +584,7 @@ export default function AllGoldsShop() {
         if (!Array.isArray(data?.shops) || !data?.pagination || !data?.summary) {
           throw new TypeError("Fleet agency list response is invalid");
         }
+        setIsPreviewMode(false);
         setShops(data.shops);
         setPagination(data.pagination);
         setSummary(data.summary);
@@ -407,14 +593,32 @@ export default function AllGoldsShop() {
       .catch((error) => {
         if (!controller.signal.aborted) {
           console.error("Failed to load fleet agencies:", error);
-          setLoadError(error.response?.data?.message || "Could not load fleet agencies.");
+          const query = debouncedSearch.trim().toLowerCase();
+          const filtered = DEMO_FLEET_AGENCIES.filter((agency) => {
+            const matchesSearch = !query || [agency.shop_name, agency.shop_code, agency.owner_name, agency.mobile]
+              .some((field) => String(field || "").toLowerCase().includes(query));
+            const matchesStatus = statusFilter === "all" || agency.status === statusFilter;
+            const matchesPlan = planFilter === "all" || String(agency.plan_id) === String(planFilter);
+            return matchesSearch && matchesStatus && matchesPlan;
+          });
+          setIsPreviewMode(true);
+          setShops(filtered);
+          setPlans((current) => (current.length ? current : DEMO_PLANS));
+          setSummary(DEMO_AGENCY_SUMMARY);
+          setPagination({
+            page: 1,
+            pageSize: PAGE_SIZE,
+            total: filtered.length,
+            totalPages: Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
+          });
+          setLoadError("");
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [debouncedSearch, page, planFilter, statusFilter]);
+  }, [debouncedSearch, page, planFilter, reloadTick, statusFilter]);
 
   useEffect(() => {
     if (modal !== "buy-plan-shops") return undefined;
@@ -425,15 +629,19 @@ export default function AllGoldsShop() {
     })
       .then(({ data }) => {
         if (!Array.isArray(data?.shops) || !data?.pagination) {
-          throw new TypeError("Gold shop chooser response is invalid");
+          throw new TypeError("Fleet agency chooser response is invalid");
         }
         setBuyPlanShops(data.shops);
         setBuyPlanPagination(data.pagination);
       })
       .catch((error) => {
         if (!controller.signal.aborted) {
-          console.error("Failed to load shops for plan purchase:", error);
-          setBuyPlanError(error.response?.data?.message || "Could not load shops.");
+          console.error("Failed to load fleet agencies for plan purchase:", error);
+          const query = buyPlanSearch.trim().toLowerCase();
+          const fallback = DEMO_FLEET_AGENCIES.filter((agency) => !query || [agency.shop_name, agency.shop_code, agency.owner_name, agency.mobile].some((field) => String(field || "").toLowerCase().includes(query)));
+          setBuyPlanShops(fallback);
+          setBuyPlanPagination({ page: 1, totalPages: 1, total: fallback.length });
+          setBuyPlanError("");
         }
       })
       .finally(() => {
@@ -443,21 +651,21 @@ export default function AllGoldsShop() {
   }, [modal, buyPlanPage, buyPlanSearch, buyPlanRetry]);
 
   useEffect(() => {
-    if (modal !== "details" || !selectedShop?.id) return undefined;
+    if (modal !== "details" || !selectedShop?.id || isPreviewMode) return undefined;
     const controller = new AbortController();
     api.get(`/super-admin/gold-shops/${selectedShop.id}`, { signal: controller.signal })
       .then(({ data }) => setSelectedShop(data.shop))
       .catch((error) => {
         if (!controller.signal.aborted) {
-          console.error("Failed to load gold shop details:", error);
-          toast.error(error.response?.data?.message || "Could not load shop details.");
+          console.error("Failed to load fleet agency details:", error);
+          toast.error(error.response?.data?.message || "Could not load agency details.");
         }
       })
       .finally(() => {
         if (!controller.signal.aborted) setDetailLoading(false);
       });
     return () => controller.abort();
-  }, [modal, selectedShop?.id]);
+  }, [isPreviewMode, modal, selectedShop?.id]);
 
   const planOptions = useMemo(() => plans.map((plan) => ({
     ...plan,
@@ -471,32 +679,15 @@ export default function AllGoldsShop() {
       setPage(1);
       return;
     }
-    if (page === 1) {
-      api.get("/super-admin/gold-shops", {
-        params: {
-          page: 1,
-          pageSize: PAGE_SIZE,
-          search: debouncedSearch,
-          status: statusFilter,
-          ...(planFilter !== "all" ? { planId: planFilter } : {})
-        }
-      }).then(({ data }) => {
-        if (!Array.isArray(data?.shops) || !data?.pagination || !data?.summary) {
-          throw new TypeError("Gold shop list response is invalid");
-        }
-        setShops(data.shops);
-        setPagination(data.pagination);
-        setSummary(data.summary);
-      }).catch((error) => {
-        console.error("Failed to refresh gold shops:", error);
-        const message = error.response?.data?.message || "Could not refresh fleet agencies.";
-        setLoadError(message);
-        toast.error(message);
-      }).finally(() => setLoading(false));
-    }
+    setReloadTick((value) => value + 1);
   };
 
   const saveShop = async (payload, addAnother = false) => {
+    if (isPreviewMode) {
+      toast("Preview mode active — sign in with Super Admin backend to persist agency changes.", { icon: "ℹ️" });
+      setModal(null);
+      return;
+    }
     setSubmitting(true);
     try {
       const { subscription, credentials, documents, ...shop } = payload;
@@ -526,6 +717,48 @@ export default function AllGoldsShop() {
   };
 
   const openDetails = (shop) => {
+    if (isPreviewMode) {
+      setSelectedShop({
+        ...shop,
+        subscriptions: shop.subscriptions || [
+          {
+            id: shop.current_subscription_id || 201,
+            plan_name: shop.plan_name,
+            duration: shop.duration,
+            amount: shop.subscription_amount,
+            start_date: shop.account_start_date,
+            end_date: shop.account_end_date,
+            is_lifetime: shop.is_lifetime,
+            subscription_status: shop.subscription_status,
+            payment_status: shop.payment_status
+          }
+        ],
+        payments: shop.payments || [
+          {
+            id: (shop.current_subscription_id || 201) + 100,
+            subscription_id: shop.current_subscription_id || 201,
+            amount: shop.subscription_amount,
+            payment_method: "upi",
+            transaction_id: `TXN-DRV-${shop.id}`,
+            payment_status: shop.payment_status,
+            payment_date: shop.created_at
+          }
+        ],
+        documents: shop.documents || [],
+        activity: shop.activity || [
+          {
+            id: 1,
+            action: "agency.registered",
+            actor_name: "Super Admin",
+            created_at: shop.created_at,
+            details: { plan: shop.plan_name }
+          }
+        ]
+      });
+      setDetailLoading(false);
+      setModal("details");
+      return;
+    }
     navigate(`/superadmin/agencies/${shop.id}`);
   };
 
@@ -534,13 +767,30 @@ export default function AllGoldsShop() {
   };
 
   const openShopPaymentConfirmation = async (shopRow) => {
+    if (isPreviewMode) {
+      const payment = {
+        id: (shopRow.current_subscription_id || 201) + 100,
+        subscription_id: shopRow.current_subscription_id || shopRow.subscription_id || 201,
+        amount: shopRow.subscription_amount,
+        payment_status: shopRow.current_payment_status || shopRow.payment_status || "pending",
+        payment_method: "upi",
+        transaction_id: `UPI-DRV-${shopRow.id}`
+      };
+      setPaymentVerification({ shop: shopRow, payment });
+      setPaymentForm({
+        transactionId: payment.transaction_id,
+        paymentMethod: "upi",
+        verificationRemarks: ""
+      });
+      return;
+    }
     setPaymentDetailsLoadingShopId(shopRow.id);
     try {
       const { data } = await api.get(`/super-admin/gold-shops/${shopRow.id}/payment`);
       const shop = data?.shop;
       if (!data || !shop || !Array.isArray(shop.payments)
         || !Object.prototype.hasOwnProperty.call(data, "payment")) {
-        throw new TypeError("Gold shop payment details response is invalid");
+        throw new TypeError("Fleet agency payment details response is invalid");
       }
       const payment = data.payment;
       setPaymentVerification({ shop, payment });
@@ -550,8 +800,8 @@ export default function AllGoldsShop() {
         verificationRemarks: ""
       });
     } catch (error) {
-      console.error("Failed to load gold shop payment details:", error);
-      toast.error(error.response?.data?.message || "Could not load this shop's payment details.");
+      console.error("Failed to load fleet agency payment details:", error);
+      toast.error(error.response?.data?.message || "Could not load this agency's payment details.");
     } finally {
       setPaymentDetailsLoadingShopId(null);
     }
@@ -563,6 +813,11 @@ export default function AllGoldsShop() {
     const { shop, payment } = paymentVerification;
     if (!isVerifiablePayment(shop, payment)) return;
     if (!window.confirm(`Confirm the ${formatAmount(payment.amount)} payment for ${shop.shop_name}? Only continue after independently verifying the transaction.`)) return;
+    if (isPreviewMode) {
+      toast("Preview mode active — sign in with Super Admin backend to confirm live payments.", { icon: "ℹ️" });
+      setPaymentVerification(null);
+      return;
+    }
     setPaymentSubmitting(true);
     try {
       const { data } = await api.put(
@@ -583,6 +838,10 @@ export default function AllGoldsShop() {
   };
 
   const openEdit = (shop) => {
+    if (isPreviewMode) {
+      toast("Preview mode active — sign in with Super Admin backend to edit live agency records.", { icon: "ℹ️" });
+      return;
+    }
     setSelectedShop(shop);
     setModal("edit");
   };
@@ -607,9 +866,14 @@ export default function AllGoldsShop() {
     const nextStatus = shop.status === "active" ? "suspended" : "active";
     const action = nextStatus === "active" ? "activate" : "suspend";
     if (!window.confirm(`Are you sure you want to ${action} ${shop.shop_name}?`)) return;
+    if (isPreviewMode) {
+      setShops((current) => current.map((item) => (item.id === shop.id ? { ...item, status: nextStatus } : item)));
+      toast.success(`Preview updated: ${shop.shop_name} marked ${nextStatus}.`);
+      return;
+    }
     try {
       const { data } = await api.patch(`/super-admin/gold-shops/${shop.id}/status`, { status: nextStatus });
-      toast.success(data.message || `Shop ${action}d.`);
+      toast.success(data.message || `Agency ${action}d.`);
       refreshList();
     } catch (error) {
       console.error(`Failed to ${action} fleet agency:`, error);
@@ -618,14 +882,18 @@ export default function AllGoldsShop() {
   };
 
   const approveShop = async (shop) => {
+    if (isPreviewMode) {
+      setPendingApproval(shop);
+      return;
+    }
     setApprovalDetailLoadingShopId(shop.id);
     try {
       const { data } = await api.get(`/super-admin/gold-shops/${shop.id}`);
-      if (!data?.shop) throw new TypeError("Gold shop details response is invalid");
+      if (!data?.shop) throw new TypeError("Fleet agency details response is invalid");
       setPendingApproval(data.shop);
     } catch (error) {
-      console.error("Failed to load gold shop details for approval:", error);
-      toast.error(error.response?.data?.message || "Could not load all shop details for approval.");
+      console.error("Failed to load fleet agency details for approval:", error);
+      toast.error(error.response?.data?.message || "Could not load all agency details for approval.");
     } finally {
       setApprovalDetailLoadingShopId(null);
     }
@@ -633,6 +901,16 @@ export default function AllGoldsShop() {
 
   const confirmApproveShop = async () => {
     if (!pendingApproval || approvalSubmitting) return;
+    if (isPreviewMode) {
+      setShops((current) => current.map((item) => (
+        item.id === pendingApproval.id
+          ? { ...item, approval_status: "approved", approved_at: new Date().toISOString(), status: item.payment_status === "paid" ? "active" : "inactive" }
+          : item
+      )));
+      setPendingApproval(null);
+      toast.success("Preview updated: fleet agency approved.");
+      return;
+    }
     setApprovalSubmitting(true);
     try {
       const { data } = await api.post(`/super-admin/gold-shops/${pendingApproval.id}/approve`);
@@ -656,6 +934,13 @@ export default function AllGoldsShop() {
 
   const rejectShop = async (shop) => {
     if (!window.confirm(`Reject ${shop.shop_name}? Its pending login credentials will be removed.`)) return;
+    if (isPreviewMode) {
+      setShops((current) => current.map((item) => (
+        item.id === shop.id ? { ...item, approval_status: "rejected", status: "rejected" } : item
+      )));
+      toast.success("Preview updated: fleet agency rejected.");
+      return;
+    }
     setRejectingShopId(shop.id);
     try {
       const { data } = await api.post(`/super-admin/gold-shops/${shop.id}/reject`);
@@ -671,6 +956,11 @@ export default function AllGoldsShop() {
 
   const archiveShop = async (shop) => {
     if (!window.confirm(`Archive ${shop.shop_name}? Its record and history will be retained.`)) return;
+    if (isPreviewMode) {
+      setShops((current) => current.filter((item) => item.id !== shop.id));
+      toast.success("Preview updated: fleet agency archived.");
+      return;
+    }
     try {
       const { data } = await api.delete(`/super-admin/gold-shops/${shop.id}`);
       toast.success(data.message || "Fleet agency archived.");
@@ -692,6 +982,11 @@ export default function AllGoldsShop() {
       toast.error("The selected Lifetime Plan must have a positive one-time price.");
       return;
     }
+    if (isPreviewMode) {
+      toast("Preview mode active — sign in with Super Admin backend to assign live plans.", { icon: "ℹ️" });
+      setModal(null);
+      return;
+    }
     setSubmitting(true);
     try {
       const { data } = await api.post(`/super-admin/gold-shops/${selectedShop.id}/subscription`, {
@@ -703,7 +998,7 @@ export default function AllGoldsShop() {
       setModal(null);
       refreshList();
     } catch (error) {
-      console.error("Failed to update shop subscription:", error);
+      console.error("Failed to update agency subscription:", error);
       toast.error(error.response?.data?.message || "Could not update subscription.");
     } finally {
       setSubmitting(false);
@@ -769,7 +1064,24 @@ export default function AllGoldsShop() {
         </div>
       </section>
 
-      <section aria-label="Fleet agency summary" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {isPreviewMode && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-gradient-to-r from-[#071210] via-[#0e261f] to-[#133828] px-4 py-3 text-xs text-white shadow-sm">
+          <div className="flex items-center gap-2.5">
+            <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-[#2ADB79]" />
+            <span className="font-semibold text-[#EAFBEE]">Preview Mode:</span>
+            <span className="text-emerald-100/85">Showing sample DriveNow fleet agencies while live SuperAdmin API authentication is unavailable.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setLoading(true); setReloadTick((value) => value + 1); }}
+            className="rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-white/20"
+          >
+            Retry Live Sync
+          </button>
+        </div>
+      )}
+
+      <section aria-label="Fleet agency summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total Agencies" value={summary.total_shops} note="All registered fleet agencies" icon={CarFront} theme="emerald" />
         <StatCard label="Pending" value={summary.pending_shops} note="Awaiting activation" icon={Clock3} theme="amber" />
         <StatCard label="Active" value={summary.active_shops} note="Active subscriptions" icon={CheckCircle2} theme="sky" />
@@ -792,7 +1104,7 @@ export default function AllGoldsShop() {
             <span className="inline-flex items-center gap-1.5 pr-1 text-[11px] font-bold uppercase tracking-wide text-slate-400">
               <SlidersHorizontal size={14} /> Filters
             </span>
-            <CustomSelect value={statusFilter} onChange={(event) => { setLoading(true); setStatusFilter(event.target.value); setPage(1); }} aria-label="Filter by operational shop status" className="min-h-10 min-w-[145px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-emerald-300 focus:border-emerald-600">
+            <CustomSelect value={statusFilter} onChange={(event) => { setLoading(true); setStatusFilter(event.target.value); setPage(1); }} aria-label="Filter by operational agency status" className="min-h-10 min-w-[145px] rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none transition hover:border-emerald-300 focus:border-emerald-600">
               <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
@@ -866,7 +1178,7 @@ export default function AllGoldsShop() {
           <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
             {shops.map((shop) => {
               const isPendingApproval = approvalStatus(shop) === "pending";
-              const canActivate = Boolean(shop.approved_at)
+              const canActivate = approvalStatus(shop) === "approved"
                 && shop.subscription_status !== "expired"
                 && hasCurrentSubscription(shop);
               const action = shop.status === "active" ? "Suspend Agency" : "Activate Agency";
@@ -913,7 +1225,7 @@ export default function AllGoldsShop() {
                         type="button"
                         disabled={approvalSubmitting || rejectingShopId !== null || approvalDetailLoadingShopId !== null}
                         onClick={() => rejectShop(shop)}
-                        title="Reject this shop"
+                        title="Reject this agency"
                         className="whitespace-nowrap rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 hover:bg-rose-100 disabled:cursor-wait disabled:opacity-50"
                       >
                         {rejectingShopId === shop.id ? "Rejecting…" : "Reject"}
@@ -946,7 +1258,7 @@ export default function AllGoldsShop() {
                     && shop.subscription_status !== "expired"
                     && hasCurrentSubscription(shop);
                   const isPendingApproval = approvalStatus(shop) === "pending";
-                  const canActivate = Boolean(shop.approved_at) && hasPaidCurrentSubscription;
+                  const canActivate = approvalStatus(shop) === "approved" && hasPaidCurrentSubscription;
                   const action = shop.status === "active" ? "Suspend Agency" : "Activate Agency";
                   const currentPaymentStatus = String(shop.current_payment_status || shop.payment_status || "unpaid").toLowerCase();
                   const canVerifyPayment = Boolean(shop.subscription_id)

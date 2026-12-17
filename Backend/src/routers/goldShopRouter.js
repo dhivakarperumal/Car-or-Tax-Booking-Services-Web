@@ -16,7 +16,7 @@ function requireSuperadmin(request, response, next) {
   const authorization = request.get("authorization") || "";
   const [scheme, token] = authorization.split(" ");
   if (scheme !== "Bearer" || !token) {
-    return response.status(401).json({ message: "Sign in as a super admin to manage gold shops." });
+    return response.status(401).json({ message: "Sign in as a super admin to manage fleet agencies." });
   }
   try {
     request.auth = jwt.verify(token, process.env.JWT_SECRET);
@@ -34,7 +34,7 @@ function parseMultipartPayload(request, response, next) {
     try {
       request.body = JSON.parse(request.body.payload);
     } catch {
-      return response.status(400).json({ message: "Shop details must contain valid JSON." });
+      return response.status(400).json({ message: "Agency details must contain valid JSON." });
     }
   }
   return next();
@@ -77,7 +77,7 @@ function decryptAadhaar(value) {
     decipher.setAuthTag(Buffer.from(tagHex, "hex"));
     return Buffer.concat([decipher.update(Buffer.from(dataHex, "hex")), decipher.final()]).toString("utf8");
   } catch (cause) {
-    const error = new Error("Could not decrypt stored shop identity data.");
+    const error = new Error("Could not decrypt stored agency identity data.");
     error.cause = cause;
     throw error;
   }
@@ -98,7 +98,7 @@ function normalizeShop(body, { creating }) {
   const gstNumber = value("gstNumber").toUpperCase();
   const notes = value("notes");
   const credentials = body?.credentials;
-  if (shopName.length < 2 || shopName.length > 150) return { error: "Shop name must be between 2 and 150 characters." };
+  if (shopName.length < 2 || shopName.length > 150) return { error: "Agency name must be between 2 and 150 characters." };
   if (ownerName.length < 2 || ownerName.length > 150) return { error: "Owner name must be between 2 and 150 characters." };
   if (!/^[6-9]\d{9}$/.test(mobile)) return { error: "Enter a valid 10-digit Indian mobile number." };
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 191) return { error: "Enter a valid email address." };
@@ -106,7 +106,7 @@ function normalizeShop(body, { creating }) {
   if (gstNumber && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstNumber)) {
     return { error: "Enter a valid 15-character GSTIN." };
   }
-  if (!address || address.length > 2000) return { error: "Shop address is required and must be 2000 characters or fewer." };
+  if (!address || address.length > 2000) return { error: "Agency address is required and must be 2000 characters or fewer." };
   if (!city || city.length > 120 || !district || district.length > 120 || !state || state.length > 120) {
     return { error: "Enter valid city, district, and state values." };
   }
@@ -120,9 +120,9 @@ function normalizeShop(body, { creating }) {
   if (creating) {
     const username = typeof credentials?.username === "string" ? credentials.username.trim() : "";
     const password = typeof credentials?.password === "string" ? credentials.password : "";
-    if (!/^[A-Za-z0-9._@+-]{3,150}$/.test(username)) return { error: "Enter a valid shop admin username." };
+    if (!/^[A-Za-z0-9._@+-]{3,150}$/.test(username)) return { error: "Enter a valid agency admin username." };
     if (password.length < 8 || Buffer.byteLength(password, "utf8") > 72) {
-      return { error: "Shop admin password must be at least 8 characters and no more than 72 bytes." };
+      return { error: "Agency admin password must be at least 8 characters and no more than 72 bytes." };
     }
     return {
       data: {
@@ -201,7 +201,7 @@ function mapShop(row, { includeAadhaar = true } = {}) {
 }
 
 function createShopCode() {
-  return `GS-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
+  return `AG-${Date.now().toString(36).toUpperCase()}-${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 }
 
 function createShopRouter(pool) {
@@ -421,7 +421,7 @@ function createShopRouter(pool) {
     const where = conditions.join(" AND ");
     try {
       const [[total]] = await pool.execute(`SELECT COUNT(*) AS total FROM gold_shops gs LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id WHERE ${where}`, params);
-      const [rows] = await pool.execute(
+      const [rows] = await pool.query(
         `SELECT gs.*, s.plan_name, s.duration, s.duration_days, s.amount AS subscription_amount,
                 s.start_date AS account_start_date, s.end_date AS account_end_date,
                 s.subscription_status, s.payment_status, s.id AS subscription_id, s.is_lifetime,
@@ -433,7 +433,7 @@ function createShopRouter(pool) {
          LEFT JOIN subscription_plans p ON p.id = s.plan_id
          LEFT JOIN gold_shop_payments pay ON pay.subscription_id = s.id
          WHERE ${where} ORDER BY gs.created_at DESC, gs.id DESC LIMIT ? OFFSET ?`,
-        [...params, pageSize, (page - 1) * pageSize],
+        [...params, Number(pageSize), Number((page - 1) * pageSize)],
       );
       const [summaryRows] = await pool.execute(
         `SELECT COUNT(*) AS total_shops,
@@ -496,11 +496,11 @@ function createShopRouter(pool) {
       await recordActivity(connection, result.insertId, request, "shop.created");
       await connection.commit();
       transactionStarted = false;
-      return response.status(201).json({ message: "Gold shop created and submitted for approval.", shop: await getShop(result.insertId) });
+      return response.status(201).json({ message: "Fleet agency created and submitted for approval.", shop: await getShop(result.insertId) });
     } catch (err) {
       if (transactionStarted) await connection.rollback();
       if (uploadedFileName) await fs.rm(path.join(uploadsDirectory, uploadedFileName), { force: true });
-      if (err.code === "ER_DUP_ENTRY") return response.status(409).json({ message: "A shop with this email or mobile number already exists." });
+      if (err.code === "ER_DUP_ENTRY") return response.status(409).json({ message: "An agency with this email or mobile number already exists." });
       return next(err);
     } finally {
       connection.release();
@@ -509,10 +509,10 @@ function createShopRouter(pool) {
 
   router.get("/:id/payment", async (request, response, next) => {
     const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid shop ID." });
+    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid agency ID." });
     try {
       const shop = await getShop(id);
-      if (!shop) return response.status(404).json({ message: "Gold shop not found." });
+      if (!shop) return response.status(404).json({ message: "Fleet agency not found." });
       const full = await getFullShop(id);
       const payment = full.payments.find((item) => Number(item.subscription_id) === Number(shop.current_subscription_id)) || null;
       return response.json({ shop: full, payment });
@@ -525,14 +525,14 @@ function createShopRouter(pool) {
     const shopId = Number(request.params.id);
     const documentId = Number(request.params.documentId);
     if (!Number.isSafeInteger(shopId) || shopId < 1 || !Number.isSafeInteger(documentId) || documentId < 1) {
-      return response.status(400).json({ message: "Invalid shop or document ID." });
+      return response.status(400).json({ message: "Invalid agency or document ID." });
     }
     try {
       const [documents] = await pool.execute(
         "SELECT original_name, stored_name, mime_type FROM gold_shop_documents WHERE id = ? AND shop_id = ?",
         [documentId, shopId],
       );
-      if (!documents[0]) return response.status(404).json({ message: "Shop document not found." });
+      if (!documents[0]) return response.status(404).json({ message: "Agency document not found." });
       return response.download(path.join(uploadsDirectory, path.basename(documents[0].stored_name)), documents[0].original_name);
     } catch (error) {
       return next(error);
@@ -541,10 +541,10 @@ function createShopRouter(pool) {
 
   router.get("/:id", async (request, response, next) => {
     const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid shop ID." });
+    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid agency ID." });
     try {
       const shop = await getFullShop(id);
-      if (!shop) return response.status(404).json({ message: "Gold shop not found." });
+      if (!shop) return response.status(404).json({ message: "Fleet agency not found." });
       return response.json({ shop });
     } catch (error) {
       return next(error);
@@ -553,7 +553,7 @@ function createShopRouter(pool) {
 
   router.put("/:id", profileUpload, parseMultipartPayload, async (request, response, next) => {
     const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid shop ID." });
+    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid agency ID." });
     const { data, error } = normalizeShop(request.body, { creating: false });
     if (error) return response.status(400).json({ message: error });
     const connection = await pool.getConnection();
@@ -566,7 +566,7 @@ function createShopRouter(pool) {
       if (!existing[0]) {
         await connection.rollback();
         transactionStarted = false;
-        return response.status(404).json({ message: "Gold shop not found." });
+        return response.status(404).json({ message: "Fleet agency not found." });
       }
       const columns = Object.keys(data);
       await connection.execute(
@@ -583,11 +583,11 @@ function createShopRouter(pool) {
       await recordActivity(connection, id, request, "shop.updated");
       await connection.commit();
       transactionStarted = false;
-      return response.json({ message: "Gold shop updated.", shop: await getShop(id) });
+      return response.json({ message: "Fleet agency updated.", shop: await getShop(id) });
     } catch (err) {
       if (transactionStarted) await connection.rollback();
       if (uploadedFileName) await fs.rm(path.join(uploadsDirectory, uploadedFileName), { force: true });
-      if (err.code === "ER_DUP_ENTRY") return response.status(409).json({ message: "A shop or user with this email or mobile number already exists." });
+      if (err.code === "ER_DUP_ENTRY") return response.status(409).json({ message: "An agency or user with this email or mobile number already exists." });
       return next(err);
     } finally {
       connection.release();
@@ -597,8 +597,8 @@ function createShopRouter(pool) {
   router.patch("/:id/status", async (request, response, next) => {
     const id = Number(request.params.id);
     const status = request.body?.status;
-    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid shop ID." });
-    if (!["active", "suspended"].includes(status)) return response.status(400).json({ message: "Shop status must be active or suspended." });
+    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid agency ID." });
+    if (!["active", "suspended"].includes(status)) return response.status(400).json({ message: "Agency status must be active or suspended." });
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
@@ -610,20 +610,20 @@ function createShopRouter(pool) {
       );
       if (!rows[0]) {
         await connection.rollback();
-        return response.status(404).json({ message: "Gold shop not found." });
+        return response.status(404).json({ message: "Fleet agency not found." });
       }
       if (status === "active" && (rows[0].approval_status !== "approved"
         || rows[0].payment_status !== "paid"
         || rows[0].subscription_status !== "active"
         || (rows[0].end_date && String(rows[0].end_date).slice(0, 10) < new Date().toISOString().slice(0, 10)))) {
         await connection.rollback();
-        return response.status(409).json({ message: "Approval and a current paid subscription are required to activate this shop." });
+        return response.status(409).json({ message: "Approval and a current paid subscription are required to activate this agency." });
       }
       await connection.execute("UPDATE gold_shops SET status = ?, updated_by_user_id = ? WHERE id = ?",
         [status, request.auth.user_id || String(request.auth.id || ""), id]);
       await recordActivity(connection, id, request, status === "active" ? "shop.activated" : "shop.suspended");
       await connection.commit();
-      return response.json({ message: `Shop ${status}.` });
+      return response.json({ message: `Agency ${status}.` });
     } catch (error) {
       await connection.rollback();
       return next(error);
@@ -634,7 +634,7 @@ function createShopRouter(pool) {
 
   router.post("/:id/approve", async (request, response, next) => {
     const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid shop ID." });
+    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid agency ID." });
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
@@ -647,11 +647,11 @@ function createShopRouter(pool) {
       const shop = rows[0];
       if (!shop) {
         await connection.rollback();
-        return response.status(404).json({ message: "Gold shop not found." });
+        return response.status(404).json({ message: "Fleet agency not found." });
       }
       if (shop.approval_status !== "pending") {
         await connection.rollback();
-        return response.status(409).json({ message: "Only pending shops can be approved." });
+        return response.status(409).json({ message: "Only pending agencies can be approved." });
       }
       const [currentSubscriptionRows] = await connection.execute(
         `SELECT s.subscription_status, s.payment_status, s.end_date, s.is_lifetime
@@ -668,7 +668,7 @@ function createShopRouter(pool) {
       let ownerUserId = shop.owner_user_id;
       if (!ownerUserId) {
         const userId = crypto.randomUUID();
-        const customerCode = `GOLD-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
+        const customerCode = `DRV-${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
         const [created] = await connection.execute(
           `INSERT INTO users (user_id, customer_code, username, email, phone, password_hash, role, status)
            VALUES (?, ?, ?, ?, ?, ?, 'customer', 'active')`,
@@ -685,7 +685,7 @@ function createShopRouter(pool) {
       await recordActivity(connection, id, request, "shop.approved");
       await connection.commit();
       return response.json({
-        message: "Gold shop approved.",
+        message: "Fleet agency approved.",
         shop: await getShop(id),
         credentials: { identifier: shop.email },
       });
@@ -700,23 +700,23 @@ function createShopRouter(pool) {
 
   router.post("/:id/reject", async (request, response, next) => {
     const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid shop ID." });
+    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid agency ID." });
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
       const [rows] = await connection.execute("SELECT id, approval_status FROM gold_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
       if (!rows[0]) {
         await connection.rollback();
-        return response.status(404).json({ message: "Gold shop not found." });
+        return response.status(404).json({ message: "Fleet agency not found." });
       }
       if (rows[0].approval_status !== "pending") {
         await connection.rollback();
-        return response.status(409).json({ message: "Only pending shops can be rejected." });
+        return response.status(409).json({ message: "Only pending agencies can be rejected." });
       }
       await connection.execute("UPDATE gold_shops SET approval_status = 'rejected', status = 'rejected', pending_password_hash = NULL WHERE id = ?", [id]);
       await recordActivity(connection, id, request, "shop.rejected");
       await connection.commit();
-      return response.json({ message: "Gold shop rejected." });
+      return response.json({ message: "Fleet agency rejected." });
     } catch (error) {
       await connection.rollback();
       return next(error);
@@ -727,14 +727,14 @@ function createShopRouter(pool) {
 
   router.delete("/:id", async (request, response, next) => {
     const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid shop ID." });
+    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid agency ID." });
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
       const [rows] = await connection.execute("SELECT id, owner_user_id FROM gold_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
       if (!rows[0]) {
         await connection.rollback();
-        return response.status(404).json({ message: "Gold shop not found." });
+        return response.status(404).json({ message: "Fleet agency not found." });
       }
       await connection.execute("UPDATE gold_shops SET archived_at = CURRENT_TIMESTAMP, status = 'inactive', pending_password_hash = NULL WHERE id = ?", [id]);
       if (rows[0].owner_user_id) {
@@ -742,7 +742,7 @@ function createShopRouter(pool) {
       }
       await recordActivity(connection, id, request, "shop.archived");
       await connection.commit();
-      return response.json({ message: "Gold shop archived. Its history has been retained." });
+      return response.json({ message: "Fleet agency archived. Its history has been retained." });
     } catch (error) {
       await connection.rollback();
       return next(error);
@@ -753,14 +753,14 @@ function createShopRouter(pool) {
 
   router.post("/:id/subscription", async (request, response, next) => {
     const id = Number(request.params.id);
-    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid shop ID." });
+    if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Invalid agency ID." });
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
       const [shops] = await connection.execute("SELECT id FROM gold_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
       if (!shops[0]) {
         await connection.rollback();
-        return response.status(404).json({ message: "Gold shop not found." });
+        return response.status(404).json({ message: "Fleet agency not found." });
       }
       const subscriptionId = await createSubscription(
         connection, id, request.body?.planId, request.body?.duration, request.body?.startDate, request,
@@ -856,10 +856,10 @@ function createShopRouter(pool) {
 
   router.put("/:id/payment/verify", async (request, response, next) => {
     const shopId = Number(request.params.id);
-    if (!Number.isSafeInteger(shopId) || shopId < 1) return response.status(400).json({ message: "Invalid shop ID." });
+    if (!Number.isSafeInteger(shopId) || shopId < 1) return response.status(400).json({ message: "Invalid agency ID." });
     try {
       const shop = await getShop(shopId);
-      if (!shop) return response.status(404).json({ message: "Gold shop not found." });
+      if (!shop) return response.status(404).json({ message: "Fleet agency not found." });
       const payment = (await getFullShop(shopId)).payments
         .find((item) => Number(item.subscription_id) === Number(shop.current_subscription_id));
       if (!payment) return response.status(404).json({ message: "Current subscription payment not found." });
@@ -874,7 +874,7 @@ function createShopRouter(pool) {
     const shopId = Number(request.params.id);
     const paymentId = Number(request.params.paymentId);
     if (!Number.isSafeInteger(shopId) || shopId < 1 || !Number.isSafeInteger(paymentId) || paymentId < 1) {
-      return response.status(400).json({ message: "Invalid shop or payment ID." });
+      return response.status(400).json({ message: "Invalid agency or payment ID." });
     }
     try {
       const shop = await verifyPayment(shopId, paymentId, request.body || {}, request);

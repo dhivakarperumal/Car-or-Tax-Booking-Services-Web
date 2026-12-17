@@ -107,7 +107,7 @@ export default function GoldShopDetails() {
     const controller = new AbortController();
     api.get(`/super-admin/gold-shops/${id}`, { signal: controller.signal })
       .then(({ data }) => {
-        if (!data?.shop) throw new TypeError("Gold shop details response is invalid");
+        if (!data?.shop) throw new TypeError("Fleet agency details response is invalid");
         setDetails({ shopId: id, shop: data.shop, loading: false, error: "" });
       })
       .catch((error) => {

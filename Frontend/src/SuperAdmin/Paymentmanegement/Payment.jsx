@@ -202,7 +202,7 @@ export default function PaymentManagement({ shopType = "all" }) {
   const [fullDetail, setFullDetail] = useState(null);
 
   const [approveTarget, setApproveTarget] = useState(null); // payment to approve
-  const [approveForm, setApproveForm] = useState({ transactionId: "", paymentMethod: "Bank Transfer", paymentReference: "", notes: "" });
+  const [approveForm, setApproveForm] = useState({ transactionId: "", paymentMethod: "cash", paymentReference: "", notes: "" });
   const [approving, setApproving] = useState(false);
 
   const [rejectTarget, setRejectTarget] = useState(null); // payment to reject
@@ -308,9 +308,10 @@ export default function PaymentManagement({ shopType = "all" }) {
   // Open Approve Modal
   const openApproveModal = (payment) => {
     setApproveTarget(payment);
+    const paymentMethod = String(payment.paymentMethod || "").toLowerCase();
     setApproveForm({
       transactionId: payment.transactionId !== "PENDING" ? payment.transactionId : "",
-      paymentMethod: payment.paymentMethod !== "N/A" ? payment.paymentMethod : "Bank Transfer",
+      paymentMethod: ["cash", "upi"].includes(paymentMethod) ? paymentMethod : "cash",
       paymentReference: payment.paymentReference !== "—" ? payment.paymentReference : "",
       notes: "Payment verified and approved by Super Admin"
     });
@@ -668,12 +669,8 @@ export default function PaymentManagement({ shopType = "all" }) {
               className="w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 py-2.5 text-xs font-semibold text-slate-700 transition focus:border-emerald-700 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-700/10"
             >
               <option value="all">All Payment Methods</option>
-              <option value="UPI">UPI</option>
-              <option value="Bank Transfer">Bank Transfer</option>
-              <option value="Cash">Cash</option>
-              <option value="Credit Card">Credit Card</option>
-              <option value="Debit Card">Debit Card</option>
-              <option value="Payment Gateway">Payment Gateway</option>
+              <option value="upi">UPI</option>
+              <option value="cash">Cash</option>
             </CustomSelect>
           </div>}
 
@@ -1121,12 +1118,8 @@ export default function PaymentManagement({ shopType = "all" }) {
                   onChange={(e) => setApproveForm({ ...approveForm, paymentMethod: e.target.value })}
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-[#1AA728] focus:outline-none"
                 >
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Cash">Cash</option>
-                  <option value="Credit Card">Credit Card</option>
-                  <option value="Debit Card">Debit Card</option>
-                  <option value="Payment Gateway">Payment Gateway</option>
+                  <option value="upi">UPI</option>
+                  <option value="cash">Cash</option>
                 </CustomSelect>
               </div>
 

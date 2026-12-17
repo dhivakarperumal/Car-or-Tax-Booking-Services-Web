@@ -335,7 +335,7 @@ export default function AddGoldShop({
       })
       .catch((error) => {
         if (active) {
-          const message = error.response?.data?.message || "Could not load full shop details.";
+          const message = error.response?.data?.message || "Could not load full agency details.";
           setShopDetailsError(message);
           toast.error(message);
         }
