@@ -14,7 +14,6 @@ import {
   LoaderCircle,
   LogIn,
   LogOut,
-  Menu,
   Phone,
   Search,
   ShieldCheck,
@@ -29,6 +28,23 @@ import PageContainer from "./PageContainer";
 import api from "../../api";
 import { resolveMediaUrl } from "../../utils/media";
 import { FiChevronDown } from "react-icons/fi";
+
+const MobileMenuIcon = () => (
+  <svg
+    viewBox="0 0 24 24"
+    width="20"
+    height="20"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="2.4"
+    strokeLinecap="round"
+    aria-hidden="true"
+  >
+    <line x1="4" y1="6.5" x2="20" y2="6.5" />
+    <line x1="4" y1="12" x2="20" y2="12" />
+    <line x1="11.5" y1="17.5" x2="20" y2="17.5" />
+  </svg>
+);
 
 const MobileDrawerLink = ({ to, end = false, icon: Icon, label, forceActive = false, badge, onClick }) => (
   <NavLink
@@ -602,7 +618,7 @@ const Navbar = () => {
                   : "border-slate-200 bg-slate-50 text-slate-700 hover:border-primary/30 hover:bg-green-light hover:text-primary"
               }`}
             >
-              {mobileMenu ? <X size={20} aria-hidden="true" /> : <Menu size={20} aria-hidden="true" />}
+              {mobileMenu ? <X size={20} aria-hidden="true" /> : <MobileMenuIcon />}
             </button>
           </div>
         </div>
@@ -657,28 +673,8 @@ const Navbar = () => {
             {/* Scrollable Body */}
             <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
               <div className="mx-auto w-full max-w-xl">
-              {/* Primary Book Now CTA */}
-              <Link
-                to="/booking"
-                onClick={closeMobileMenu}
-                className="group flex items-center justify-between rounded-2xl bg-gradient-to-r from-primary to-emerald-500 px-4 py-3.5 text-white shadow-lg shadow-primary/25 transition active:scale-[0.99]"
-              >
-                <span className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
-                    <CalendarCheck size={20} aria-hidden="true" />
-                  </span>
-                  <span>
-                    <span className="block text-sm font-extrabold leading-tight">Book a Ride Now</span>
-                    <span className="block text-[11px] font-medium text-white/85">
-                      City taxis &amp; self-drive rentals
-                    </span>
-                  </span>
-                </span>
-                <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
-              </Link>
-
               {/* Main Navigation */}
-              <div className="mt-5">
+              <div>
                 <p className="mb-2 px-2 text-[10px] font-extrabold uppercase tracking-[0.16em] text-slate-400">
                   Explore
                 </p>
@@ -809,6 +805,26 @@ const Navbar = () => {
                   </div>
                 </div>
               </div>
+
+              {/* Primary Book Now CTA */}
+              <Link
+                to="/booking"
+                onClick={closeMobileMenu}
+                className="group mt-5 flex items-center justify-between rounded-2xl bg-gradient-to-r from-primary to-emerald-500 px-4 py-3.5 text-white shadow-lg shadow-primary/25 transition active:scale-[0.99]"
+              >
+                <span className="flex items-center gap-3">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20">
+                    <CalendarCheck size={20} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-sm font-extrabold leading-tight">Book a Ride Now</span>
+                    <span className="block text-[11px] font-medium text-white/85">
+                      City taxis &amp; self-drive rentals
+                    </span>
+                  </span>
+                </span>
+                <ArrowRight size={18} className="transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+              </Link>
               </div>
             </div>
 
