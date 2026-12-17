@@ -858,7 +858,7 @@ function createBookingController(pool) {
         const accessToken = randomBytes(32).toString("hex");
         const gstSettings = await loadGstSettings(connection);
         const pricing = calculatePricing(vehicle, booking, rentalDays, gstSettings);
-        const privateDirectory = path.resolve(__dirname, "..", "..", "private_uploads", "bookings", bookingId);
+        const privateDirectory = path.resolve(__dirname, "..", "..", "uploads", "bookings", bookingId);
         await fs.mkdir(privateDirectory, { recursive: true });
         const documentPaths = {};
         for (const [field, file] of Object.entries(documentFiles)) {

@@ -5,7 +5,7 @@ const express = require("express");
 const multer = require("multer");
 const jwt = require("jsonwebtoken");
 
-const uploadsDirectory = path.resolve(__dirname, "..", "uploads");
+const uploadsDirectory = path.resolve(__dirname, "..", "..", "uploads");
 const imageTypes = new Set(["image/jpeg", "image/png", "image/gif", "image/webp"]);
 
 function createMulter(maxFileSize, allowPdf) {

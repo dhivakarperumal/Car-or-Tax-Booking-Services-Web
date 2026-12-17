@@ -1,4 +1,8 @@
-require("dotenv").config();
+const isPassenger = Boolean(process.env.PASSENGER_APP_ENV || process.env.PASSENGER_APP_ROOT);
+
+if (!isPassenger) {
+  require("dotenv").config();
+}
 
 const cors = require("cors");
 const express = require("express");
@@ -41,7 +45,11 @@ const authController = createAuthController(authService);
 
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
+app.use("/uploads/bookings", (request, response) => response.sendStatus(404));
 app.use("/uploads", express.static(uploadsDirectory, { dotfiles: "deny", index: false }));
+app.get("/", (request, response) => {
+  response.type("html").send("<!doctype html><html><body><p>Backend is running.</p></body></html>");
+});
 app.get("/api/health", async (request, response) => {
   try {
     await pool.query("SELECT 1");
@@ -98,7 +106,7 @@ async function start() {
   }
 }
 
-if (require.main === module) {
+if (require.main === module || isPassenger) {
   start();
 }
 
