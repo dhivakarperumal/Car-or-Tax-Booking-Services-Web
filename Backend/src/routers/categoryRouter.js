@@ -91,7 +91,7 @@ function createCategoryRouter(pool) {
       const [rows] = await pool.query(`
         SELECT categories.id, categories.catId, categories.name, categories.description,
           categories.subcategory, categories.images, categories.status, categories.user_id,
-          categories.created_at, categories.updated_at,
+          categories.created_at, categories.updated_at, categories.created_by, categories.updated_by,
           (SELECT COUNT(*) FROM vehicles
            WHERE JSON_UNQUOTE(JSON_EXTRACT(vehicles.data, '$.category')) = categories.name) AS totalProducts
         FROM categories
@@ -112,14 +112,17 @@ function createCategoryRouter(pool) {
   });
 
   router.post("/", requireAuthentication, requireAdmin, async (request, response, next) => {
-    const { category, error } = normalizeCategory(request.body, "", request.auth.user_id, false);
+    const userId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    const { category, error } = normalizeCategory(request.body, "", userId, false);
     if (error) return response.status(400).json({ message: error });
 
     try {
       category.catId = await generateRecordCode(pool, "category");
       const [result] = await pool.execute(
-        `INSERT INTO categories (catId, name, description, subcategory, images, status, user_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO categories
+          (catId, name, description, subcategory, images, status, user_id, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           category.catId,
           category.name,
@@ -128,9 +131,22 @@ function createCategoryRouter(pool) {
           JSON.stringify(category.images),
           category.status,
           category.user_id,
+          userId,
+          userId,
         ],
       );
-      return response.status(201).json({ id: result.insertId, ...category });
+      const [rows] = await pool.execute(
+        "SELECT created_at, updated_at FROM categories WHERE id = ?",
+        [result.insertId],
+      );
+      return response.status(201).json({
+        id: result.insertId,
+        ...category,
+        created_at: rows[0].created_at,
+        updated_at: rows[0].updated_at,
+        created_by: userId,
+        updated_by: userId,
+      });
     } catch (error) {
       if (error.code === "ER_DUP_ENTRY") {
         return response.status(409).json({ message: "A category with this ID already exists." });
@@ -140,13 +156,16 @@ function createCategoryRouter(pool) {
   });
 
   router.put("/:catId", requireAuthentication, requireAdmin, async (request, response, next) => {
-    const { category, error } = normalizeCategory(request.body, request.params.catId, request.auth.user_id);
+    const userId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    const { category, error } = normalizeCategory(request.body, request.params.catId, userId);
     if (error) return response.status(400).json({ message: error });
 
     try {
       const [result] = await pool.execute(
         `UPDATE categories
-         SET name = ?, description = ?, subcategory = ?, images = ?, status = ?, user_id = ?
+         SET name = ?, description = ?, subcategory = ?, images = ?, status = ?, user_id = ?,
+             updated_by = ?, updated_at = CURRENT_TIMESTAMP
          WHERE catId = ?`,
         [
           category.name,
@@ -155,6 +174,7 @@ function createCategoryRouter(pool) {
           JSON.stringify(category.images),
           category.status,
           category.user_id,
+          userId,
           category.catId,
         ],
       );
@@ -162,8 +182,11 @@ function createCategoryRouter(pool) {
         const [existing] = await pool.execute("SELECT id FROM categories WHERE catId = ?", [category.catId]);
         if (!existing[0]) return response.status(404).json({ message: "Category not found." });
       }
-      const [rows] = await pool.execute("SELECT id FROM categories WHERE catId = ?", [category.catId]);
-      return response.json({ id: rows[0].id, ...category });
+      const [rows] = await pool.execute(
+        "SELECT id, created_at, updated_at, created_by, updated_by FROM categories WHERE catId = ?",
+        [category.catId],
+      );
+      return response.json({ ...rows[0], ...category });
     } catch (error) {
       return next(error);
     }

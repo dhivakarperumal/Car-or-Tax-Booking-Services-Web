@@ -66,14 +66,17 @@ function createCodeSettingsRouter(pool) {
   router.put("/", async (request, response, next) => {
     const scope = getSettingsScope(request, response);
     if (!scope) return;
+    const userId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     const result = scope.normalize(request.body);
     if (result.error) return response.status(400).json({ message: result.error });
 
     try {
       await pool.execute(
-        `INSERT INTO code_settings (id, settings) VALUES (?, ?)
-         ON DUPLICATE KEY UPDATE settings = ?`,
-        [scope.id, JSON.stringify(result.settings), JSON.stringify(result.settings)],
+        `INSERT INTO code_settings (id, settings, created_by, updated_by) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE settings = VALUES(settings),
+           updated_by = VALUES(updated_by), updated_at = CURRENT_TIMESTAMP`,
+        [scope.id, JSON.stringify(result.settings), userId, userId],
       );
       return response.json(result.settings);
     } catch (error) {

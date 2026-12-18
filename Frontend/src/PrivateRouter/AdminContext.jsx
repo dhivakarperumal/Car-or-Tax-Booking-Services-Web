@@ -1,7 +1,25 @@
-import React, { createContext, useState, useCallback, useContext, useEffect } from "react";
+import React, { createContext, useState, useCallback, useContext, useEffect, useRef } from "react";
 import api from "../api";
 
 export const AdminContext = createContext();
+
+function shouldAutoOpenPrompt(data) {
+    const daysRemaining = data?.subscription?.days_remaining;
+    const expiringWithin4Days =
+        !data?.subscription?.is_lifetime &&
+        daysRemaining !== null &&
+        daysRemaining !== undefined &&
+        daysRemaining >= 0 &&
+        daysRemaining <= 4;
+    const isTrial = Boolean(
+        data?.isTrialPlan ||
+        String(data?.subscription?.plan_type || "").toLowerCase() === "trial",
+    );
+    return Boolean(
+        data?.hasAgency &&
+        (data?.shouldPromptRenewal || data?.requiresRenewal || data?.isExpiringSoon || expiringWithin4Days || isTrial),
+    );
+}
 
 export const AdminProvider = ({ children }) => {
     // Cache states
@@ -20,6 +38,7 @@ export const AdminProvider = ({ children }) => {
     const [subscriptionStatus, setSubscriptionStatus] = useState(null);
     const [subscriptionLoading, setSubscriptionLoading] = useState(true);
     const [renewalModalOpen, setRenewalModalOpen] = useState(false);
+    const hasSkippedPromptRef = useRef(false);
 
     const fetchSubscriptionStatus = useCallback(async () => {
         const res = await api.get("/admin/subscription/status");
@@ -31,7 +50,7 @@ export const AdminProvider = ({ children }) => {
         try {
             const data = await fetchSubscriptionStatus();
             setSubscriptionStatus(data);
-            if (data?.hasAgency && data?.requiresRenewal) {
+            if (shouldAutoOpenPrompt(data) && !hasSkippedPromptRef.current) {
                 setRenewalModalOpen(true);
             }
             return data;
@@ -49,7 +68,7 @@ export const AdminProvider = ({ children }) => {
             .then((data) => {
                 if (!active) return;
                 setSubscriptionStatus(data);
-                if (data?.hasAgency && data?.requiresRenewal) {
+                if (shouldAutoOpenPrompt(data) && !hasSkippedPromptRef.current) {
                     setRenewalModalOpen(true);
                 }
             })
@@ -63,6 +82,11 @@ export const AdminProvider = ({ children }) => {
             active = false;
         };
     }, [fetchSubscriptionStatus]);
+
+    const skipRenewalPrompt = useCallback(() => {
+        hasSkippedPromptRef.current = true;
+        setRenewalModalOpen(false);
+    }, []);
 
     // ─── Dashboard ────────────────────────────────────────────────
     const getDashboardData = useCallback(async (forceRefresh = false) => {
@@ -124,9 +148,10 @@ export const AdminProvider = ({ children }) => {
     }, []);
 
     const applySubscriptionStatus = useCallback((nextStatus) => {
+        hasSkippedPromptRef.current = false;
         if (nextStatus) {
             setSubscriptionStatus(nextStatus);
-            if (!nextStatus.requiresRenewal) {
+            if (!nextStatus.requiresRenewal && !nextStatus.isExpiringSoon) {
                 setRenewalModalOpen(false);
             }
         } else {
@@ -149,6 +174,7 @@ export const AdminProvider = ({ children }) => {
             subscriptionLoading,
             renewalModalOpen,
             setRenewalModalOpen,
+            skipRenewalPrompt,
             refreshSubscriptionStatus,
             applySubscriptionStatus,
             getDashboardData,

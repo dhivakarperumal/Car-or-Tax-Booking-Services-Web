@@ -62,8 +62,8 @@ function createSuperAdminDashboardRouter(pool) {
                 SUM(CASE WHEN s.subscription_status = 'expired'
                           OR (s.is_lifetime = 0 AND s.end_date IS NOT NULL AND s.end_date < CURRENT_DATE())
                          THEN 1 ELSE 0 END) AS expired_subscriptions
-         FROM gold_shops gs
-         LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+         FROM car_shops gs
+         LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
          WHERE gs.archived_at IS NULL`,
       );
       const [[userStats]] = await pool.execute(
@@ -71,15 +71,15 @@ function createSuperAdminDashboardRouter(pool) {
       );
       const [[revenueStats]] = await pool.execute(
         `SELECT COALESCE(SUM(pay.amount), 0) AS total_revenue
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
          WHERE gs.archived_at IS NULL AND pay.payment_status = 'paid'`,
       );
       const [[shopGrowth]] = await pool.execute(
         `SELECT SUM(created_at >= DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01')) AS current_count,
                 SUM(created_at >= DATE_SUB(DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01'), INTERVAL 1 MONTH)
                     AND created_at < DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01')) AS previous_count
-         FROM gold_shops
+         FROM car_shops
          WHERE archived_at IS NULL
            AND created_at >= DATE_SUB(DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01'), INTERVAL 1 MONTH)`,
       );
@@ -95,15 +95,15 @@ function createSuperAdminDashboardRouter(pool) {
         `SELECT SUM(created_at >= DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01')) AS current_count,
                 SUM(created_at >= DATE_SUB(DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01'), INTERVAL 1 MONTH)
                     AND created_at < DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01')) AS previous_count
-         FROM gold_shop_subscriptions
+         FROM car_shop_subscriptions
          WHERE created_at >= DATE_SUB(DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01'), INTERVAL 1 MONTH)`,
       );
       const [[revenueGrowth]] = await pool.execute(
         `SELECT SUM(payment_date >= DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01')) AS current_amount,
                 SUM(payment_date >= DATE_SUB(DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01'), INTERVAL 1 MONTH)
                     AND payment_date < DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01')) AS previous_amount
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
          WHERE gs.archived_at IS NULL AND pay.payment_status = 'paid'
            AND payment_date >= DATE_SUB(DATE_FORMAT(CURRENT_DATE(), '%Y-%m-01'), INTERVAL 1 MONTH)`,
       );
@@ -143,11 +143,12 @@ function createSuperAdminDashboardRouter(pool) {
         [shopStatusRows],
         [recentShops],
         [recentPayments],
+        [recentHelpRequests],
       ] = await Promise.all([
         pool.execute(
           `SELECT DATE_FORMAT(pay.payment_date, '%Y-%m') AS period, SUM(pay.amount) AS value
-           FROM gold_shop_payments pay
-           JOIN gold_shops gs ON gs.id = pay.shop_id
+           FROM car_shop_payments pay
+           JOIN car_shops gs ON gs.id = pay.shop_id
            WHERE gs.archived_at IS NULL AND pay.payment_status = 'paid'
              AND pay.payment_date >= ? AND pay.payment_date < ?
            GROUP BY period`,
@@ -155,14 +156,14 @@ function createSuperAdminDashboardRouter(pool) {
         ),
         pool.execute(
           `SELECT DATE_FORMAT(created_at, '%Y-%m') AS period, COUNT(*) AS value
-           FROM gold_shops
+           FROM car_shops
            WHERE archived_at IS NULL AND created_at >= ? AND created_at < ?
            GROUP BY period`,
           [startDate, endDate],
         ),
         pool.execute(
           `SELECT DATE_FORMAT(created_at, '%Y-%m') AS period, COUNT(*) AS value
-           FROM gold_shop_subscriptions
+           FROM car_shop_subscriptions
            WHERE created_at >= ? AND created_at < ?
            GROUP BY period`,
           [startDate, endDate],
@@ -172,15 +173,15 @@ function createSuperAdminDashboardRouter(pool) {
                   SUM(CASE WHEN s.subscription_status = 'expired'
                             OR (s.is_lifetime = 0 AND s.end_date IS NOT NULL AND s.end_date < CURRENT_DATE())
                            THEN 1 ELSE 0 END) AS expired
-           FROM gold_shops gs
-           LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+           FROM car_shops gs
+           LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
            WHERE gs.archived_at IS NULL AND gs.approval_status = 'approved'`,
         ),
         pool.execute(
           `SELECT gs.id, gs.shop_code, gs.shop_name, gs.owner_name, gs.email, gs.mobile,
                   s.plan_name, gs.created_at, gs.approval_status
-           FROM gold_shops gs
-           LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+           FROM car_shops gs
+           LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
            WHERE gs.archived_at IS NULL
            ORDER BY gs.created_at DESC, gs.id DESC
            LIMIT 8`,
@@ -188,11 +189,20 @@ function createSuperAdminDashboardRouter(pool) {
         pool.execute(
           `SELECT pay.id, pay.payment_code, gs.shop_name, s.plan_name, pay.amount, pay.payment_date,
                   pay.payment_method, pay.payment_status
-           FROM gold_shop_payments pay
-           JOIN gold_shops gs ON gs.id = pay.shop_id
-           JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+           FROM car_shop_payments pay
+           JOIN car_shops gs ON gs.id = pay.shop_id
+           JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
            WHERE gs.archived_at IS NULL
            ORDER BY COALESCE(pay.payment_date, pay.created_at) DESC, pay.id DESC
+           LIMIT 8`,
+        ),
+        pool.execute(
+          `SELECT a.id, a.shop_id, a.actor_name, a.details, a.created_at,
+                  gs.shop_name, gs.shop_code
+           FROM car_shop_activity a
+           JOIN car_shops gs ON gs.id = a.shop_id
+           WHERE gs.archived_at IS NULL AND a.action = 'subscription.help_requested'
+           ORDER BY a.created_at DESC, a.id DESC
            LIMIT 8`,
         ),
       ]);
@@ -225,6 +235,26 @@ function createSuperAdminDashboardRouter(pool) {
                   ? "Cash"
                   : "N/A",
           })),
+          recentHelpRequests: recentHelpRequests.map((item) => {
+            let parsedDetails = item.details;
+            if (typeof parsedDetails === "string") {
+              try {
+                parsedDetails = JSON.parse(parsedDetails);
+              } catch {
+                parsedDetails = {};
+              }
+            }
+            return {
+              id: Number(item.id),
+              shop_id: Number(item.shop_id),
+              shop_name: item.shop_name,
+              shop_code: item.shop_code,
+              actor_name: item.actor_name,
+              message: parsedDetails?.message || "Agency requested subscription assistance.",
+              current_plan: parsedDetails?.currentPlan || null,
+              created_at: item.created_at,
+            };
+          }),
         },
       });
     } catch (error) {

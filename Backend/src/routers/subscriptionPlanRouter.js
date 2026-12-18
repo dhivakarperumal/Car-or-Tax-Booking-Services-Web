@@ -202,8 +202,8 @@ function createSubscriptionPlanRouter(pool) {
       try {
         const [usageRows] = await pool.execute(
           `SELECT s.plan_id, COUNT(*) AS active_subscriptions
-           FROM gold_shops gs
-           JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+           FROM car_shops gs
+           JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
            WHERE gs.archived_at IS NULL
              AND gs.status = 'active'
              AND s.subscription_status = 'active'

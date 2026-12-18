@@ -109,15 +109,15 @@ function createSuperAdminRevenueRouter(pool) {
            COALESCE(SUM(CASE WHEN pay.payment_status = 'paid' AND YEAR(COALESCE(pay.payment_date, pay.created_at)) = YEAR(CURRENT_DATE()) - 1 THEN pay.amount ELSE 0 END), 0) AS lastYearRevenue,
            COALESCE(SUM(CASE WHEN pay.payment_status IN ('pending', 'unpaid') THEN pay.amount ELSE 0 END), 0) AS pendingPaymentsAmount,
            SUM(CASE WHEN pay.payment_status IN ('pending', 'unpaid') THEN 1 ELSE 0 END) AS pendingPaymentsCount
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
          WHERE gs.archived_at IS NULL`,
       );
 
       const [[subs]] = await pool.execute(
         `SELECT COUNT(*) AS activeSubscribers
-         FROM gold_shops gs
-         JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+         FROM car_shops gs
+         JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
          WHERE gs.archived_at IS NULL
            AND gs.status = 'active'
            AND s.subscription_status = 'active'
@@ -134,9 +134,9 @@ function createSuperAdminRevenueRouter(pool) {
              SUM(CASE WHEN pay.payment_status = 'paid' THEN 1 ELSE 0 END) AS filteredPaidCount,
              COALESCE(SUM(CASE WHEN pay.payment_status = 'paid' THEN pay.amount ELSE 0 END), 0) AS filteredRevenue,
              COALESCE(SUM(CASE WHEN pay.payment_status IN ('pending', 'unpaid') THEN pay.amount ELSE 0 END), 0) AS filteredPending
-           FROM gold_shop_payments pay
-           JOIN gold_shops gs ON gs.id = pay.shop_id
-           JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+           FROM car_shop_payments pay
+           JOIN car_shops gs ON gs.id = pay.shop_id
+           JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
            WHERE ${filters.where}`,
           filters.params,
         );
@@ -178,9 +178,9 @@ function createSuperAdminRevenueRouter(pool) {
         `SELECT DATE_FORMAT(COALESCE(pay.payment_date, pay.created_at), '%Y-%m-%d') AS dateKey,
                 DATE_FORMAT(COALESCE(pay.payment_date, pay.created_at), '%d %b') AS label,
                 COALESCE(SUM(pay.amount), 0) AS revenue
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE ${filters.where}
            AND COALESCE(pay.payment_date, pay.created_at) >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
          GROUP BY dateKey, label
@@ -192,9 +192,9 @@ function createSuperAdminRevenueRouter(pool) {
         `SELECT YEARWEEK(COALESCE(pay.payment_date, pay.created_at), 1) AS weekKey,
                 CONCAT('Wk ', WEEK(COALESCE(pay.payment_date, pay.created_at), 1)) AS label,
                 COALESCE(SUM(pay.amount), 0) AS revenue
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE ${filters.where}
            AND COALESCE(pay.payment_date, pay.created_at) >= DATE_SUB(CURRENT_DATE(), INTERVAL 12 WEEK)
          GROUP BY weekKey, label
@@ -206,9 +206,9 @@ function createSuperAdminRevenueRouter(pool) {
         `SELECT DATE_FORMAT(COALESCE(pay.payment_date, pay.created_at), '%Y-%m') AS monthKey,
                 DATE_FORMAT(COALESCE(pay.payment_date, pay.created_at), '%b %Y') AS label,
                 COALESCE(SUM(pay.amount), 0) AS revenue
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE ${filters.where}
          GROUP BY monthKey, label
          ORDER BY monthKey ASC
@@ -220,9 +220,9 @@ function createSuperAdminRevenueRouter(pool) {
         `SELECT YEAR(COALESCE(pay.payment_date, pay.created_at)) AS yearKey,
                 CAST(YEAR(COALESCE(pay.payment_date, pay.created_at)) AS CHAR) AS label,
                 COALESCE(SUM(pay.amount), 0) AS revenue
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE ${filters.where}
          GROUP BY yearKey, label
          ORDER BY yearKey ASC`,
@@ -261,9 +261,9 @@ function createSuperAdminRevenueRouter(pool) {
                 SUM(CASE WHEN s.subscription_status = 'expired' OR (s.end_date IS NOT NULL AND s.end_date < CURRENT_DATE()) THEN 1 ELSE 0 END) AS expiredSubscriptions,
                 COALESCE(SUM(CASE WHEN pay.payment_status = 'paid' THEN pay.amount ELSE 0 END), 0) AS totalRevenue
          FROM subscription_plans p
-         LEFT JOIN gold_shop_subscriptions s ON s.plan_id = p.id
-         LEFT JOIN gold_shops gs ON gs.id = s.shop_id AND gs.archived_at IS NULL
-         LEFT JOIN gold_shop_payments pay ON pay.subscription_id = s.id AND gs.id IS NOT NULL
+         LEFT JOIN car_shop_subscriptions s ON s.plan_id = p.id
+         LEFT JOIN car_shops gs ON gs.id = s.shop_id AND gs.archived_at IS NULL
+         LEFT JOIN car_shop_payments pay ON pay.subscription_id = s.id AND gs.id IS NOT NULL
          GROUP BY p.id, p.plan_name, p.monthly_price
          ORDER BY totalRevenue DESC, p.id ASC`,
       );
@@ -317,9 +317,9 @@ function createSuperAdminRevenueRouter(pool) {
     try {
       const [allGroups] = await pool.query(
         `SELECT gs.id AS shopId
-         FROM gold_shops gs
-         LEFT JOIN gold_shop_subscriptions cs ON cs.id = gs.current_subscription_id
-         LEFT JOIN gold_shop_payments pay ON pay.shop_id = gs.id
+         FROM car_shops gs
+         LEFT JOIN car_shop_subscriptions cs ON cs.id = gs.current_subscription_id
+         LEFT JOIN car_shop_payments pay ON pay.shop_id = gs.id
          WHERE ${where}
          GROUP BY gs.id
          ${having ? having.replace(/paidAmount/g, "COALESCE(SUM(CASE WHEN pay.payment_status = 'paid' THEN pay.amount ELSE 0 END), 0)").replace(/totalAmount/g, "COALESCE(SUM(pay.amount), 0)").replace(/pendingAmount/g, "COALESCE(SUM(CASE WHEN pay.payment_status IN ('pending', 'unpaid') THEN pay.amount ELSE 0 END), 0)") : ""}`,
@@ -336,9 +336,9 @@ function createSuperAdminRevenueRouter(pool) {
                 COALESCE(SUM(CASE WHEN pay.payment_status = 'paid' THEN pay.amount ELSE 0 END), 0) AS paidAmount,
                 COALESCE(SUM(CASE WHEN pay.payment_status IN ('pending', 'unpaid') THEN pay.amount ELSE 0 END), 0) AS pendingAmount,
                 MAX(pay.payment_date) AS lastPaymentDate
-         FROM gold_shops gs
-         LEFT JOIN gold_shop_subscriptions cs ON cs.id = gs.current_subscription_id
-         LEFT JOIN gold_shop_payments pay ON pay.shop_id = gs.id
+         FROM car_shops gs
+         LEFT JOIN car_shop_subscriptions cs ON cs.id = gs.current_subscription_id
+         LEFT JOIN car_shop_payments pay ON pay.shop_id = gs.id
          WHERE ${where}
          GROUP BY gs.id, gs.shop_code, gs.shop_name, gs.owner_name, gs.city, cs.plan_name, cs.duration
          ${having}
@@ -393,9 +393,9 @@ function createSuperAdminRevenueRouter(pool) {
     try {
       const [[countRow]] = await pool.execute(
         `SELECT COUNT(*) AS total
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE ${filters.where}`,
         filters.params,
       );
@@ -406,9 +406,9 @@ function createSuperAdminRevenueRouter(pool) {
                 pay.amount, pay.payment_status AS paymentStatus,
                 COALESCE(pay.payment_date, pay.created_at) AS paymentDate,
                 gs.shop_code AS shopCode, gs.shop_name AS shopName, s.plan_name AS planName
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE ${filters.where}
          ORDER BY pay.id DESC
          LIMIT ? OFFSET ?`,
@@ -446,19 +446,19 @@ function createSuperAdminRevenueRouter(pool) {
     try {
       const [shops] = await pool.execute(
         `SELECT id, shop_code, shop_name, owner_name, mobile, email, gst_number, address, city, state
-         FROM gold_shops WHERE id = ? AND archived_at IS NULL LIMIT 1`,
+         FROM car_shops WHERE id = ? AND archived_at IS NULL LIMIT 1`,
         [shopId],
       );
       if (!shops[0]) return response.status(404).json({ message: "Fleet agency not found." });
 
       const [subscriptions] = await pool.execute(
         `SELECT id, plan_name, duration, amount, start_date, end_date, subscription_status
-         FROM gold_shop_subscriptions WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
+         FROM car_shop_subscriptions WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
         [shopId],
       );
       const [payments] = await pool.execute(
         `SELECT id, transaction_id, payment_method, amount, payment_status, payment_date, created_at
-         FROM gold_shop_payments WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
+         FROM car_shop_payments WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
         [shopId],
       );
 
@@ -494,9 +494,9 @@ function createSuperAdminRevenueRouter(pool) {
                 COALESCE(pay.payment_date, pay.created_at) AS payment_date,
                 gs.shop_name, gs.shop_code, gs.owner_name, gs.mobile, gs.email, gs.gst_number, gs.address, gs.city,
                 s.plan_name, s.duration, s.start_date, s.end_date
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE pay.id = ? AND gs.archived_at IS NULL LIMIT 1`,
         [paymentId],
       );
@@ -545,9 +545,9 @@ function createSuperAdminRevenueRouter(pool) {
         `SELECT pay.id, pay.payment_code, pay.transaction_id, gs.shop_name, gs.shop_code, s.plan_name,
                 COALESCE(pay.payment_date, pay.created_at) AS payment_date,
                 pay.payment_method, pay.amount, pay.payment_status
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE ${filters.where}
          ORDER BY pay.id DESC
          LIMIT 5000`,

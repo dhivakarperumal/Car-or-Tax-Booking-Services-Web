@@ -106,8 +106,8 @@ function createSuperAdminPaymentRouter(pool) {
                 COALESCE(SUM(CASE WHEN pay.payment_status = 'refunded' THEN pay.amount ELSE 0 END), 0) AS refunded_payments_amount,
                 SUM(CASE WHEN pay.payment_status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled_payments_count,
                 COALESCE(SUM(CASE WHEN pay.payment_status = 'cancelled' THEN pay.amount ELSE 0 END), 0) AS cancelled_payments_amount
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
          WHERE gs.archived_at IS NULL`,
       );
       return response.json({
@@ -190,10 +190,10 @@ function createSuperAdminPaymentRouter(pool) {
     }
 
     const joins = planShopView
-      ? `LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
-         LEFT JOIN gold_shop_payments pay ON pay.subscription_id = s.id AND pay.shop_id = gs.id`
-      : `JOIN gold_shop_payments pay ON pay.shop_id = gs.id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id`;
+      ? `LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
+         LEFT JOIN car_shop_payments pay ON pay.subscription_id = s.id AND pay.shop_id = gs.id`
+      : `JOIN car_shop_payments pay ON pay.shop_id = gs.id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id`;
     const where = conditions.join(" AND ");
     const sortColumn = Object.hasOwn(SORT_COLUMNS, request.query.sortBy)
       ? SORT_COLUMNS[request.query.sortBy]
@@ -202,7 +202,7 @@ function createSuperAdminPaymentRouter(pool) {
 
     try {
       const [[count]] = await pool.execute(
-        `SELECT COUNT(*) AS total FROM gold_shops gs ${joins} WHERE ${where}`,
+        `SELECT COUNT(*) AS total FROM car_shops gs ${joins} WHERE ${where}`,
         values,
       );
       const [rows] = await pool.query(
@@ -210,7 +210,7 @@ function createSuperAdminPaymentRouter(pool) {
                 gs.email, gs.mobile, s.plan_id, s.plan_name, s.duration, s.start_date, s.end_date,
                 s.subscription_status, pay.amount, pay.payment_status, pay.payment_method,
                 pay.transaction_id
-         FROM gold_shops gs ${joins}
+         FROM car_shops gs ${joins}
          WHERE ${where}
          ORDER BY ${sortColumn} ${sortOrder}, gs.id DESC
          LIMIT ? OFFSET ?`,
@@ -237,9 +237,9 @@ function createSuperAdminPaymentRouter(pool) {
                 pay.payment_status, pay.verification_remarks, pay.payment_date, pay.created_at,
                 gs.shop_code, gs.shop_uuid, gs.shop_name, gs.owner_name, gs.mobile, gs.email, gs.gst_number,
                 s.plan_name, s.duration, s.subscription_status, s.start_date, s.end_date
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
          WHERE pay.id = ? AND gs.archived_at IS NULL`,
         [paymentId],
       );
@@ -302,9 +302,9 @@ function createSuperAdminPaymentRouter(pool) {
       const [rows] = await connection.execute(
         `SELECT pay.id, pay.shop_id, pay.subscription_id, pay.payment_status, s.end_date,
                 s.is_lifetime, gs.approval_status, gs.current_subscription_id
-         FROM gold_shop_payments pay
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
-         JOIN gold_shops gs ON gs.id = pay.shop_id
+         FROM car_shop_payments pay
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
+         JOIN car_shops gs ON gs.id = pay.shop_id
          WHERE pay.id = ? AND gs.archived_at IS NULL FOR UPDATE`,
         [paymentId],
       );
@@ -335,7 +335,7 @@ function createSuperAdminPaymentRouter(pool) {
         notes,
       ].filter(Boolean).join("\n").slice(0, 1000);
       await connection.execute(
-        `UPDATE gold_shop_payments
+        `UPDATE car_shop_payments
          SET payment_status = 'paid', transaction_id = ?, payment_method = ?, verification_remarks = ?,
              verified_by_user_id = ?, payment_date = CURRENT_TIMESTAMP
          WHERE id = ?`,
@@ -343,12 +343,12 @@ function createSuperAdminPaymentRouter(pool) {
           request.auth.user_id || String(request.auth.id || ""), paymentId],
       );
       await connection.execute(
-        "UPDATE gold_shop_subscriptions SET payment_status = 'paid', subscription_status = 'active' WHERE id = ?",
+        "UPDATE car_shop_subscriptions SET payment_status = 'paid', subscription_status = 'active' WHERE id = ?",
         [payment.subscription_id],
       );
       if (payment.approval_status === "approved") {
         await connection.execute(
-          "UPDATE gold_shops SET status = 'active', updated_by_user_id = ? WHERE id = ?",
+          "UPDATE car_shops SET status = 'active', updated_by_user_id = ? WHERE id = ?",
           [request.auth.user_id || String(request.auth.id || ""), payment.shop_id],
         );
       }
@@ -376,8 +376,8 @@ function createSuperAdminPaymentRouter(pool) {
       const [rows] = await connection.execute(
         `SELECT pay.id, pay.shop_id, pay.subscription_id, pay.payment_status,
                 gs.approval_status, gs.current_subscription_id
-         FROM gold_shop_payments pay
-         JOIN gold_shops gs ON gs.id = pay.shop_id
+         FROM car_shop_payments pay
+         JOIN car_shops gs ON gs.id = pay.shop_id
          WHERE pay.id = ? AND gs.archived_at IS NULL FOR UPDATE`,
         [paymentId],
       );
@@ -398,17 +398,17 @@ function createSuperAdminPaymentRouter(pool) {
         throw error;
       }
       await connection.execute(
-        `UPDATE gold_shop_payments SET payment_status = 'failed', verification_remarks = ?
+        `UPDATE car_shop_payments SET payment_status = 'failed', verification_remarks = ?
          WHERE id = ?`,
         [reason, paymentId],
       );
       await connection.execute(
-        "UPDATE gold_shop_subscriptions SET payment_status = 'failed', subscription_status = 'cancelled' WHERE id = ?",
+        "UPDATE car_shop_subscriptions SET payment_status = 'failed', subscription_status = 'cancelled' WHERE id = ?",
         [payment.subscription_id],
       );
       if (payment.approval_status === "approved") {
         await connection.execute(
-          "UPDATE gold_shops SET status = 'inactive' WHERE id = ?",
+          "UPDATE car_shops SET status = 'inactive' WHERE id = ?",
           [payment.shop_id],
         );
       }

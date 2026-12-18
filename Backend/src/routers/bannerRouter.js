@@ -109,6 +109,19 @@ function mapBanner(row) {
   };
 }
 
+function mapAdminBanner(row) {
+  return {
+    ...mapBanner(row),
+    created_by: row.created_by || null,
+    updated_by: row.updated_by || null,
+  };
+}
+
+function getAuditUserId(request) {
+  const userId = request.auth?.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+}
+
 function createBannerRouter(pool) {
   const router = express.Router();
 
@@ -144,9 +157,9 @@ function createBannerRouter(pool) {
   const listBanners = async (request, response, next) => {
     try {
       const [rows] = await pool.query(
-        "SELECT id, BannerId, title, subtitle, description, image_url, mobile_image, link_url, type, status, user_id, created_at, updated_at FROM banners ORDER BY display_order, id DESC",
+        "SELECT id, BannerId, title, subtitle, description, image_url, mobile_image, link_url, type, status, user_id, created_at, updated_at, created_by, updated_by FROM banners ORDER BY display_order, id DESC",
       );
-      return response.json(rows.map(mapBanner));
+      return response.json(rows.map(mapAdminBanner));
     } catch (error) {
       return next(error);
     }
@@ -154,15 +167,17 @@ function createBannerRouter(pool) {
   router.get("/manage", listBanners);
 
   router.post("/", async (request, response, next) => {
-    const { banner, error } = normalizeBanner(request.body, request.auth.user_id);
+    const userId = getAuditUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    const { banner, error } = normalizeBanner(request.body, userId);
     if (error) return response.status(400).json({ message: error });
 
     try {
       const BannerId = await generateRecordCode(pool, "banner");
       const [result] = await pool.execute(
         `INSERT INTO banners
-         (BannerId, title, subtitle, description, image_url, mobile_image, link_url, type, status, display_order, user_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+         (BannerId, title, subtitle, description, image_url, mobile_image, link_url, type, status, display_order, user_id, created_by, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
         [
           BannerId,
           banner.title,
@@ -174,9 +189,17 @@ function createBannerRouter(pool) {
           banner.type,
           banner.active ? "Active" : "Inactive",
           banner.user_id,
+          userId,
+          userId,
         ],
       );
-      return response.status(201).json({ id: result.insertId, BannerId, ...banner });
+      const [[createdBanner]] = await pool.execute(
+        `SELECT id, BannerId, title, subtitle, description, image_url, mobile_image, link_url,
+                type, status, user_id, created_at, updated_at, created_by, updated_by
+         FROM banners WHERE id = ?`,
+        [result.insertId],
+      );
+      return response.status(201).json(mapAdminBanner(createdBanner));
     } catch (error) {
       return next(error);
     }
@@ -185,14 +208,17 @@ function createBannerRouter(pool) {
   router.put("/:id", async (request, response, next) => {
     const id = Number(request.params.id);
     if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Enter a valid banner ID." });
-    const { banner, error } = normalizeBanner(request.body, request.auth.user_id);
+    const userId = getAuditUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    const { banner, error } = normalizeBanner(request.body, userId);
     if (error) return response.status(400).json({ message: error });
 
     try {
       await pool.execute(
         `UPDATE banners
          SET title = ?, subtitle = ?, description = ?, image_url = ?, mobile_image = ?,
-             link_url = ?, type = ?, status = ?, user_id = ?
+             link_url = ?, type = ?, status = ?, user_id = ?, updated_by = ?,
+             updated_at = CURRENT_TIMESTAMP
          WHERE id = ?`,
         [
           banner.title,
@@ -204,12 +230,18 @@ function createBannerRouter(pool) {
           banner.type,
           banner.active ? "Active" : "Inactive",
           banner.user_id,
+          userId,
           id,
         ],
       );
-      const [[existing]] = await pool.execute("SELECT BannerId FROM banners WHERE id = ?", [id]);
+      const [[existing]] = await pool.execute(
+        `SELECT id, BannerId, title, subtitle, description, image_url, mobile_image, link_url,
+                type, status, user_id, created_at, updated_at, created_by, updated_by
+         FROM banners WHERE id = ?`,
+        [id],
+      );
       if (!existing) return response.status(404).json({ message: "Banner not found." });
-      return response.json({ id, BannerId: existing.BannerId, ...banner });
+      return response.json(mapAdminBanner(existing));
     } catch (error) {
       return next(error);
     }

@@ -14,6 +14,7 @@ const AdminLayout = () => {
         subscriptionLoading,
         renewalModalOpen,
         setRenewalModalOpen,
+        skipRenewalPrompt,
         refreshSubscriptionStatus,
         applySubscriptionStatus,
     } = useAdmin();
@@ -71,10 +72,11 @@ const AdminLayout = () => {
             </div>
 
             <SubscriptionRenewalModal
-                isOpen={renewalModalOpen || Boolean(subscriptionStatus?.hasAgency && subscriptionStatus?.requiresRenewal)}
+                isOpen={renewalModalOpen}
                 subscriptionInfo={subscriptionStatus}
                 loading={subscriptionLoading && !subscriptionStatus}
                 onClose={() => setRenewalModalOpen(false)}
+                onSkip={skipRenewalPrompt}
                 onSuccess={applySubscriptionStatus}
                 onRetryStatus={refreshSubscriptionStatus}
                 onLogout={() => {

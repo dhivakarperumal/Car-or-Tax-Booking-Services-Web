@@ -4,7 +4,7 @@ const jwt = require("jsonwebtoken");
 const { OAuth2Client } = require("google-auth-library");
 const { generateRecordCode } = require("./recordCodes");
 
-const USER_COLUMNS = "id, user_id, customer_code, username, email, phone, address, profile_image, notification_preferences, role, status, created_at, updated_at";
+const USER_COLUMNS = "id, user_id, shop_uuid, customer_code, username, email, phone, address, profile_image, notification_preferences, role, status, created_at, updated_at";
 const AUTH_USER_COLUMNS = `${USER_COLUMNS}, password_hash`;
 
 function normalizeRole(role) {
@@ -38,6 +38,7 @@ function toPublicUser(user) {
   return {
     id: user.id,
     user_id: user.user_id,
+    shop_uuid: user.shop_uuid || null,
     customer_code: user.customer_code || null,
     username: user.username,
     name: user.username,
@@ -82,11 +83,11 @@ function createAuthService(pool) {
   return {
     async listUsers() {
       const [users] = await pool.execute(
-        `SELECT u.id, u.user_id, u.customer_code, u.username, u.email, u.phone, u.address,
+        `SELECT u.id, u.user_id, u.shop_uuid, u.customer_code, u.username, u.email, u.phone, u.address,
                 u.profile_image, u.notification_preferences, u.role, u.status, u.created_at, u.updated_at,
                 gs.id AS gold_shop_id, gs.shop_name, gs.shop_code
          FROM users u
-         LEFT JOIN gold_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+         LEFT JOIN car_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
          ORDER BY u.created_at DESC, u.id DESC`,
       );
       const [bookingRows] = await pool.execute(
@@ -108,11 +109,11 @@ function createAuthService(pool) {
 
     async getUserById(userId) {
       const [users] = await pool.execute(
-        `SELECT u.id, u.user_id, u.customer_code, u.username, u.email, u.phone, u.address,
+        `SELECT u.id, u.user_id, u.shop_uuid, u.customer_code, u.username, u.email, u.phone, u.address,
                 u.profile_image, u.notification_preferences, u.role, u.status, u.created_at, u.updated_at,
                 gs.id AS gold_shop_id, gs.shop_name, gs.shop_code
          FROM users u
-         LEFT JOIN gold_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+         LEFT JOIN car_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
          WHERE u.id = ? LIMIT 1`,
         [userId],
       );
@@ -236,11 +237,11 @@ function createAuthService(pool) {
 
     async login(identifier, password) {
       const [users] = await pool.execute(
-        `SELECT u.id, u.user_id, u.customer_code, u.username, u.email, u.phone, u.address,
+        `SELECT u.id, u.user_id, u.shop_uuid, u.customer_code, u.username, u.email, u.phone, u.address,
                 u.profile_image, u.notification_preferences, u.role, u.status, u.created_at, u.updated_at,
                 u.password_hash, gs.id AS gold_shop_id, gs.shop_name, gs.shop_code
          FROM users u
-         LEFT JOIN gold_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+         LEFT JOIN car_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
          WHERE u.email = ? OR u.phone = ? OR u.username = ?`,
         [identifier.toLowerCase(), identifier, identifier],
       );

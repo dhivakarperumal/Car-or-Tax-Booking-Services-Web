@@ -506,21 +506,23 @@ const Header = ({ onMenuClick }) => {
               className={`hidden sm:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
                 subscriptionStatus.requiresRenewal
                   ? "bg-rose-500/20 border-rose-400/45 text-rose-200 hover:bg-rose-500/30 animate-pulse"
-                  : subscriptionStatus.isExpiringSoon
+                  : subscriptionStatus.isExpiringSoon || subscriptionStatus.isTrialPlan
                     ? "bg-amber-500/20 border-amber-400/45 text-amber-200 hover:bg-amber-500/30"
                     : "bg-primary/15 border-primary/35 text-primary-light hover:bg-primary/25"
               }`}
               title="Manage or renew agency subscription via Razorpay"
             >
               <Crown className="w-3.5 h-3.5 shrink-0" />
-              <span className="max-w-[140px] truncate">
+              <span className="max-w-[155px] truncate">
                 {subscriptionStatus.requiresRenewal
                   ? subscriptionStatus.reason === "payment_pending"
                     ? "Pay Plan"
                     : "Expired · Buy Plan"
                   : subscriptionStatus.isExpiringSoon
                     ? `${subscriptionStatus.subscription?.days_remaining ?? 0}d left · Renew`
-                    : subscriptionStatus.subscription?.plan_name || "Active Plan"}
+                    : subscriptionStatus.isTrialPlan
+                      ? "Trial Plan · Upgrade"
+                      : subscriptionStatus.subscription?.plan_name || "Active Plan"}
               </span>
             </button>
           )}
@@ -767,9 +769,9 @@ const Header = ({ onMenuClick }) => {
                       <Crown className="w-4 h-4 text-primary-light/80" />
                       <span>Subscription Plan</span>
                     </span>
-                    {subscriptionStatus.requiresRenewal && (
+                    {(subscriptionStatus.requiresRenewal || subscriptionStatus.isExpiringSoon || subscriptionStatus.isTrialPlan) && (
                       <span className="rounded-md bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
-                        Renew
+                        {subscriptionStatus.isTrialPlan && !subscriptionStatus.requiresRenewal ? "Upgrade" : "Renew"}
                       </span>
                     )}
                   </button>

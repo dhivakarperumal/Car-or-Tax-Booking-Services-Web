@@ -84,7 +84,18 @@ function mapVehicle(row) {
     user_id: row.user_id,
     created_at: row.created_at,
     updated_at: row.updated_at,
+    created_by: row.created_by,
+    updated_by: row.updated_by,
   };
+}
+
+function getAuditUserId(request) {
+  const userId = request.auth?.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+}
+
+function missingAuditUserIdResponse(response) {
+  return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
 }
 
 function mapPublicVehicle(vehicle) {
@@ -203,7 +214,7 @@ function createVehicleController(pool) {
     async list(request, response, next) {
       try {
         const [rows] = await pool.query(
-          "SELECT id, user_id, data, created_at, updated_at FROM vehicles ORDER BY created_at DESC",
+          "SELECT id, user_id, data, created_at, updated_at, created_by, updated_by FROM vehicles ORDER BY created_at DESC",
         );
         return response.json(rows.map(mapVehicle));
       } catch (error) {
@@ -214,7 +225,7 @@ function createVehicleController(pool) {
     async get(request, response, next) {
       try {
         const [rows] = await pool.execute(
-          "SELECT id, user_id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          "SELECT id, user_id, data, created_at, updated_at, created_by, updated_by FROM vehicles WHERE id = ?",
           [request.params.id],
         );
         if (!rows[0]) return response.status(404).json({ message: "Vehicle not found." });
@@ -227,15 +238,17 @@ function createVehicleController(pool) {
     async create(request, response, next) {
       const { vehicle, error } = normalizeVehicle(request.body);
       if (error) return response.status(400).json({ message: error });
+      const actorUserId = getAuditUserId(request);
+      if (!actorUserId) return missingAuditUserIdResponse(response);
 
       try {
         vehicle.vehicle_code = await generateRecordCode(pool, "vehicle");
         const [result] = await pool.execute(
-          "INSERT INTO vehicles (registration_number, data) VALUES (?, ?)",
-          [vehicle.registration_number || null, JSON.stringify(vehicle)],
+          "INSERT INTO vehicles (registration_number, data, created_by, updated_by) VALUES (?, ?, ?, ?)",
+          [vehicle.registration_number || null, JSON.stringify(vehicle), actorUserId, actorUserId],
         );
         const [rows] = await pool.execute(
-          "SELECT id, user_id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          "SELECT id, user_id, data, created_at, updated_at, created_by, updated_by FROM vehicles WHERE id = ?",
           [result.insertId],
         );
         return response.status(201).json(mapVehicle(rows[0]));
@@ -248,6 +261,8 @@ function createVehicleController(pool) {
     },
 
     async createMany(request, response, next) {
+      const actorUserId = getAuditUserId(request);
+      if (!actorUserId) return missingAuditUserIdResponse(response);
       const vehicles = request.body?.vehicles;
       if (!Array.isArray(vehicles) || vehicles.length === 0 || vehicles.length > 100) {
         return response.status(400).json({ message: "Provide between 1 and 100 vehicles to import." });
@@ -272,8 +287,8 @@ function createVehicleController(pool) {
         for (const vehicle of normalizedVehicles) {
           vehicle.vehicle_code = await generateRecordCode(connection, "vehicle");
           await connection.execute(
-            "INSERT INTO vehicles (registration_number, data) VALUES (?, ?)",
-            [vehicle.registration_number || null, JSON.stringify(vehicle)],
+            "INSERT INTO vehicles (registration_number, data, created_by, updated_by) VALUES (?, ?, ?, ?)",
+            [vehicle.registration_number || null, JSON.stringify(vehicle), actorUserId, actorUserId],
           );
         }
         await connection.commit();
@@ -298,6 +313,8 @@ function createVehicleController(pool) {
     async update(request, response, next) {
       const { vehicle, error } = normalizeVehicle(request.body);
       if (error) return response.status(400).json({ message: error });
+      const actorUserId = getAuditUserId(request);
+      if (!actorUserId) return missingAuditUserIdResponse(response);
 
       try {
         const [existingRows] = await pool.execute(
@@ -310,11 +327,13 @@ function createVehicleController(pool) {
           : existingRows[0].data;
         vehicle.vehicle_code = existingData.vehicle_code || undefined;
         const [result] = await pool.execute(
-          "UPDATE vehicles SET registration_number = ?, data = ? WHERE id = ?",
-          [vehicle.registration_number || null, JSON.stringify(vehicle), request.params.id],
+          `UPDATE vehicles
+           SET registration_number = ?, data = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [vehicle.registration_number || null, JSON.stringify(vehicle), actorUserId, request.params.id],
         );
         const [rows] = await pool.execute(
-          "SELECT id, user_id, data, created_at, updated_at FROM vehicles WHERE id = ?",
+          "SELECT id, user_id, data, created_at, updated_at, created_by, updated_by FROM vehicles WHERE id = ?",
           [request.params.id],
         );
         return response.json(mapVehicle(rows[0]));

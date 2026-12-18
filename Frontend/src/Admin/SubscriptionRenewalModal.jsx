@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   AlertTriangle,
   CalendarDays,
@@ -9,8 +10,11 @@ import {
   Infinity as InfinityIcon,
   LoaderCircle,
   LogOut,
+  MessageSquare,
   RefreshCw,
+  Send,
   ShieldCheck,
+  SkipForward,
   Sparkles,
   X,
 } from "lucide-react";
@@ -135,16 +139,26 @@ export default function SubscriptionRenewalModal({
   subscriptionInfo,
   loading = false,
   onClose,
+  onSkip,
   onSuccess,
   onRetryStatus,
   onLogout,
 }) {
   const plans = useMemo(() => subscriptionInfo?.plans || [], [subscriptionInfo]);
-  const hasExistingSubscription = Boolean(subscriptionInfo?.subscription);
-  const requiresRenewal = Boolean(subscriptionInfo?.requiresRenewal);
-  const reason = subscriptionInfo?.reason || "active";
-  const agency = subscriptionInfo?.agency;
   const currentSub = subscriptionInfo?.subscription;
+  const agency = subscriptionInfo?.agency;
+  const reason = subscriptionInfo?.reason || "active";
+  const hasExistingSubscription = Boolean(currentSub);
+  const requiresRenewal = Boolean(subscriptionInfo?.requiresRenewal);
+  const daysRemaining = currentSub?.days_remaining;
+  const isExpiringSoon = Boolean(
+    subscriptionInfo?.isExpiringSoon ||
+    (!requiresRenewal && !currentSub?.is_lifetime && daysRemaining !== null && daysRemaining !== undefined && daysRemaining >= 0 && daysRemaining <= 4),
+  );
+  const isTrialPlan = Boolean(
+    subscriptionInfo?.isTrialPlan ||
+    String(currentSub?.plan_type || "").toLowerCase() === "trial",
+  );
 
   const selectablePlans = useMemo(
     () =>
@@ -162,6 +176,10 @@ export default function SubscriptionRenewalModal({
   const [selectedDuration, setSelectedDuration] = useState("monthly");
   const [processingStage, setProcessingStage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
+  const [askPanelOpen, setAskPanelOpen] = useState(false);
+  const [askMessage, setAskMessage] = useState("");
+  const [askSubmitting, setAskSubmitting] = useState(false);
+  const [askSent, setAskSent] = useState(false);
 
   const filteredPlans = useMemo(() => {
     if (typeFilter === "all") return selectablePlans;
@@ -211,7 +229,68 @@ export default function SubscriptionRenewalModal({
   if (!isOpen) return null;
 
   const isBlocking = requiresRenewal;
-  const isBusy = Boolean(processingStage);
+  const isBusy = Boolean(processingStage) || askSubmitting;
+
+  const handleDismissSkip = () => {
+    if (isBusy) return;
+    if (onSkip) {
+      onSkip();
+    } else {
+      onClose?.();
+    }
+  };
+
+  const getDefaultAskMessage = () => {
+    const shopLabel = agency?.shop_name || "our agency";
+    if (reason === "expired") {
+      return `Hi Super Admin, ${shopLabel}'s subscription (${currentSub?.plan_name || "plan"}) has expired. Please help us renew or activate a new plan.`;
+    }
+    if (isExpiringSoon) {
+      const days = currentSub?.days_remaining ?? 0;
+      return `Hi Super Admin, ${shopLabel}'s plan (${currentSub?.plan_name || "plan"}) ${days === 0 ? "expires today" : `has only ${days} day${days === 1 ? "" : "s"} left`}. Please assist with renewal.`;
+    }
+    if (isTrialPlan) {
+      return `Hi Super Admin, ${shopLabel} is currently on a Trial Plan (${currentSub?.plan_name || "trial"}). Please share upgrade options or assist with activation.`;
+    }
+    return `Hi Super Admin, ${shopLabel} needs assistance with our subscription plan.`;
+  };
+
+  const toggleAskSuperAdmin = () => {
+    if (isBusy) return;
+    setAskPanelOpen((prev) => {
+      const next = !prev;
+      if (next && !askMessage.trim()) {
+        setAskMessage(getDefaultAskMessage());
+      }
+      return next;
+    });
+  };
+
+  const handleAskSuperAdminSubmit = async (event) => {
+    event.preventDefault();
+    const trimmed = askMessage.trim();
+    if (trimmed.length < 5) {
+      toast.error("Please enter a short message for Super Admin.");
+      return;
+    }
+    setAskSubmitting(true);
+    setErrorMessage("");
+    try {
+      const { data } = await api.post("/admin/subscription/ask-superadmin", {
+        message: trimmed,
+        requestedPlanId: selectedPlan?.id || null,
+        requestedDuration: activeDurationOption?.key || null,
+      });
+      setAskSent(true);
+      toast.success(data?.message || "Request sent to Super Admin.");
+    } catch (error) {
+      const msg = error.response?.data?.message || "Could not send request to Super Admin.";
+      setErrorMessage(msg);
+      toast.error(msg);
+    } finally {
+      setAskSubmitting(false);
+    }
+  };
 
   const handlePlanSelect = (plan) => {
     if (isBusy) return;
@@ -347,6 +426,26 @@ export default function SubscriptionRenewalModal({
         subtitle: "Select a subscription plan and complete payment via Razorpay to activate your fleet operations.",
       };
     }
+    if (isExpiringSoon) {
+      const days = currentSub?.days_remaining ?? 0;
+      return {
+        tone: "border-amber-300 bg-amber-50 text-amber-950",
+        iconBg: "bg-amber-500 text-white",
+        title: days === 0
+          ? `Plan Expires Today — ${currentSub?.plan_name || "Current Plan"}`
+          : `Plan Expiring Soon — Only ${days} Day${days === 1 ? "" : "s"} Left`,
+        subtitle: `Your "${currentSub?.plan_name || "subscription"}" expires on ${formatDisplayDate(currentSub?.end_date)}. Buy or renew a plan via Razorpay now, skip for later, or ask Super Admin.`,
+      };
+    }
+    if (isTrialPlan) {
+      const days = currentSub?.days_remaining;
+      return {
+        tone: "border-amber-200 bg-amber-50 text-amber-950",
+        iconBg: "bg-amber-500 text-white",
+        title: `Trial Plan Active — ${currentSub?.plan_name || "Trial"}`,
+        subtitle: `${days != null ? `${days} day${days === 1 ? "" : "s"} remaining (ends ${formatDisplayDate(currentSub?.end_date)}). ` : ""}Upgrade to a full plan anytime via Razorpay, skip for now, or ask Super Admin.`,
+      };
+    }
     return {
       tone: "border-emerald-200 bg-emerald-50 text-emerald-950",
       iconBg: "bg-[#1AA728] text-white",
@@ -363,7 +462,7 @@ export default function SubscriptionRenewalModal({
     selectablePlans.some((p) => p.plan_type === type),
   );
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[200] flex items-center justify-center bg-slate-950/75 p-3 backdrop-blur-md sm:p-5">
       <section
         role="dialog"
@@ -394,7 +493,31 @@ export default function SubscriptionRenewalModal({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={toggleAskSuperAdmin}
+              className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                askPanelOpen
+                  ? "border-[#2ADB79]/50 bg-[#2ADB79]/20 text-[#2ADB79]"
+                  : "border-white/15 bg-white/10 text-white hover:bg-white/15"
+              }`}
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Ask SuperAdmin
+            </button>
+
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleDismissSkip}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-2 text-xs font-bold text-white/90 transition hover:bg-white/20 disabled:opacity-50"
+            >
+              <SkipForward className="h-3.5 w-3.5" />
+              Skip
+            </button>
+
             {isBlocking ? (
               <button
                 type="button"
@@ -409,7 +532,7 @@ export default function SubscriptionRenewalModal({
               <button
                 type="button"
                 disabled={isBusy}
-                onClick={onClose}
+                onClick={handleDismissSkip}
                 aria-label="Close subscription dialog"
                 className="rounded-xl p-2 text-white/70 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
               >
@@ -432,7 +555,7 @@ export default function SubscriptionRenewalModal({
               <div className={`flex flex-col gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center sm:justify-between ${bannerConfig.tone}`}>
                 <div className="flex items-start gap-3">
                   <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${bannerConfig.iconBg}`}>
-                    {requiresRenewal ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
+                    {requiresRenewal || isExpiringSoon || isTrialPlan ? <AlertTriangle className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
                   </span>
                   <div>
                     <h3 className="text-sm font-extrabold">{bannerConfig.title}</h3>
@@ -451,6 +574,84 @@ export default function SubscriptionRenewalModal({
                   </button>
                 )}
               </div>
+
+              {/* Ask SuperAdmin Inline Drawer */}
+              {askPanelOpen && (
+                <form
+                  onSubmit={handleAskSuperAdminSubmit}
+                  className="space-y-3 rounded-2xl border border-emerald-200 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-[#1AA728]">
+                        <MessageSquare className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <h4 className="text-sm font-extrabold text-slate-900">Ask SuperAdmin for Assistance</h4>
+                        <p className="text-xs text-slate-500">Send a subscription renewal, extension, or billing query directly to Super Admin.</p>
+                      </div>
+                    </div>
+                    {askSent && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700">
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Request Sent
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      "Please extend or renew our current subscription plan.",
+                      "We need assistance completing Razorpay payment.",
+                      "Please assign a custom plan for our fleet agency.",
+                    ].map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        disabled={askSubmitting}
+                        onClick={() => {
+                          setAskSent(false);
+                          setAskMessage(preset);
+                        }}
+                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50"
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+
+                  <textarea
+                    rows={3}
+                    maxLength={2000}
+                    value={askMessage}
+                    onChange={(event) => {
+                      setAskSent(false);
+                      setAskMessage(event.target.value);
+                    }}
+                    placeholder="Write your request for Super Admin..."
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-[#1AA728] focus:bg-white focus:ring-4 focus:ring-[#1AA728]/10"
+                    required
+                  />
+
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={askSubmitting}
+                      onClick={() => setAskPanelOpen(false)}
+                      className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-50"
+                    >
+                      Close
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={askSubmitting || askSent}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-[#071210] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#102925] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {askSubmitting ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
+                      {askSent ? "Sent to SuperAdmin" : askSubmitting ? "Sending..." : "Send to SuperAdmin"}
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {errorMessage && (
                 <div role="alert" className="flex items-start gap-2.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800">
@@ -714,7 +915,35 @@ export default function SubscriptionRenewalModal({
             </>
           )}
         </div>
+
+        {/* Footer Actions */}
+        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white px-4 py-3 sm:px-6">
+          <p className="text-xs text-slate-500">
+            Need billing assistance or manual activation? Contact Super Admin or skip for now.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={toggleAskSuperAdmin}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50"
+            >
+              <MessageSquare className="h-3.5 w-3.5" />
+              Ask SuperAdmin
+            </button>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={handleDismissSkip}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+            >
+              <SkipForward className="h-3.5 w-3.5" />
+              Skip
+            </button>
+          </div>
+        </footer>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -37,6 +37,8 @@ async function initializeVehiclesTable(pool) {
         data JSON NOT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        created_by VARCHAR(255) NULL,
+        updated_by VARCHAR(255) NULL,
         UNIQUE KEY vehicles_registration_number_unique (registration_number)
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     `);
@@ -47,6 +49,17 @@ async function initializeVehiclesTable(pool) {
        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vehicles'`,
     );
     const existingVehicleColumns = new Map(vehicleColumns.map((column) => [column.COLUMN_NAME, column]));
+    const auditMigrations = [
+      ["created_at", "ALTER TABLE vehicles ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
+      ["updated_at", "ALTER TABLE vehicles ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
+      ["created_by", "ALTER TABLE vehicles ADD COLUMN created_by VARCHAR(255) NULL"],
+      ["updated_by", "ALTER TABLE vehicles ADD COLUMN updated_by VARCHAR(255) NULL"],
+    ];
+    for (const [column, statement] of auditMigrations) {
+      if (!existingVehicleColumns.has(column)) {
+        await connection.query(statement);
+      }
+    }
 
     if (!existingVehicleColumns.has("user_id")) {
       await connection.query("ALTER TABLE vehicles ADD COLUMN user_id CHAR(36) NULL AFTER id");
@@ -188,10 +201,29 @@ async function initializeCategoriesTable(pool) {
       user_id VARCHAR(255) NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      created_by VARCHAR(255) NULL,
+      updated_by VARCHAR(255) NULL,
       UNIQUE KEY categories_cat_id_unique (catId),
       KEY categories_name_index (name)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+
+  const [columns] = await pool.execute(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'categories'`,
+  );
+  const existingColumns = new Set(columns.map((column) => column.COLUMN_NAME));
+  const migrations = [
+    ["created_at", "ALTER TABLE categories ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
+    ["updated_at", "ALTER TABLE categories ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
+    ["created_by", "ALTER TABLE categories ADD COLUMN created_by VARCHAR(255) NULL"],
+    ["updated_by", "ALTER TABLE categories ADD COLUMN updated_by VARCHAR(255) NULL"],
+  ];
+  for (const [column, statement] of migrations) {
+    if (!existingColumns.has(column)) {
+      await pool.query(statement);
+    }
+  }
 }
 
 async function initializeBannersTable(pool) {
@@ -211,6 +243,8 @@ async function initializeBannersTable(pool) {
       user_id VARCHAR(255) NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      created_by VARCHAR(255) NULL,
+      updated_by VARCHAR(255) NULL,
       KEY banners_status_order_index (status, display_order, id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
@@ -226,6 +260,10 @@ async function initializeBannersTable(pool) {
     ["mobile_image", "ALTER TABLE banners ADD COLUMN mobile_image VARCHAR(2048) NULL AFTER image_url"],
     ["type", "ALTER TABLE banners ADD COLUMN type VARCHAR(16) NOT NULL DEFAULT 'hero' AFTER link_url"],
     ["user_id", "ALTER TABLE banners ADD COLUMN user_id VARCHAR(255) NULL AFTER display_order"],
+    ["created_at", "ALTER TABLE banners ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
+    ["updated_at", "ALTER TABLE banners ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
+    ["created_by", "ALTER TABLE banners ADD COLUMN created_by VARCHAR(255) NULL"],
+    ["updated_by", "ALTER TABLE banners ADD COLUMN updated_by VARCHAR(255) NULL"],
   ];
   for (const [column, statement] of migrations) {
     if (!existingColumns.has(column)) await pool.query(statement);
@@ -301,6 +339,9 @@ async function initializeBookingsTable(pool) {
       status ENUM('confirmed', 'cancelled') NOT NULL DEFAULT 'confirmed',
       data JSON NOT NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      created_by VARCHAR(255) NULL,
+      updated_by VARCHAR(255) NULL,
       KEY bookings_vehicle_dates_index (vehicle_id, pickup_at, return_at, status)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
@@ -308,6 +349,18 @@ async function initializeBookingsTable(pool) {
     `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bookings'`,
   );
+  const existingColumns = new Set(columns.map((column) => column.COLUMN_NAME));
+  const auditMigrations = [
+    ["created_at", "ALTER TABLE bookings ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
+    ["updated_at", "ALTER TABLE bookings ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
+    ["created_by", "ALTER TABLE bookings ADD COLUMN created_by VARCHAR(255) NULL"],
+    ["updated_by", "ALTER TABLE bookings ADD COLUMN updated_by VARCHAR(255) NULL"],
+  ];
+  for (const [column, statement] of auditMigrations) {
+    if (!existingColumns.has(column)) {
+      await pool.query(statement);
+    }
+  }
   if (!columns.some((column) => column.COLUMN_NAME === "access_token_hash")) {
     await pool.query("ALTER TABLE bookings ADD COLUMN access_token_hash CHAR(64) NULL AFTER vehicle_id");
   }
@@ -417,9 +470,29 @@ async function initializeCodeSettingsTable(pool) {
     CREATE TABLE IF NOT EXISTS code_settings (
       id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
       settings JSON NOT NULL,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      created_by VARCHAR(255) NULL,
+      updated_by VARCHAR(255) NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+  const [columns] = await pool.execute(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'code_settings'`,
+  );
+  const existingColumns = new Set(columns.map((column) => column.COLUMN_NAME));
+  const migrations = [
+    ["created_at", "ALTER TABLE code_settings ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
+    ["updated_at", "ALTER TABLE code_settings ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
+    ["created_by", "ALTER TABLE code_settings ADD COLUMN created_by VARCHAR(255) NULL"],
+    ["updated_by", "ALTER TABLE code_settings ADD COLUMN updated_by VARCHAR(255) NULL"],
+  ];
+  for (const [column, statement] of migrations) {
+    if (!existingColumns.has(column)) {
+      await pool.query(statement);
+    }
+  }
+
   const [settingsRows] = await pool.query("SELECT settings FROM code_settings WHERE id = 1");
   let activeSettings;
   if (!settingsRows[0]) {
@@ -511,6 +584,7 @@ async function initializeDatabase(pool) {
     CREATE TABLE IF NOT EXISTS users (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       user_id VARCHAR(255) NOT NULL UNIQUE,
+      shop_uuid CHAR(36) NULL,
       customer_code VARCHAR(32) NULL,
       username VARCHAR(120) NOT NULL,
       email VARCHAR(191) NOT NULL,
@@ -536,6 +610,7 @@ async function initializeDatabase(pool) {
   );
   const existingColumns = new Set(columns.map((column) => column.COLUMN_NAME));
   const migrations = [
+    ["shop_uuid", "ALTER TABLE users ADD COLUMN shop_uuid CHAR(36) NULL AFTER user_id"],
     ["status", "ALTER TABLE users ADD COLUMN status ENUM('active', 'inactive') NOT NULL DEFAULT 'active'"],
     ["created_at", "ALTER TABLE users ADD COLUMN created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
     ["updated_at", "ALTER TABLE users ADD COLUMN updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
@@ -680,8 +755,41 @@ async function initializeSubscriptionPlansTable(pool) {
 }
 
 async function initializeGoldShopTables(pool) {
+  const tableRenames = [
+    ["gold_shops", "car_shops"],
+    ["gold_shop_subscriptions", "car_shop_subscriptions"],
+    ["gold_shop_payments", "car_shop_payments"],
+    ["gold_shop_documents", "car_shop_documents"],
+    ["gold_shop_activity", "car_shop_activity"],
+  ];
+  const tableNames = tableRenames.flat();
+  const placeholders = tableNames.map(() => "?").join(", ");
+  const [existingTables] = await pool.execute(
+    `SELECT TABLE_NAME
+     FROM INFORMATION_SCHEMA.TABLES
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME IN (${placeholders})`,
+    tableNames,
+  );
+  const existingTableNames = new Set(existingTables.map((table) => table.TABLE_NAME));
+  const conflicts = tableRenames.filter(
+    ([oldName, newName]) => existingTableNames.has(oldName) && existingTableNames.has(newName),
+  );
+  if (conflicts.length > 0) {
+    throw new Error(
+      `Cannot rename legacy gold tables because both old and new tables exist: ${conflicts.map(([oldName]) => oldName).join(", ")}`,
+    );
+  }
+  const tablesToRename = tableRenames.filter(
+    ([oldName, newName]) => existingTableNames.has(oldName) && !existingTableNames.has(newName),
+  );
+  if (tablesToRename.length > 0) {
+    await pool.query(
+      `RENAME TABLE ${tablesToRename.map(([oldName, newName]) => `\`${oldName}\` TO \`${newName}\``).join(", ")}`,
+    );
+  }
+
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS gold_shops (
+    CREATE TABLE IF NOT EXISTS car_shops (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       shop_uuid CHAR(36) NOT NULL UNIQUE,
       shop_code VARCHAR(32) NOT NULL UNIQUE,
@@ -711,12 +819,12 @@ async function initializeGoldShopTables(pool) {
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
       archived_at TIMESTAMP NULL,
-      KEY gold_shops_status_created_index (status, created_at),
-      KEY gold_shops_subscription_index (current_subscription_id)
+      KEY car_shops_status_created_index (status, created_at),
+      KEY car_shops_subscription_index (current_subscription_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS gold_shop_subscriptions (
+    CREATE TABLE IF NOT EXISTS car_shop_subscriptions (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       shop_id BIGINT UNSIGNED NOT NULL,
       plan_id INT NOT NULL,
@@ -731,14 +839,14 @@ async function initializeGoldShopTables(pool) {
       payment_status ENUM('pending', 'paid', 'unpaid', 'failed', 'refunded') NOT NULL DEFAULT 'pending',
       created_by_user_id VARCHAR(255) NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      KEY gold_shop_subscriptions_shop_index (shop_id, created_at),
-      KEY gold_shop_subscriptions_plan_index (plan_id),
-      CONSTRAINT gold_shop_subscriptions_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE,
-      CONSTRAINT gold_shop_subscriptions_plan_fk FOREIGN KEY (plan_id) REFERENCES subscription_plans(id)
+      KEY car_shop_subscriptions_shop_index (shop_id, created_at),
+      KEY car_shop_subscriptions_plan_index (plan_id),
+      CONSTRAINT car_shop_subscriptions_shop_fk FOREIGN KEY (shop_id) REFERENCES car_shops(id) ON DELETE CASCADE,
+      CONSTRAINT car_shop_subscriptions_plan_fk FOREIGN KEY (plan_id) REFERENCES subscription_plans(id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS gold_shop_payments (
+    CREATE TABLE IF NOT EXISTS car_shop_payments (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       payment_code VARCHAR(48) NOT NULL,
       shop_id BIGINT UNSIGNED NOT NULL,
@@ -754,14 +862,14 @@ async function initializeGoldShopTables(pool) {
       verified_by_user_id VARCHAR(255) NULL,
       payment_date TIMESTAMP NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      UNIQUE KEY gold_shop_payments_payment_code_unique (payment_code),
-      KEY gold_shop_payments_shop_index (shop_id, created_at),
-      CONSTRAINT gold_shop_payments_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE,
-      CONSTRAINT gold_shop_payments_subscription_fk FOREIGN KEY (subscription_id) REFERENCES gold_shop_subscriptions(id) ON DELETE CASCADE
+      UNIQUE KEY car_shop_payments_payment_code_unique (payment_code),
+      KEY car_shop_payments_shop_index (shop_id, created_at),
+      CONSTRAINT car_shop_payments_shop_fk FOREIGN KEY (shop_id) REFERENCES car_shops(id) ON DELETE CASCADE,
+      CONSTRAINT car_shop_payments_subscription_fk FOREIGN KEY (subscription_id) REFERENCES car_shop_subscriptions(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS gold_shop_documents (
+    CREATE TABLE IF NOT EXISTS car_shop_documents (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       shop_id BIGINT UNSIGNED NOT NULL,
       original_name VARCHAR(255) NOT NULL,
@@ -771,12 +879,12 @@ async function initializeGoldShopTables(pool) {
       document_type VARCHAR(80) NOT NULL DEFAULT 'profile_photo',
       uploaded_by_user_id VARCHAR(255) NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      KEY gold_shop_documents_shop_index (shop_id, created_at),
-      CONSTRAINT gold_shop_documents_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE
+      KEY car_shop_documents_shop_index (shop_id, created_at),
+      CONSTRAINT car_shop_documents_shop_fk FOREIGN KEY (shop_id) REFERENCES car_shops(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
   await pool.query(`
-    CREATE TABLE IF NOT EXISTS gold_shop_activity (
+    CREATE TABLE IF NOT EXISTS car_shop_activity (
       id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
       shop_id BIGINT UNSIGNED NOT NULL,
       action VARCHAR(80) NOT NULL,
@@ -784,13 +892,20 @@ async function initializeGoldShopTables(pool) {
       actor_name VARCHAR(150) NOT NULL DEFAULT 'Super Admin',
       details JSON NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-      KEY gold_shop_activity_shop_index (shop_id, created_at),
-      CONSTRAINT gold_shop_activity_shop_fk FOREIGN KEY (shop_id) REFERENCES gold_shops(id) ON DELETE CASCADE
+      KEY car_shop_activity_shop_index (shop_id, created_at),
+      CONSTRAINT car_shop_activity_shop_fk FOREIGN KEY (shop_id) REFERENCES car_shops(id) ON DELETE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
   await pool.query(`
     UPDATE users u
-    JOIN gold_shops gs ON gs.owner_user_id = u.id
+    JOIN car_shops gs ON gs.owner_user_id = u.id
+    SET u.shop_uuid = gs.shop_uuid
+    WHERE u.shop_uuid IS NULL OR u.shop_uuid <> gs.shop_uuid
+  `);
+
+  await pool.query(`
+    UPDATE users u
+    JOIN car_shops gs ON gs.owner_user_id = u.id
     SET u.role = 'admin',
         u.customer_code = NULL
     WHERE gs.approval_status = 'approved'
@@ -801,40 +916,41 @@ async function initializeGoldShopTables(pool) {
   const [paymentColumns] = await pool.execute(
     `SELECT COLUMN_NAME, COLUMN_TYPE
      FROM INFORMATION_SCHEMA.COLUMNS
-     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'gold_shop_payments'`,
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'car_shop_payments'`,
   );
   const existingPaymentCols = new Map(paymentColumns.map((col) => [col.COLUMN_NAME, String(col.COLUMN_TYPE || "").toLowerCase()]));
   if (!existingPaymentCols.has("razorpay_order_id")) {
-    await pool.query("ALTER TABLE gold_shop_payments ADD COLUMN razorpay_order_id VARCHAR(191) NULL AFTER transaction_id");
+    await pool.query("ALTER TABLE car_shop_payments ADD COLUMN razorpay_order_id VARCHAR(191) NULL AFTER transaction_id");
   }
   if (!existingPaymentCols.has("razorpay_payment_id")) {
-    await pool.query("ALTER TABLE gold_shop_payments ADD COLUMN razorpay_payment_id VARCHAR(191) NULL AFTER razorpay_order_id");
+    await pool.query("ALTER TABLE car_shop_payments ADD COLUMN razorpay_payment_id VARCHAR(191) NULL AFTER razorpay_order_id");
   }
   if (!existingPaymentCols.has("razorpay_signature")) {
-    await pool.query("ALTER TABLE gold_shop_payments ADD COLUMN razorpay_signature VARCHAR(255) NULL AFTER razorpay_payment_id");
+    await pool.query("ALTER TABLE car_shop_payments ADD COLUMN razorpay_signature VARCHAR(255) NULL AFTER razorpay_payment_id");
   }
   const paymentMethodType = existingPaymentCols.get("payment_method") || "";
   if (paymentMethodType && !paymentMethodType.includes("razorpay")) {
-    await pool.query("ALTER TABLE gold_shop_payments MODIFY COLUMN payment_method ENUM('cash', 'upi', 'razorpay') NULL");
+    await pool.query("ALTER TABLE car_shop_payments MODIFY COLUMN payment_method ENUM('cash', 'upi', 'razorpay') NULL");
   }
 }
 
 async function initializeSuperAdminRecordCodes(pool) {
-  const [columns] = await pool.query("SHOW COLUMNS FROM gold_shop_payments LIKE 'payment_code'");
+  const [columns] = await pool.query("SHOW COLUMNS FROM car_shop_payments LIKE 'payment_code'");
   if (!columns.length) {
-    await pool.query("ALTER TABLE gold_shop_payments ADD COLUMN payment_code VARCHAR(48) NULL");
+    await pool.query("ALTER TABLE car_shop_payments ADD COLUMN payment_code VARCHAR(48) NULL");
   }
 
   const [indexes] = await pool.execute(
     `SELECT COUNT(*) AS total
      FROM information_schema.statistics
      WHERE table_schema = DATABASE()
-       AND table_name = 'gold_shop_payments'
-       AND index_name = 'gold_shop_payments_payment_code_unique'`,
+       AND table_name = 'car_shop_payments'
+       AND column_name = 'payment_code'
+       AND non_unique = 0`,
   );
   if (!Number(indexes[0].total)) {
     await pool.query(
-      "ALTER TABLE gold_shop_payments ADD UNIQUE KEY gold_shop_payments_payment_code_unique (payment_code)",
+      "ALTER TABLE car_shop_payments ADD UNIQUE KEY car_shop_payments_payment_code_unique (payment_code)",
     );
   }
 
@@ -874,9 +990,9 @@ async function initializeSuperAdminRecordCodes(pool) {
     await connection.beginTransaction();
     transactionStarted = true;
     const codeTypes = [
-      { type: "agency", table: "gold_shops", column: "shop_code", preserveUpdatedAt: true },
+      { type: "agency", table: "car_shops", column: "shop_code", preserveUpdatedAt: true },
       { type: "subscriptionPlan", table: "subscription_plans", column: "plan_code", preserveUpdatedAt: true },
-      { type: "payment", table: "gold_shop_payments", column: "payment_code" },
+      { type: "payment", table: "car_shop_payments", column: "payment_code" },
     ];
 
     for (const { type, table, column, preserveUpdatedAt = false } of codeTypes) {

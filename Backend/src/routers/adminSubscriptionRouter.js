@@ -184,10 +184,10 @@ function createAdminSubscriptionRouter(pool) {
               p.plan_type,
               pay.id AS payment_id, pay.payment_code, pay.payment_status AS pay_payment_status,
               pay.payment_method, pay.transaction_id, pay.razorpay_order_id, pay.payment_date
-       FROM gold_shops gs
-       LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+       FROM car_shops gs
+       LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
        LEFT JOIN subscription_plans p ON p.id = s.plan_id
-       LEFT JOIN gold_shop_payments pay ON pay.subscription_id = s.id
+       LEFT JOIN car_shop_payments pay ON pay.subscription_id = s.id
        WHERE gs.archived_at IS NULL
          AND (gs.owner_user_id = ? OR (? IS NOT NULL AND gs.id = ?))
        ORDER BY (gs.owner_user_id = ?) DESC, gs.id ASC
@@ -220,6 +220,8 @@ function createAdminSubscriptionRouter(pool) {
         isExpired: false,
         requiresRenewal: false,
         isExpiringSoon: false,
+        isTrialPlan: false,
+        shouldPromptRenewal: false,
         reason: "no_agency",
         agency: null,
         subscription: null,
@@ -254,13 +256,17 @@ function createAdminSubscriptionRouter(pool) {
 
     const requiresRenewal = reason !== "active";
     const isExpired = reason === "expired";
-    const isExpiringSoon = !requiresRenewal && !isLifetime && daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 5;
+    const isTrialPlan = hasCurrentSub && String(row.plan_type || "").toLowerCase() === "trial";
+    const isExpiringSoon = !requiresRenewal && !isLifetime && daysRemaining !== null && daysRemaining >= 0 && daysRemaining <= 4;
+    const shouldPromptRenewal = requiresRenewal || isExpiringSoon || isTrialPlan;
 
     return {
       hasAgency: true,
       isExpired,
       requiresRenewal,
       isExpiringSoon,
+      isTrialPlan,
+      shouldPromptRenewal,
       reason,
       agency: {
         id: Number(row.id),
@@ -358,7 +364,7 @@ function createAdminSubscriptionRouter(pool) {
 
       if (terms.amount === 0) {
         const [[priorSubs]] = await connection.execute(
-          "SELECT COUNT(*) AS total FROM gold_shop_subscriptions WHERE shop_id = ?",
+          "SELECT COUNT(*) AS total FROM car_shop_subscriptions WHERE shop_id = ?",
           [agency.id],
         );
         if (Number(priorSubs.total || 0) > 0) {
@@ -369,7 +375,7 @@ function createAdminSubscriptionRouter(pool) {
 
         await connection.beginTransaction();
         const [subRes] = await connection.execute(
-          `INSERT INTO gold_shop_subscriptions
+          `INSERT INTO car_shop_subscriptions
             (shop_id, plan_id, plan_name, duration, duration_days, amount, start_date, end_date, is_lifetime, subscription_status, payment_status, created_by_user_id)
            VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, 'active', 'paid', ?)`,
           [
@@ -386,13 +392,13 @@ function createAdminSubscriptionRouter(pool) {
         );
         const paymentCode = await generateSuperAdminRecordCode(connection, "payment");
         await connection.execute(
-          `INSERT INTO gold_shop_payments
+          `INSERT INTO car_shop_payments
             (payment_code, shop_id, subscription_id, amount, payment_method, payment_status, payment_date, verification_remarks)
            VALUES (?, ?, ?, 0, 'upi', 'paid', CURRENT_TIMESTAMP, 'Zero-amount trial activated')`,
           [paymentCode, agency.id, subRes.insertId],
         );
         await connection.execute(
-          `UPDATE gold_shops
+          `UPDATE car_shops
            SET current_subscription_id = ?,
                status = CASE WHEN approval_status = 'approved' THEN 'active' ELSE status END,
                updated_by_user_id = ?
@@ -400,7 +406,7 @@ function createAdminSubscriptionRouter(pool) {
           [subRes.insertId, request.auth.user_id || String(request.auth.id), agency.id],
         );
         await connection.execute(
-          `INSERT INTO gold_shop_activity (shop_id, action, actor_user_id, actor_name, details)
+          `INSERT INTO car_shop_activity (shop_id, action, actor_user_id, actor_name, details)
            VALUES (?, 'subscription.activated', ?, ?, ?)`,
           [
             agency.id,
@@ -471,7 +477,7 @@ function createAdminSubscriptionRouter(pool) {
 
       await connection.beginTransaction();
       const [subResult] = await connection.execute(
-        `INSERT INTO gold_shop_subscriptions
+        `INSERT INTO car_shop_subscriptions
           (shop_id, plan_id, plan_name, duration, duration_days, amount, start_date, end_date, is_lifetime, subscription_status, payment_status, created_by_user_id)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'pending', ?)`,
         [
@@ -489,7 +495,7 @@ function createAdminSubscriptionRouter(pool) {
       );
       const paymentCode = await generateSuperAdminRecordCode(connection, "payment");
       const [payResult] = await connection.execute(
-        `INSERT INTO gold_shop_payments
+        `INSERT INTO car_shop_payments
           (payment_code, shop_id, subscription_id, amount, razorpay_order_id, payment_method, payment_status)
          VALUES (?, ?, ?, ?, ?, 'razorpay', 'pending')`,
         [paymentCode, agency.id, subResult.insertId, terms.amount, rzpData.id],
@@ -559,9 +565,9 @@ function createAdminSubscriptionRouter(pool) {
       const [rows] = await connection.execute(
         `SELECT pay.id, pay.shop_id, pay.subscription_id, pay.payment_status,
                 s.plan_id, s.plan_name, s.duration, gs.approval_status
-         FROM gold_shop_payments pay
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
-         JOIN gold_shops gs ON gs.id = pay.shop_id
+         FROM car_shop_payments pay
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
+         JOIN car_shops gs ON gs.id = pay.shop_id
          WHERE pay.razorpay_order_id = ? AND pay.shop_id = ? AND gs.archived_at IS NULL
          FOR UPDATE`,
         [orderId, agency.id],
@@ -583,7 +589,7 @@ function createAdminSubscriptionRouter(pool) {
 
       const actorId = request.auth.user_id || String(request.auth.id || "");
       await connection.execute(
-        `UPDATE gold_shop_payments
+        `UPDATE car_shop_payments
          SET payment_status = 'paid',
              transaction_id = ?,
              razorpay_payment_id = ?,
@@ -597,21 +603,21 @@ function createAdminSubscriptionRouter(pool) {
       );
 
       await connection.execute(
-        `UPDATE gold_shop_subscriptions
+        `UPDATE car_shop_subscriptions
          SET subscription_status = 'expired'
          WHERE shop_id = ? AND id != ? AND subscription_status = 'active'`,
         [agency.id, payment.subscription_id],
       );
 
       await connection.execute(
-        `UPDATE gold_shop_subscriptions
+        `UPDATE car_shop_subscriptions
          SET payment_status = 'paid', subscription_status = 'active'
          WHERE id = ?`,
         [payment.subscription_id],
       );
 
       await connection.execute(
-        `UPDATE gold_shops
+        `UPDATE car_shops
          SET current_subscription_id = ?,
              status = CASE WHEN approval_status = 'approved' THEN 'active' ELSE status END,
              updated_by_user_id = ?
@@ -620,7 +626,7 @@ function createAdminSubscriptionRouter(pool) {
       );
 
       await connection.execute(
-        `INSERT INTO gold_shop_activity (shop_id, action, actor_user_id, actor_name, details)
+        `INSERT INTO car_shop_activity (shop_id, action, actor_user_id, actor_name, details)
          VALUES (?, 'subscription.renewed_razorpay', ?, ?, ?)`,
         [
           agency.id,
@@ -660,7 +666,7 @@ function createAdminSubscriptionRouter(pool) {
       if (!agency) return response.status(404).json({ message: "Agency not found." });
 
       const [rows] = await pool.execute(
-        "SELECT id, subscription_id, payment_status FROM gold_shop_payments WHERE razorpay_order_id = ? AND shop_id = ? LIMIT 1",
+        "SELECT id, subscription_id, payment_status FROM car_shop_payments WHERE razorpay_order_id = ? AND shop_id = ? LIMIT 1",
         [orderId, agency.id],
       );
       const payment = rows[0];
@@ -669,14 +675,75 @@ function createAdminSubscriptionRouter(pool) {
       }
 
       await pool.execute(
-        "UPDATE gold_shop_payments SET payment_status = 'failed', verification_remarks = ? WHERE id = ? AND payment_status = 'pending'",
+        "UPDATE car_shop_payments SET payment_status = 'failed', verification_remarks = ? WHERE id = ? AND payment_status = 'pending'",
         [reason, payment.id],
       );
       await pool.execute(
-        "UPDATE gold_shop_subscriptions SET payment_status = 'failed', subscription_status = 'cancelled' WHERE id = ? AND payment_status = 'pending'",
+        "UPDATE car_shop_subscriptions SET payment_status = 'failed', subscription_status = 'cancelled' WHERE id = ? AND payment_status = 'pending'",
         [payment.subscription_id],
       );
       return response.json({ recorded: true });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
+  router.post("/ask-superadmin", async (request, response, next) => {
+    const rawMessage = typeof request.body?.message === "string" ? request.body.message.trim() : "";
+    const message = rawMessage.slice(0, 2000);
+    const requestedPlanId = Number(request.body?.requestedPlanId) || null;
+    const requestedDuration = typeof request.body?.requestedDuration === "string"
+      ? request.body.requestedDuration.trim().slice(0, 32)
+      : null;
+
+    if (message.length < 5) {
+      return response.status(400).json({ message: "Please enter a brief message for Super Admin (at least 5 characters)." });
+    }
+
+    try {
+      const agency = await findAgencyRow(request.auth);
+      if (!agency) {
+        return response.status(404).json({ message: "No fleet agency is linked to this admin account." });
+      }
+
+      const actorId = request.auth.user_id || String(request.auth.id || "");
+      const actorName = agency.owner_name || agency.shop_name || "Agency Admin";
+      const details = {
+        message,
+        currentPlan: agency.plan_name || "None",
+        subscriptionStatus: agency.subscription_status || "none",
+        endDate: dateOnly(agency.end_date),
+        requestedPlanId,
+        requestedDuration,
+      };
+
+      await pool.execute(
+        `INSERT INTO car_shop_activity (shop_id, action, actor_user_id, actor_name, details)
+         VALUES (?, 'subscription.help_requested', ?, ?, ?)`,
+        [agency.id, actorId, actorName, JSON.stringify(details)],
+      );
+
+      try {
+        await pool.execute(
+          `INSERT INTO contact_messages (name, email, phone, topic, booking_id, subject, message)
+           VALUES (?, ?, ?, 'Subscription Request', ?, ?, ?)`,
+          [
+            actorName.slice(0, 120),
+            (agency.email || "admin@drivenow.local").slice(0, 191),
+            agency.mobile ? String(agency.mobile).slice(0, 32) : null,
+            agency.shop_code ? String(agency.shop_code).slice(0, 64) : null,
+            `Subscription Support · ${agency.shop_name}`.slice(0, 191),
+            message,
+          ],
+        );
+      } catch (contactError) {
+        // Activity record is primary; contact_messages insert is secondary if table/columns differ.
+        console.warn("Could not mirror ask-superadmin request to contact_messages:", contactError.message);
+      }
+
+      return response.status(201).json({
+        message: "Your request has been sent to Super Admin.",
+      });
     } catch (error) {
       return next(error);
     }

@@ -231,7 +231,18 @@ const SuperHeader = ({ onMenuClick }) => {
               message: `${payment.shop_name || "Fleet agency"} · ${payment.plan_name || "Subscription"} · ${payment.paymentId} · ${paymentStatus} · ${formatCurrency(payment.amount || 0)}`,
               date: payment.payment_date,
             };
-          })
+          }),
+          ...(Array.isArray(analytics.recentHelpRequests) ? analytics.recentHelpRequests : []).map((req) => ({
+            id: `help-${req.id}`,
+            type: "support",
+            title: "Subscription help requested",
+            path: `/superadmin/agencies/${req.shop_id}`,
+            loan_number: req.shop_name,
+            jewellery_type: req.message,
+            loan_status: "pending",
+            message: `${req.shop_name || "Fleet agency"} (${req.actor_name || "Admin"}): ${req.message}`,
+            date: req.created_at,
+          })),
         ].sort((first, second) => new Date(second.date).getTime() - new Date(first.date).getTime());
 
         const eventIds = events.map((event) => event.id);

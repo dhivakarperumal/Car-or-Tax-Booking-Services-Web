@@ -195,7 +195,9 @@ function mapBookingRowToAdminOrder(row) {
     cancellation_reason: publicData.cancellationReason || "",
     cancelled_at: publicData.cancelledAt || null,
     created_at: row.created_at,
-    updated_at: publicData.updatedAt || row.created_at,
+    updated_at: row.updated_at || publicData.updatedAt || row.created_at,
+    created_by: row.created_by || null,
+    updated_by: row.updated_by || null,
     items: [
       {
         product_name: vehicleName,
@@ -208,6 +210,11 @@ function mapBookingRowToAdminOrder(row) {
       },
     ],
   };
+}
+
+function getAuditUserId(request) {
+  const userId = request.auth?.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
 }
 
 function isValidDate(value) {
@@ -499,6 +506,8 @@ function createBookingController(pool) {
     },
 
     async updateAdminStatus(request, response, next) {
+      const actorUserId = getAuditUserId(request);
+      if (!actorUserId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
       const rawId = cleanText(request.params.id, 64);
       const nextStatus = cleanText(request.body?.status, 40);
 
@@ -575,8 +584,10 @@ function createBookingController(pool) {
 
         const sqlStatus = nextStatus === "Cancelled" ? "cancelled" : "confirmed";
         await pool.execute(
-          "UPDATE bookings SET status = ?, data = ? WHERE id = ?",
-          [sqlStatus, JSON.stringify(updatedData), rows[0].id],
+          `UPDATE bookings
+           SET status = ?, data = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [sqlStatus, JSON.stringify(updatedData), actorUserId, rows[0].id],
         );
 
         if (isDispatchStatus) {
@@ -621,6 +632,8 @@ function createBookingController(pool) {
     },
 
     async updateAdminPayment(request, response, next) {
+      const actorUserId = getAuditUserId(request);
+      if (!actorUserId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
       const rawId = cleanText(request.params.id, 64);
       const rawPaymentStatus = cleanText(request.body?.payment_status ?? request.body?.status, 40);
       const nextPaymentStatus = normalizeAdminPaymentStatus(rawPaymentStatus);
@@ -674,8 +687,10 @@ function createBookingController(pool) {
         }
 
         await pool.execute(
-          "UPDATE bookings SET data = ? WHERE id = ?",
-          [JSON.stringify(updatedData), rows[0].id],
+          `UPDATE bookings
+           SET data = ?, updated_by = ?, updated_at = CURRENT_TIMESTAMP
+           WHERE id = ?`,
+          [JSON.stringify(updatedData), actorUserId, rows[0].id],
         );
 
         const [updatedRows] = await pool.execute(
@@ -800,6 +815,10 @@ function createBookingController(pool) {
     },
 
     async create(request, response, next) {
+      const actorUserId = getAuditUserId(request);
+      if (request.auth && !actorUserId) {
+        return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+      }
       const { booking, rentalDays, error: validationError } = getBookingDetails(request.body);
       if (validationError) return response.status(400).json({ message: validationError });
       const files = request.files || {};
@@ -882,16 +901,20 @@ function createBookingController(pool) {
           paymentStatus: "pay_at_pickup",
         };
         await connection.execute(
-          `INSERT INTO bookings (booking_id, vehicle_id, customer_user_id, access_token_hash, pickup_at, return_at, status, data)
-           VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?)`,
+          `INSERT INTO bookings
+            (booking_id, vehicle_id, customer_user_id, access_token_hash, pickup_at, return_at,
+             status, data, created_by, updated_by)
+           VALUES (?, ?, ?, ?, ?, ?, 'confirmed', ?, ?, ?)`,
           [
             bookingId,
             booking.vehicleId,
-            request.auth?.role === "customer" ? request.auth.user_id : null,
+            request.auth?.role === "customer" ? actorUserId : null,
             hashAccessToken(accessToken),
             toMysqlDateTime(booking.pickupAt),
             toMysqlDateTime(booking.returnAt),
             JSON.stringify(savedBooking),
+            actorUserId,
+            actorUserId,
           ],
         );
         await connection.commit();

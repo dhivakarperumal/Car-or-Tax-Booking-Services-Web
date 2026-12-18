@@ -215,10 +215,10 @@ function createShopRouter(pool) {
               s.id AS subscription_id, s.is_lifetime,
               p.plan_type AS account_plan_type,
               pay.id AS current_payment_id, pay.payment_status AS current_payment_status
-       FROM gold_shops gs
-       LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+       FROM car_shops gs
+       LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
        LEFT JOIN subscription_plans p ON p.id = s.plan_id
-       LEFT JOIN gold_shop_payments pay ON pay.subscription_id = s.id
+       LEFT JOIN car_shop_payments pay ON pay.subscription_id = s.id
        LEFT JOIN users ou ON ou.id = gs.owner_user_id
        LEFT JOIN users cu ON cu.user_id = gs.created_by_user_id
        LEFT JOIN users uu ON uu.user_id = gs.updated_by_user_id
@@ -230,7 +230,7 @@ function createShopRouter(pool) {
 
   async function recordActivity(connection, shopId, request, action, details = null) {
     await connection.execute(
-      `INSERT INTO gold_shop_activity (shop_id, action, actor_user_id, actor_name, details)
+      `INSERT INTO car_shop_activity (shop_id, action, actor_user_id, actor_name, details)
        VALUES (?, ?, ?, 'Super Admin', ?)`,
       [shopId, action, request.auth.user_id || String(request.auth.id || ""), details ? JSON.stringify(details) : null],
     );
@@ -306,7 +306,7 @@ function createShopRouter(pool) {
     }
     const isLifetime = planType === "lifetime" ? 1 : 0;
     const [result] = await connection.execute(
-      `INSERT INTO gold_shop_subscriptions
+      `INSERT INTO car_shop_subscriptions
         (shop_id, plan_id, plan_name, duration, duration_days, amount, start_date, end_date, is_lifetime, subscription_status, payment_status, created_by_user_id)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [shopId, plan.id, plan.plan_name, chosenDuration, durationDays, amount, periodStart, endDate, isLifetime,
@@ -315,12 +315,12 @@ function createShopRouter(pool) {
     );
     const paymentCode = await generateSuperAdminRecordCode(connection, "payment");
     await connection.execute(
-      `INSERT INTO gold_shop_payments (payment_code, shop_id, subscription_id, amount, payment_status, payment_date)
+      `INSERT INTO car_shop_payments (payment_code, shop_id, subscription_id, amount, payment_status, payment_date)
        VALUES (?, ?, ?, ?, ?, ${amount === 0 ? "CURRENT_TIMESTAMP" : "NULL"})`,
       [paymentCode, shopId, result.insertId, amount, amount === 0 ? "paid" : "pending"],
     );
     await connection.execute(
-      `UPDATE gold_shops
+      `UPDATE car_shops
        SET current_subscription_id = ?,
            status = CASE WHEN approval_status = 'approved' THEN 'inactive' ELSE status END
        WHERE id = ?`,
@@ -335,23 +335,23 @@ function createShopRouter(pool) {
     const [subscriptions] = await pool.execute(
       `SELECT id, plan_id, plan_name, duration, duration_days, amount, start_date, end_date,
               is_lifetime, subscription_status, payment_status, created_at
-       FROM gold_shop_subscriptions WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
+       FROM car_shop_subscriptions WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
       [id],
     );
     const [payments] = await pool.execute(
       `SELECT id, subscription_id, amount, transaction_id, razorpay_order_id, razorpay_payment_id,
               payment_method, payment_status, verification_remarks, payment_date, created_at
-       FROM gold_shop_payments WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
+       FROM car_shop_payments WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
       [id],
     );
     const [documents] = await pool.execute(
       `SELECT id, original_name, mime_type, file_size, document_type, created_at
-       FROM gold_shop_documents WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
+       FROM car_shop_documents WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
       [id],
     );
     const [activity] = await pool.execute(
       `SELECT id, action, actor_name, details, created_at
-       FROM gold_shop_activity WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
+       FROM car_shop_activity WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
       [id],
     );
     for (const subscription of subscriptions) {
@@ -378,9 +378,9 @@ function createShopRouter(pool) {
     await fs.writeFile(path.join(uploadsDirectory, storedName), file.buffer, { flag: "wx" });
     try {
       const url = `/uploads/gold-shops/${storedName}`;
-      await connection.execute("UPDATE gold_shops SET profile_photo_url = ? WHERE id = ?", [url, shopId]);
+      await connection.execute("UPDATE car_shops SET profile_photo_url = ? WHERE id = ?", [url, shopId]);
       await connection.execute(
-        `INSERT INTO gold_shop_documents
+        `INSERT INTO car_shop_documents
           (shop_id, original_name, stored_name, mime_type, file_size, uploaded_by_user_id)
          VALUES (?, ?, ?, ?, ?, ?)`,
         [shopId, path.basename(file.originalname).slice(0, 255), storedName, file.mimetype, file.size,
@@ -418,7 +418,7 @@ function createShopRouter(pool) {
     }
     const where = conditions.join(" AND ");
     try {
-      const [[total]] = await pool.execute(`SELECT COUNT(*) AS total FROM gold_shops gs LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id WHERE ${where}`, params);
+      const [[total]] = await pool.execute(`SELECT COUNT(*) AS total FROM car_shops gs LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id WHERE ${where}`, params);
       const [rows] = await pool.query(
         `SELECT gs.*, s.plan_name, s.duration, s.duration_days, s.amount AS subscription_amount,
                 s.start_date AS account_start_date, s.end_date AS account_end_date,
@@ -426,10 +426,10 @@ function createShopRouter(pool) {
                 p.plan_type AS account_plan_type,
                 pay.id AS current_payment_id, pay.payment_status AS current_payment_status,
                 CASE WHEN s.subscription_status = 'active' AND (s.end_date IS NULL OR s.end_date >= CURRENT_DATE()) THEN 1 ELSE 0 END AS subscription_is_current
-         FROM gold_shops gs
-         LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+         FROM car_shops gs
+         LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
          LEFT JOIN subscription_plans p ON p.id = s.plan_id
-         LEFT JOIN gold_shop_payments pay ON pay.subscription_id = s.id
+         LEFT JOIN car_shop_payments pay ON pay.subscription_id = s.id
          WHERE ${where} ORDER BY gs.created_at DESC, gs.id DESC LIMIT ? OFFSET ?`,
         [...params, Number(pageSize), Number((page - 1) * pageSize)],
       );
@@ -439,13 +439,13 @@ function createShopRouter(pool) {
                 SUM(gs.status = 'active' AND s.subscription_status = 'active'
                     AND s.payment_status = 'paid'
                     AND (s.end_date IS NULL OR s.end_date >= CURRENT_DATE())) AS active_shops
-         FROM gold_shops gs
-         LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+         FROM car_shops gs
+         LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
          WHERE gs.archived_at IS NULL`,
       );
       const [[expired]] = await pool.execute(
         `SELECT COUNT(*) AS expired_subscriptions
-         FROM gold_shops gs JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+         FROM car_shops gs JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
          WHERE gs.archived_at IS NULL AND (s.subscription_status = 'expired' OR (s.end_date IS NOT NULL AND s.end_date < CURRENT_DATE()))`,
       );
       const summary = summaryRows[0] || {};
@@ -481,7 +481,7 @@ function createShopRouter(pool) {
       const shopUuid = crypto.randomUUID();
       const shopCode = await generateSuperAdminRecordCode(connection, "agency");
       const [result] = await connection.execute(
-        `INSERT INTO gold_shops
+        `INSERT INTO car_shops
           (shop_uuid, shop_code, ${Object.keys(data).join(", ")}, created_by_user_id, updated_by_user_id)
          VALUES (?, ?, ${Object.keys(data).map(() => "?").join(", ")}, ?, ?)`,
         [shopUuid, shopCode, ...Object.values(data),
@@ -528,7 +528,7 @@ function createShopRouter(pool) {
     }
     try {
       const [documents] = await pool.execute(
-        "SELECT original_name, stored_name, mime_type FROM gold_shop_documents WHERE id = ? AND shop_id = ?",
+        "SELECT original_name, stored_name, mime_type FROM car_shop_documents WHERE id = ? AND shop_id = ?",
         [documentId, shopId],
       );
       if (!documents[0]) return response.status(404).json({ message: "Agency document not found." });
@@ -561,7 +561,7 @@ function createShopRouter(pool) {
     try {
       await connection.beginTransaction();
       transactionStarted = true;
-      const [existing] = await connection.execute("SELECT id, owner_user_id, owner_username FROM gold_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
+      const [existing] = await connection.execute("SELECT id, owner_user_id, owner_username FROM car_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
       if (!existing[0]) {
         await connection.rollback();
         transactionStarted = false;
@@ -569,7 +569,7 @@ function createShopRouter(pool) {
       }
       const columns = Object.keys(data);
       await connection.execute(
-        `UPDATE gold_shops SET ${columns.map((column) => `${column} = ?`).join(", ")}, updated_by_user_id = ? WHERE id = ?`,
+        `UPDATE car_shops SET ${columns.map((column) => `${column} = ?`).join(", ")}, updated_by_user_id = ? WHERE id = ?`,
         [...Object.values(data), request.auth.user_id || String(request.auth.id || ""), id],
       );
       if (existing[0].owner_user_id) {
@@ -603,7 +603,7 @@ function createShopRouter(pool) {
       await connection.beginTransaction();
       const [rows] = await connection.execute(
         `SELECT gs.approval_status, s.subscription_status, s.payment_status, s.end_date
-         FROM gold_shops gs LEFT JOIN gold_shop_subscriptions s ON s.id = gs.current_subscription_id
+         FROM car_shops gs LEFT JOIN car_shop_subscriptions s ON s.id = gs.current_subscription_id
          WHERE gs.id = ? AND gs.archived_at IS NULL FOR UPDATE`,
         [id],
       );
@@ -618,7 +618,7 @@ function createShopRouter(pool) {
         await connection.rollback();
         return response.status(409).json({ message: "Approval and a current paid subscription are required to activate this agency." });
       }
-      await connection.execute("UPDATE gold_shops SET status = ?, updated_by_user_id = ? WHERE id = ?",
+      await connection.execute("UPDATE car_shops SET status = ?, updated_by_user_id = ? WHERE id = ?",
         [status, request.auth.user_id || String(request.auth.id || ""), id]);
       await recordActivity(connection, id, request, status === "active" ? "shop.activated" : "shop.suspended");
       await connection.commit();
@@ -640,7 +640,7 @@ function createShopRouter(pool) {
       const [rows] = await connection.execute(
         `SELECT id, shop_uuid, owner_name, owner_username, mobile, email, pending_password_hash,
                 approval_status, owner_user_id, current_subscription_id
-         FROM gold_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE`,
+         FROM car_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE`,
         [id],
       );
       const shop = rows[0];
@@ -654,7 +654,7 @@ function createShopRouter(pool) {
       }
       const [currentSubscriptionRows] = await connection.execute(
         `SELECT s.subscription_status, s.payment_status, s.end_date, s.is_lifetime
-         FROM gold_shop_subscriptions s WHERE s.id = ?`,
+         FROM car_shop_subscriptions s WHERE s.id = ?`,
         [shop.current_subscription_id],
       );
       const currentSubscription = currentSubscriptionRows[0];
@@ -668,22 +668,23 @@ function createShopRouter(pool) {
       if (!ownerUserId) {
         const userId = crypto.randomUUID();
         const [created] = await connection.execute(
-          `INSERT INTO users (user_id, customer_code, username, email, phone, password_hash, role, status)
-           VALUES (?, NULL, ?, ?, ?, ?, 'admin', 'active')`,
-          [userId, shop.owner_username, shop.email, shop.mobile, shop.pending_password_hash],
+          `INSERT INTO users (user_id, shop_uuid, customer_code, username, email, phone, password_hash, role, status)
+           VALUES (?, ?, NULL, ?, ?, ?, ?, 'admin', 'active')`,
+          [userId, shop.shop_uuid, shop.owner_username, shop.email, shop.mobile, shop.pending_password_hash],
         );
         ownerUserId = created.insertId;
       } else {
         await connection.execute(
           `UPDATE users
-           SET role = CASE WHEN role = 'superadmin' THEN 'superadmin' ELSE 'admin' END,
+           SET shop_uuid = ?,
+               role = CASE WHEN role = 'superadmin' THEN 'superadmin' ELSE 'admin' END,
                status = 'active'
            WHERE id = ?`,
-          [ownerUserId],
+          [shop.shop_uuid, ownerUserId],
         );
       }
       await connection.execute(
-        `UPDATE gold_shops SET approval_status = 'approved', owner_user_id = ?, pending_password_hash = NULL,
+        `UPDATE car_shops SET approval_status = 'approved', owner_user_id = ?, pending_password_hash = NULL,
                 status = ?,
                 updated_by_user_id = ? WHERE id = ?`,
         [ownerUserId, canActivate ? "active" : "inactive", request.auth.user_id || String(request.auth.id || ""), id],
@@ -710,7 +711,7 @@ function createShopRouter(pool) {
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      const [rows] = await connection.execute("SELECT id, approval_status FROM gold_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
+      const [rows] = await connection.execute("SELECT id, approval_status FROM car_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
       if (!rows[0]) {
         await connection.rollback();
         return response.status(404).json({ message: "Fleet agency not found." });
@@ -719,7 +720,7 @@ function createShopRouter(pool) {
         await connection.rollback();
         return response.status(409).json({ message: "Only pending agencies can be rejected." });
       }
-      await connection.execute("UPDATE gold_shops SET approval_status = 'rejected', status = 'rejected', pending_password_hash = NULL WHERE id = ?", [id]);
+      await connection.execute("UPDATE car_shops SET approval_status = 'rejected', status = 'rejected', pending_password_hash = NULL WHERE id = ?", [id]);
       await recordActivity(connection, id, request, "shop.rejected");
       await connection.commit();
       return response.json({ message: "Fleet agency rejected." });
@@ -737,12 +738,12 @@ function createShopRouter(pool) {
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      const [rows] = await connection.execute("SELECT id, owner_user_id FROM gold_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
+      const [rows] = await connection.execute("SELECT id, owner_user_id FROM car_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
       if (!rows[0]) {
         await connection.rollback();
         return response.status(404).json({ message: "Fleet agency not found." });
       }
-      await connection.execute("UPDATE gold_shops SET archived_at = CURRENT_TIMESTAMP, status = 'inactive', pending_password_hash = NULL WHERE id = ?", [id]);
+      await connection.execute("UPDATE car_shops SET archived_at = CURRENT_TIMESTAMP, status = 'inactive', pending_password_hash = NULL WHERE id = ?", [id]);
       if (rows[0].owner_user_id) {
         await connection.execute("UPDATE users SET status = 'inactive' WHERE id = ?", [rows[0].owner_user_id]);
       }
@@ -763,7 +764,7 @@ function createShopRouter(pool) {
     const connection = await pool.getConnection();
     try {
       await connection.beginTransaction();
-      const [shops] = await connection.execute("SELECT id FROM gold_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
+      const [shops] = await connection.execute("SELECT id FROM car_shops WHERE id = ? AND archived_at IS NULL FOR UPDATE", [id]);
       if (!shops[0]) {
         await connection.rollback();
         return response.status(404).json({ message: "Fleet agency not found." });
@@ -802,9 +803,9 @@ function createShopRouter(pool) {
       const [payments] = await connection.execute(
         `SELECT pay.id, pay.subscription_id, pay.payment_status, s.subscription_status,
                 s.end_date, s.is_lifetime, gs.approval_status, gs.current_subscription_id
-         FROM gold_shop_payments pay
-         JOIN gold_shop_subscriptions s ON s.id = pay.subscription_id
-         JOIN gold_shops gs ON gs.id = pay.shop_id
+         FROM car_shop_payments pay
+         JOIN car_shop_subscriptions s ON s.id = pay.subscription_id
+         JOIN car_shops gs ON gs.id = pay.shop_id
          WHERE pay.id = ? AND pay.shop_id = ? AND gs.archived_at IS NULL FOR UPDATE`,
         [paymentId, shopId],
       );
@@ -835,18 +836,18 @@ function createShopRouter(pool) {
         throw error;
       }
       await connection.execute(
-        `UPDATE gold_shop_payments
+        `UPDATE car_shop_payments
          SET payment_status = 'paid', transaction_id = ?, payment_method = ?, verification_remarks = ?,
              verified_by_user_id = ?, payment_date = CURRENT_TIMESTAMP
          WHERE id = ?`,
         [transactionId || null, method, remarks || null, request.auth.user_id || String(request.auth.id || ""), paymentId],
       );
       await connection.execute(
-        "UPDATE gold_shop_subscriptions SET payment_status = 'paid', subscription_status = 'active' WHERE id = ?",
+        "UPDATE car_shop_subscriptions SET payment_status = 'paid', subscription_status = 'active' WHERE id = ?",
         [payment.subscription_id],
       );
       if (payment.approval_status === "approved") {
-        await connection.execute("UPDATE gold_shops SET status = 'active', updated_by_user_id = ? WHERE id = ?",
+        await connection.execute("UPDATE car_shops SET status = 'active', updated_by_user_id = ? WHERE id = ?",
           [request.auth.user_id || String(request.auth.id || ""), shopId]);
       }
       await recordActivity(connection, shopId, request, "payment.verified", { paymentId, method });
