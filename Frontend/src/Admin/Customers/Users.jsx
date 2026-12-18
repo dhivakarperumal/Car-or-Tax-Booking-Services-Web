@@ -130,7 +130,7 @@ function Users({ initialTab = "All" }) {
     if (!silent) setLoading(true);
     setLoadError("");
     try {
-      const { data } = await api.get("/auth/users");
+      const { data } = await api.get("/auth/users/mine");
       setUsers(Array.isArray(data) ? data.map(formatUserRecord) : []);
     } catch (error) {
       console.error("Failed to fetch users:", error);
@@ -145,7 +145,7 @@ function Users({ initialTab = "All" }) {
   useEffect(() => {
     let active = true;
     api
-      .get("/auth/users")
+      .get("/auth/users/mine")
       .then(({ data }) => {
         if (!active) return;
         setLoadError("");
@@ -441,13 +441,13 @@ function Users({ initialTab = "All" }) {
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8E5] bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] p-6 text-white shadow-sm sm:flex-row sm:items-center">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
-            Account Directory
+            My Customer Directory
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight">
-            Riders &amp; Customers
+            My Customers &amp; Riders
           </h1>
           <p className="mt-1 text-sm text-emerald-100/85">
-            Manage registered customer and administrator accounts, roles, and access status.
+            Customers who booked vehicles created by your user account.
           </p>
         </div>
 
@@ -467,7 +467,7 @@ function Users({ initialTab = "All" }) {
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#D4A017] px-4 py-2.5 text-xs font-extrabold text-[#002F28] shadow-sm transition hover:bg-[#F5C45E]"
           >
             <UserPlus size={15} />
-            Add User
+            Add Customer
           </button>
         </div>
       </div>
@@ -549,7 +549,7 @@ function Users({ initialTab = "All" }) {
           </select>
 
           <select
-            aria-label="Filter by role"
+            aria-label="Filter customer list"
             value={roleFilter}
             onChange={(e) => {
               setRoleFilter(e.target.value);
@@ -557,9 +557,8 @@ function Users({ initialTab = "All" }) {
             }}
             className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-700 outline-none focus:border-[#004D40]"
           >
-            <option value="all">All Roles</option>
+            <option value="all">All My Customers</option>
             <option value="customer">Customer / Rider</option>
-            <option value="admin">Administrator</option>
           </select>
 
           <select
@@ -709,12 +708,12 @@ function Users({ initialTab = "All" }) {
                           <UsersRound size={22} />
                         </span>
                         <p className="mt-3 text-sm font-bold text-slate-700">
-                          {loadError ? "Accounts could not be loaded" : "No accounts found"}
+                          {loadError ? "Customers could not be loaded" : "No booking customers found"}
                         </p>
                         <p className="mt-1 text-xs text-slate-500">
                           {hasActiveFilters
                             ? "Try adjusting your search or clearing active filters."
-                            : "Create a customer or administrator account to get started."}
+                            : "Customers will appear here after they book one of your vehicles."}
                         </p>
                         <div className="mt-4 flex gap-2">
                           {hasActiveFilters ? (
@@ -732,7 +731,7 @@ function Users({ initialTab = "All" }) {
                               className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#004D40] px-4 py-2 text-xs font-bold text-white hover:bg-[#002F28]"
                             >
                               <UserPlus size={14} />
-                              Add User
+                              Add Customer
                             </button>
                           )}
                         </div>
@@ -879,12 +878,12 @@ function Users({ initialTab = "All" }) {
             <UsersRound size={22} />
           </span>
           <p className="mt-3 text-sm font-bold text-slate-700">
-            {loadError ? "Accounts could not be loaded" : "No accounts found"}
+            {loadError ? "Customers could not be loaded" : "No booking customers found"}
           </p>
           <p className="mt-1 text-xs text-slate-500">
             {hasActiveFilters
               ? "Try adjusting your search or clearing active filters."
-              : "Create a customer or administrator account to get started."}
+              : "Customers will appear here after they book one of your vehicles."}
           </p>
           <div className="mt-4 flex justify-center gap-2">
             {hasActiveFilters ? (
@@ -902,7 +901,7 @@ function Users({ initialTab = "All" }) {
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#004D40] px-4 py-2 text-xs font-bold text-white hover:bg-[#002F28]"
               >
                 <UserPlus size={14} />
-                Add User
+                Add Customer
               </button>
             )}
           </div>

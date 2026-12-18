@@ -81,20 +81,44 @@ function createAuthService(pool) {
   }
 
   return {
-    async listUsers() {
+    async listUsers({ bookingVehicleOwnerId, customersOnly = false } = {}) {
+      const filters = [];
+      const parameters = [];
+      if (bookingVehicleOwnerId !== undefined) {
+        filters.push(`EXISTS (
+          SELECT 1
+          FROM bookings b
+          INNER JOIN vehicles v ON v.id = b.vehicle_id
+          WHERE b.customer_user_id = u.user_id AND v.created_by = ?
+        )`);
+        parameters.push(bookingVehicleOwnerId);
+      }
+      if (customersOnly) {
+        filters.push("u.role = 'customer'");
+      }
       const [users] = await pool.execute(
         `SELECT u.id, u.user_id, u.shop_uuid, u.customer_code, u.username, u.email, u.phone, u.address,
                 u.profile_image, u.notification_preferences, u.role, u.status, u.created_at, u.updated_at,
                 gs.id AS gold_shop_id, gs.shop_name, gs.shop_code
          FROM users u
          LEFT JOIN car_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+         ${filters.length ? `WHERE ${filters.join(" AND ")}` : ""}
          ORDER BY u.created_at DESC, u.id DESC`,
+        parameters,
       );
+      const bookingQuery = bookingVehicleOwnerId === undefined
+        ? `SELECT customer_user_id, COUNT(*) AS booking_count
+           FROM bookings
+           WHERE customer_user_id IS NOT NULL
+           GROUP BY customer_user_id`
+        : `SELECT b.customer_user_id, COUNT(*) AS booking_count
+           FROM bookings b
+           INNER JOIN vehicles v ON v.id = b.vehicle_id
+           WHERE b.customer_user_id IS NOT NULL AND v.created_by = ?
+           GROUP BY b.customer_user_id`;
       const [bookingRows] = await pool.execute(
-        `SELECT customer_user_id, COUNT(*) AS booking_count
-         FROM bookings
-         WHERE customer_user_id IS NOT NULL
-         GROUP BY customer_user_id`,
+        bookingQuery,
+        bookingVehicleOwnerId === undefined ? [] : [bookingVehicleOwnerId],
       );
       const bookingCounts = new Map(
         bookingRows.map((row) => [row.customer_user_id, Number(row.booking_count || 0)]),

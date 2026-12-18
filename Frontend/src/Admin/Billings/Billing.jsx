@@ -92,7 +92,11 @@ const Billing = () => {
   const { ordersCache, setOrdersCache, invalidateCache } = useAdmin();
   const { user } = useAuth();
   const currentUserId = user?.user_id == null ? "" : String(user.user_id);
-  const billingCacheKey = currentUserId ? `BillingVehicleMine:${currentUserId}` : null;
+  const [fleetVehicles, setFleetVehicles] = useState([]);
+  const [carIdFilter, setCarIdFilter] = useState("All");
+  const billingCacheKey = currentUserId
+    ? `BillingVehicleMine:${currentUserId}:${carIdFilter}`
+    : null;
   const cachedBookings = billingCacheKey ? ordersCache[billingCacheKey] : null;
   const [bookings, setBookings] = useState(() => cachedBookings || []);
   const [loading, setLoading] = useState(!cachedBookings);
@@ -110,6 +114,17 @@ const Billing = () => {
     };
   });
   const itemsPerPage = 10;
+
+  const ownedVehicles = useMemo(
+    () =>
+      fleetVehicles.filter(
+        (vehicle) =>
+          currentUserId &&
+          vehicle.created_by != null &&
+          String(vehicle.created_by) === currentUserId,
+      ),
+    [currentUserId, fleetVehicles],
+  );
 
   const [modalOpen, setModalOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -134,7 +149,13 @@ const Billing = () => {
       }
 
       try {
-        const { data } = await api.get("/orders", { params: { status: "All", vehicleMine: true } });
+        const { data } = await api.get("/orders", {
+          params: {
+            status: "All",
+            vehicleMine: true,
+            ...(carIdFilter !== "All" ? { carId: carIdFilter } : {}),
+          },
+        });
         const list = Array.isArray(data) ? data : [];
         setBookings(list);
         if (billingCacheKey) {
@@ -147,14 +168,20 @@ const Billing = () => {
         setLoading(false);
       }
     },
-    [billingCacheKey, cachedBookings, setOrdersCache],
+    [billingCacheKey, cachedBookings, carIdFilter, setOrdersCache],
   );
 
   useEffect(() => {
     let active = true;
 
     api
-      .get("/orders", { params: { status: "All", vehicleMine: true } })
+      .get("/orders", {
+        params: {
+          status: "All",
+          vehicleMine: true,
+          ...(carIdFilter !== "All" ? { carId: carIdFilter } : {}),
+        },
+      })
       .then(({ data }) => {
         if (!active) return;
         const list = Array.isArray(data) ? data : [];
@@ -176,7 +203,24 @@ const Billing = () => {
     return () => {
       active = false;
     };
-  }, [billingCacheKey, setOrdersCache]);
+  }, [billingCacheKey, carIdFilter, setOrdersCache]);
+
+  useEffect(() => {
+    let active = true;
+    api.get("/vehicles")
+      .then(({ data }) => {
+        if (active) setFleetVehicles(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        console.error("Could not load vehicles for billing filters:", error);
+        if (active) {
+          toast.error(error.response?.data?.message || "Could not load vehicles for billing filters.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const paymentRecords = useMemo(
     () =>
@@ -469,6 +513,33 @@ const Billing = () => {
               </button>
             )}
           </div>
+
+          <select
+            value={carIdFilter}
+            onChange={(event) => {
+              setCarIdFilter(event.target.value);
+              setCurrentPage(1);
+              setLoading(true);
+            }}
+            aria-label="Filter billing by car"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[#004D40]"
+          >
+            <option value="All">All My Cars</option>
+            {ownedVehicles.map((vehicle) => {
+              const vehicleName =
+                vehicle.name ||
+                [vehicle.brand, vehicle.model].filter(Boolean).join(" ") ||
+                vehicle.registration_number ||
+                `Car #${vehicle.id}`;
+              return (
+                <option key={vehicle.id} value={String(vehicle.id)}>
+                  {vehicle.registration_number
+                    ? `${vehicleName} (${vehicle.registration_number})`
+                    : vehicleName}
+                </option>
+              );
+            })}
+          </select>
 
           <select
             value={statusFilter}

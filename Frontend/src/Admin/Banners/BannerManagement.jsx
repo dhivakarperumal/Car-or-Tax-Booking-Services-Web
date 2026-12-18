@@ -29,8 +29,6 @@ import api from "../../api";
 import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
 
-const BANNERS_CACHE_KEY = "admin:banners:cache";
-
 const EMPTY_BANNER = {
   title: "",
   subtitle: "",
@@ -42,26 +40,14 @@ const EMPTY_BANNER = {
   active: true,
 };
 
-function readCachedBanners() {
-  try {
-    const cached = sessionStorage.getItem(BANNERS_CACHE_KEY);
-    const parsed = cached ? JSON.parse(cached) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch (error) {
-    console.warn("Could not read cached admin banners:", error);
-    return [];
-  }
-}
-
 function getBannerCode(banner) {
   return banner?.BannerId || `BAR${String(banner?.id || 0).padStart(3, "0")}`;
 }
 
 function BannerManagement() {
   const { user } = useAuth();
-  const [cachedBanners] = useState(readCachedBanners);
-  const [banners, setBanners] = useState(cachedBanners);
-  const [loading, setLoading] = useState(cachedBanners.length === 0);
+  const [banners, setBanners] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [bannersError, setBannersError] = useState(false);
 
@@ -124,14 +110,6 @@ function BannerManagement() {
       active = false;
     };
   }, []);
-
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(BANNERS_CACHE_KEY, JSON.stringify(banners));
-    } catch (error) {
-      console.warn("Could not cache admin banners:", error);
-    }
-  }, [banners]);
 
   useEffect(() => {
     const anyModalOpen = isModalOpen || Boolean(previewBanner);

@@ -204,6 +204,24 @@ function createUserRouter(authService) {
     }
   });
 
+  router.get("/mine", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const userId = request.auth?.user_id;
+    if (typeof userId !== "string" || !userId.trim()) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
+
+    try {
+      return response.json(
+        await authService.listUsers({
+          bookingVehicleOwnerId: userId.trim(),
+          customersOnly: true,
+        }),
+      );
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.get("/:id", requireAuthentication, requireAdmin, async (request, response, next) => {
     const targetId = Number(request.params.id);
     if (!Number.isInteger(targetId) || targetId < 1) {
