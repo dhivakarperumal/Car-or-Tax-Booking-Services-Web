@@ -48,24 +48,46 @@ function parseSettings(value, normalize) {
 }
 
 function firstLetter(value) {
-  const match = String(value || "").trim().toUpper().match(/[A-Z0-9]/);
+  const match = String(value || "").trim().toUpperCase().match(/[A-Z0-9]/);
   return match ? match[0] : "";
 }
 
 async function getIdentityPrefix(pool, userId) {
-  const [rows] = await pool.execute(
-    `SELECT u.username, gs.shop_name
-     FROM users u
-     LEFT JOIN car_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
-     WHERE u.user_id = ?
-     ORDER BY gs.id ASC
-     LIMIT 1`,
+  const [userRows] = await pool.execute(
+    "SELECT username FROM users WHERE user_id = ? LIMIT 1",
     [userId],
   );
-  const identity = rows[0] || {};
+  const identity = { username: userRows[0]?.username || "" };
+  try {
+    const [agencyRows] = await pool.execute(
+      `SELECT gs.shop_name
+       FROM car_shops gs
+       JOIN users u ON u.id = gs.owner_user_id
+       WHERE u.user_id = ? AND gs.archived_at IS NULL
+       ORDER BY gs.id ASC
+       LIMIT 1`,
+      [userId],
+    );
+    identity.shop_name = agencyRows[0]?.shop_name || "";
+  } catch (error) {
+    if (!["ER_NO_SUCH_TABLE", "ER_BAD_FIELD_ERROR"].includes(error.code)) throw error;
+  }
   const usernameLetter = firstLetter(identity.username);
   const shopLetter = firstLetter(identity.shop_name);
   return `${usernameLetter}${shopLetter}` || "A";
+}
+
+async function ensureUserCodeSettingsTable(pool) {
+  await pool.execute(`
+    CREATE TABLE IF NOT EXISTS code_settings_user (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      user_id VARCHAR(255) NOT NULL,
+      settings JSON NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY code_settings_user_id_unique (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
 }
 
 function applyIdentityPrefix(settings, identityPrefix) {
@@ -83,10 +105,16 @@ function createCodeSettingsRouter(pool) {
       if (scope.id === 1) {
         const userId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
         if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
-        const [userRows] = await pool.execute(
-          "SELECT settings FROM code_settings_user WHERE user_id = ? LIMIT 1",
-          [userId],
-        );
+        let userRows = [];
+        try {
+          [userRows] = await pool.execute(
+            "SELECT settings FROM code_settings_user WHERE user_id = ? LIMIT 1",
+            [userId],
+          );
+        } catch (error) {
+          if (error.code !== "ER_NO_SUCH_TABLE") throw error;
+          await ensureUserCodeSettingsTable(pool);
+        }
         const identityPrefix = await getIdentityPrefix(pool, userId);
         if (userRows[0]) {
           return response.json(applyIdentityPrefix(
@@ -118,11 +146,21 @@ function createCodeSettingsRouter(pool) {
       if (scope.id === 1) {
         const identityPrefix = await getIdentityPrefix(pool, userId);
         const payload = applyIdentityPrefix(result.settings, identityPrefix);
-        await pool.execute(
-          `INSERT INTO code_settings_user (user_id, settings) VALUES (?, ?)
-           ON DUPLICATE KEY UPDATE settings = VALUES(settings), updated_at = CURRENT_TIMESTAMP`,
-          [userId, JSON.stringify(payload)],
-        );
+        try {
+          await pool.execute(
+            `INSERT INTO code_settings_user (user_id, settings) VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE settings = VALUES(settings), updated_at = CURRENT_TIMESTAMP`,
+            [userId, JSON.stringify(payload)],
+          );
+        } catch (error) {
+          if (error.code !== "ER_NO_SUCH_TABLE") throw error;
+          await ensureUserCodeSettingsTable(pool);
+          await pool.execute(
+            `INSERT INTO code_settings_user (user_id, settings) VALUES (?, ?)
+             ON DUPLICATE KEY UPDATE settings = VALUES(settings), updated_at = CURRENT_TIMESTAMP`,
+            [userId, JSON.stringify(payload)],
+          );
+        }
         return response.json(payload);
       }
       await pool.execute(

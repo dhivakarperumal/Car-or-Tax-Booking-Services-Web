@@ -115,7 +115,7 @@ const CodeSettings = ({ backTo = "/admin/settings", scope = "admin" }) => {
   };
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
+    <div className="mx-auto max-w-6xl space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
       {/* Header Banner */}
       <div className="rounded-2xl border border-[#E2E8E5] bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] p-6 text-white shadow-sm">
         <Link
