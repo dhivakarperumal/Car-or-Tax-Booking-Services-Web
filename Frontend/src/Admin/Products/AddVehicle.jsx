@@ -257,6 +257,7 @@ export default function AddVehicle() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
+  const currentUserId = user?.user_id == null ? "" : String(user.user_id);
   const actionRef = useRef("publish");
   const imageUploadRef = useRef(false);
   const [saving, setSaving] = useState(false);
@@ -305,10 +306,12 @@ export default function AddVehicle() {
           ? "Categories unavailable"
           : categoryOptions.length
             ? "Choose category"
-            : "No active categories",
+            : currentUserId
+              ? "No active categories created by you"
+              : "User ID unavailable",
       disabled: categoriesLoading || categoriesError || categoryOptions.length === 0,
     };
-  }), [categoryOptions, categoriesError, categoriesLoading]);
+  }), [categoryOptions, categoriesError, categoriesLoading, currentUserId]);
   const completionFields = ["name", "brand", "model", "registration_number", "manufacturing_year", "category", "fuel_type", "transmission", "seating_capacity", "color", "price_per_day"];
   const completion = Math.round(completionFields.filter((name) => String(values[name] || "").trim()).length / completionFields.length * 100);
   const dailyFinal = useMemo(() => {
@@ -329,7 +332,13 @@ export default function AddVehicle() {
 
         const options = Array.from(new Set(
           data
-            .filter((category) => category && category.status !== "Inactive" && typeof category.name === "string")
+            .filter((category) =>
+              category &&
+              category.created_by != null &&
+              String(category.created_by) === currentUserId &&
+              category.status !== "Inactive" &&
+              typeof category.name === "string",
+            )
             .map((category) => category.name.trim())
             .filter(Boolean),
         )).sort((left, right) => left.localeCompare(right));
@@ -350,7 +359,7 @@ export default function AddVehicle() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [currentUserId]);
 
   useEffect(() => {
     if (!id) return;

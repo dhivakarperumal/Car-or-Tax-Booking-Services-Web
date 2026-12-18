@@ -23,6 +23,11 @@ import api from "../../api";
 import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
 
+const displayCategoryId = (categoryId) => {
+  const match = /^CA-CB-(\d{3})-[A-F0-9]{12}$/i.exec(String(categoryId || ""));
+  return match ? `CA-CB-${match[1]}` : categoryId || "N/A";
+};
+
 const Category = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -293,7 +298,7 @@ const Category = () => {
   };
 
   const handleDeleteCategory = async (category) => {
-    if (!window.confirm(`Delete "${category.name}" (${category.catId}) from vehicle types?`)) {
+    if (!window.confirm(`Delete "${category.name}" (${displayCategoryId(category.catId)}) from vehicle types?`)) {
       return;
     }
 
@@ -605,7 +610,7 @@ const Category = () => {
                           <div className="min-w-0">
                             <p className="truncate text-sm font-bold text-slate-800">{cat.name}</p>
                             <p className="mt-0.5 text-[11px] font-bold text-[#004D40]">
-                              {cat.catId || "N/A"}
+                              {displayCategoryId(cat.catId)}
                             </p>
                           </div>
                         </div>
@@ -683,7 +688,7 @@ const Category = () => {
                       )}
                     </div>
                     <span className="rounded-lg bg-emerald-50 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-wider text-[#004D40]">
-                      {cat.catId || "N/A"}
+                      {displayCategoryId(cat.catId)}
                     </span>
                   </div>
 
@@ -753,7 +758,7 @@ const Category = () => {
               <div className="flex shrink-0 items-start justify-between bg-gradient-to-r from-[#002F28] to-[#004D40] p-6 text-white">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-widest text-[#F5C45E]">
-                    {formData.catId || "Auto Code"}
+                    {formData.catId ? displayCategoryId(formData.catId) : "Auto Code"}
                   </p>
                   <h2 id="category-modal-title" className="mt-1 text-lg font-extrabold">
                     {isEditing ? "Edit Vehicle Type" : "Add New Vehicle Type"}
@@ -781,7 +786,7 @@ const Category = () => {
                         <input
                           type="text"
                           name="catId"
-                          value={formData.catId || "Generated on save"}
+                          value={formData.catId ? displayCategoryId(formData.catId) : "Generated on save"}
                           readOnly
                           className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-bold text-slate-500 outline-none"
                         />

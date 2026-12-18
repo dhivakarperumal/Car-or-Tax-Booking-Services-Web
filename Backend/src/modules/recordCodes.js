@@ -1,3 +1,4 @@
+const crypto = require("node:crypto");
 const {
   normalizeCodeSettings,
   normalizeSuperAdminCodeSettings,
@@ -20,6 +21,9 @@ const SUPERADMIN_SEQUENCE_TYPES = Object.freeze({
   subscriptionPlan: "sa_subscription_plan",
   payment: "sa_payment",
 });
+const USER_CATEGORY_CODE_PREFIX = "CA-CB";
+const USER_CATEGORY_CODE_DIGITS = 3;
+const USER_CATEGORY_CODE_MAX = (10 ** USER_CATEGORY_CODE_DIGITS) - 1;
 
 function formatCode(settings, codeType, sequence) {
   const config = settings.codes[codeType];
@@ -102,6 +106,104 @@ async function generateRecordCode(poolOrConnection, codeType) {
   }
 }
 
+function getUserCategoryCodeScope(userId) {
+  const normalizedUserId = typeof userId === "string" ? userId.trim() : "";
+  if (!normalizedUserId) throw new Error("A user ID is required to generate a category code.");
+
+  const userCode = crypto
+    .createHash("sha256")
+    .update(normalizedUserId)
+    .digest("hex")
+    .slice(0, 12)
+    .toUpperCase();
+  return {
+    codeType: `category_${userCode}`,
+    userCode,
+  };
+}
+
+function formatUserCategoryCode(userCode, sequence) {
+  if (sequence > USER_CATEGORY_CODE_MAX) {
+    throw new Error("Your category code sequence is full. Contact an administrator to increase its number length.");
+  }
+  return `${USER_CATEGORY_CODE_PREFIX}-${String(sequence).padStart(USER_CATEGORY_CODE_DIGITS, "0")}-${userCode}`;
+}
+
+async function categoryCodeExists(executor, codeValue) {
+  const [generatedRows] = await executor.execute(
+    `SELECT 1 AS code_exists FROM generated_codes
+     WHERE code_value = ? AND (code_type = 'category' OR LEFT(code_type, 9) = 'category_')
+     LIMIT 1`,
+    [codeValue],
+  );
+  if (generatedRows[0]) return true;
+
+  const [categoryRows] = await executor.execute(
+    "SELECT 1 AS code_exists FROM categories WHERE catId = ? LIMIT 1",
+    [codeValue],
+  );
+  return Boolean(categoryRows[0]);
+}
+
+async function previewUserCategoryCode(executor, userId) {
+  const { codeType, userCode } = getUserCategoryCodeScope(userId);
+  const [rows] = await executor.execute(
+    "SELECT last_value FROM code_sequences WHERE code_type = ?",
+    [codeType],
+  );
+  const firstSequence = Number(rows[0]?.last_value || 0) + 1;
+
+  for (let sequence = firstSequence; sequence <= USER_CATEGORY_CODE_MAX; sequence += 1) {
+    const code = formatUserCategoryCode(userCode, sequence);
+    if (!await categoryCodeExists(executor, code)) return code;
+  }
+
+  throw new Error("Your category code sequence is full. Contact an administrator to increase its number length.");
+}
+
+async function allocateUserCategoryCode(executor, userId) {
+  const { codeType, userCode } = getUserCategoryCodeScope(userId);
+  await executor.execute(
+    "INSERT IGNORE INTO code_sequences (code_type, last_value) VALUES (?, 0)",
+    [codeType],
+  );
+
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    await executor.execute(
+      "UPDATE code_sequences SET last_value = LAST_INSERT_ID(last_value + 1) WHERE code_type = ?",
+      [codeType],
+    );
+    const [[row]] = await executor.query("SELECT LAST_INSERT_ID() AS sequence");
+    const code = formatUserCategoryCode(userCode, Number(row.sequence));
+    if (await categoryCodeExists(executor, code)) continue;
+
+    try {
+      await executor.execute(
+        "INSERT INTO generated_codes (code_type, code_value) VALUES (?, ?)",
+        [codeType, code],
+      );
+      return code;
+    } catch (error) {
+      if (error.code !== "ER_DUP_ENTRY") throw error;
+    }
+  }
+
+  throw new Error("Could not allocate a unique category code after 20 attempts.");
+}
+
+async function generateUserCategoryCode(poolOrConnection, userId) {
+  if (typeof poolOrConnection.getConnection !== "function") {
+    return allocateUserCategoryCode(poolOrConnection, userId);
+  }
+
+  const connection = await poolOrConnection.getConnection();
+  try {
+    return await allocateUserCategoryCode(connection, userId);
+  } finally {
+    connection.release();
+  }
+}
+
 async function generateSuperAdminRecordCode(poolOrConnection, codeType) {
   if (!Object.hasOwn(SUPERADMIN_SEQUENCE_TYPES, codeType)) {
     throw new Error(`Unknown Super Admin record code type: ${codeType}`);
@@ -120,7 +222,9 @@ async function generateSuperAdminRecordCode(poolOrConnection, codeType) {
 
 module.exports = {
   generateRecordCode,
+  generateUserCategoryCode,
   generateSuperAdminRecordCode,
   previewRecordCode,
+  previewUserCategoryCode,
   SUPERADMIN_SEQUENCE_TYPES,
 };

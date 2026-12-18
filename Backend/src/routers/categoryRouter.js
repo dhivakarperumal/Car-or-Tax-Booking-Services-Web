@@ -1,6 +1,6 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
-const { generateRecordCode, previewRecordCode } = require("../modules/recordCodes");
+const { generateUserCategoryCode, previewUserCategoryCode } = require("../modules/recordCodes");
 
 function requireAuthentication(request, response, next) {
   const authorization = request.get("authorization") || "";
@@ -104,8 +104,11 @@ function createCategoryRouter(pool) {
   });
 
   router.get("/next-code", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const userId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+
     try {
-      return response.json({ catId: await previewRecordCode(pool, "category") });
+      return response.json({ catId: await previewUserCategoryCode(pool, userId) });
     } catch (error) {
       return next(error);
     }
@@ -118,7 +121,7 @@ function createCategoryRouter(pool) {
     if (error) return response.status(400).json({ message: error });
 
     try {
-      category.catId = await generateRecordCode(pool, "category");
+      category.catId = await generateUserCategoryCode(pool, userId);
       const [result] = await pool.execute(
         `INSERT INTO categories
           (catId, name, description, subcategory, images, status, user_id, created_by, updated_by)
