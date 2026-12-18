@@ -286,6 +286,38 @@ function createUserRouter(authService) {
     }
   });
 
+  router.post("/me/deactivate", requireAuthentication, async (request, response, next) => {
+    const currentPassword = typeof request.body?.currentPassword === "string"
+      ? request.body.currentPassword
+      : "";
+    if (!currentPassword) {
+      return response.status(400).json({ message: "Enter your current password." });
+    }
+    try {
+      const passwordResult = await authService.changePassword(request.auth.id, {
+        currentPassword,
+        newPassword: currentPassword,
+      });
+      if (!passwordResult) {
+        return response.status(404).json({ message: "Account not found." });
+      }
+      if (passwordResult.invalidCurrent) {
+        return response.status(400).json({ message: "Current password is incorrect." });
+      }
+      const currentUser = await authService.getUserById(request.auth.id);
+      await authService.adminUpdateUser(request.auth.id, {
+        username: currentUser.username,
+        email: currentUser.email,
+        phone: currentUser.phone,
+        role: currentUser.role,
+        status: "inactive",
+      });
+      return response.json({ message: "Account deactivated." });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.delete("/:id", requireAuthentication, requireAdmin, async (request, response, next) => {
     const targetId = Number(request.params.id);
     if (!Number.isInteger(targetId) || targetId < 1) {

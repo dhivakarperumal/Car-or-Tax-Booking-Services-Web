@@ -320,6 +320,54 @@ function createAdminSubscriptionRouter(pool) {
     }
   });
 
+  router.get("/history", async (request, response, next) => {
+    try {
+      const agency = await findAgencyRow(request.auth);
+      if (!agency) {
+        return response.json({ history: { current: null, upcoming: [], previous: [] } });
+      }
+      const [subscriptions] = await pool.execute(
+        `SELECT s.id AS subscription_id, s.plan_name, s.duration, s.duration_days,
+                s.amount, s.start_date, s.end_date, s.is_lifetime,
+                s.subscription_status, s.payment_status,
+                p.plan_type, p.trial_days
+         FROM car_shop_subscriptions s
+         LEFT JOIN subscription_plans p ON p.id = s.plan_id
+         WHERE s.shop_id = ?
+         ORDER BY s.start_date DESC, s.id DESC`,
+        [agency.id],
+      );
+      const today = dateOnly(new Date());
+      const mapped = subscriptions.map((row) => ({
+        ...row,
+        subscription_id: Number(row.subscription_id),
+        amount: row.amount == null ? null : Number(row.amount),
+        duration_days: row.duration_days == null ? null : Number(row.duration_days),
+        trial_days: row.trial_days == null ? null : Number(row.trial_days),
+        start_date: dateOnly(row.start_date),
+        end_date: dateOnly(row.end_date),
+        payment_status: row.payment_status || "pending",
+        subscription_status: row.subscription_status || "pending",
+      }));
+      const current = mapped.find((item) =>
+        String(item.subscription_status).toLowerCase() === "active"
+        && String(item.payment_status).toLowerCase() === "paid"
+        && (!item.end_date || item.end_date >= today)
+      ) || null;
+      const upcoming = mapped.filter((item) =>
+        item.subscription_id !== current?.subscription_id
+        && item.start_date && item.start_date > today
+      );
+      const previous = mapped.filter((item) =>
+        item.subscription_id !== current?.subscription_id
+        && !upcoming.some((future) => future.subscription_id === item.subscription_id)
+      );
+      return response.json({ history: { current, upcoming, previous } });
+    } catch (error) {
+      return next(error);
+    }
+  });
+
   router.get("/plans", async (request, response, next) => {
     try {
       const plans = await listActivePlans();
