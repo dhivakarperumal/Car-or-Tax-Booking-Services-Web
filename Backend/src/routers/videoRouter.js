@@ -99,6 +99,11 @@ function mapVideo(row) {
   };
 }
 
+function getAuthenticatedUserId(request) {
+  const userId = request.auth?.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+}
+
 function createVideoRouter(pool) {
   const router = express.Router();
 
@@ -117,9 +122,19 @@ function createVideoRouter(pool) {
   router.use(requireAuthentication, requireAdmin);
 
   router.get("/", async (request, response, next) => {
+    const ownerScoped = request.auth?.role === "admin";
+    const userId = ownerScoped ? getAuthenticatedUserId(request) : null;
+    if (ownerScoped && !userId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
+
     try {
       const [rows] = await pool.query(
-        "SELECT id, VideoId, title, video_id, thumbnail, type, active, user_id, created_at, updated_at FROM videos ORDER BY created_at DESC, id DESC",
+        `SELECT id, VideoId, title, video_id, thumbnail, type, active, user_id, created_at, updated_at
+         FROM videos
+        ${ownerScoped ? "WHERE user_id = ?" : ""}
+         ORDER BY created_at DESC, id DESC`,
+        ownerScoped ? [userId] : [],
       );
       return response.json(rows.map(mapVideo));
     } catch (error) {
@@ -128,7 +143,9 @@ function createVideoRouter(pool) {
   });
 
   router.post("/", async (request, response, next) => {
-    const { video, error } = normalizeVideo(request.body, request.auth.user_id);
+    const userId = getAuthenticatedUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    const { video, error } = normalizeVideo(request.body, userId);
     if (error) return response.status(400).json({ message: error });
 
     try {
@@ -146,15 +163,24 @@ function createVideoRouter(pool) {
   router.put("/:id", async (request, response, next) => {
     const id = Number(request.params.id);
     if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Enter a valid video ID." });
-    const { video, error } = normalizeVideo(request.body, request.auth.user_id);
+    const userId = getAuthenticatedUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    const { video, error } = normalizeVideo(request.body, userId);
     if (error) return response.status(400).json({ message: error });
+    const ownerScoped = request.auth?.role === "admin";
+    const ownerClause = ownerScoped ? " AND user_id = ?" : "";
 
     try {
       await pool.execute(
-        "UPDATE videos SET title = ?, video_id = ?, thumbnail = ?, type = ?, active = ?, user_id = ? WHERE id = ?",
-        [video.title, video.videoId, video.thumbnail, video.type, video.active, video.user_id, id],
+        `UPDATE videos
+         SET title = ?, video_id = ?, thumbnail = ?, type = ?, active = ?, user_id = ?
+         WHERE id = ?${ownerClause}`,
+        [video.title, video.videoId, video.thumbnail, video.type, video.active, video.user_id, id, ...(ownerScoped ? [userId] : [])],
       );
-      const [[existing]] = await pool.execute("SELECT VideoId FROM videos WHERE id = ?", [id]);
+      const [[existing]] = await pool.execute(
+        `SELECT VideoId FROM videos WHERE id = ?${ownerClause}`,
+        [id, ...(ownerScoped ? [userId] : [])],
+      );
       if (!existing) return response.status(404).json({ message: "Video not found." });
       return response.json({ id, VideoId: existing.VideoId, ...video });
     } catch (error) {
@@ -165,9 +191,17 @@ function createVideoRouter(pool) {
   router.delete("/:id", async (request, response, next) => {
     const id = Number(request.params.id);
     if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Enter a valid video ID." });
+    const ownerScoped = request.auth?.role === "admin";
+    const userId = ownerScoped ? getAuthenticatedUserId(request) : null;
+    if (ownerScoped && !userId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     try {
-      const [result] = await pool.execute("DELETE FROM videos WHERE id = ?", [id]);
+      const [result] = await pool.execute(
+        `DELETE FROM videos WHERE id = ?${ownerScoped ? " AND user_id = ?" : ""}`,
+        [id, ...(ownerScoped ? [userId] : [])],
+      );
       if (result.affectedRows === 0) return response.status(404).json({ message: "Video not found." });
       return response.status(204).end();
     } catch (error) {

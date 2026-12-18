@@ -84,6 +84,22 @@ const locationSql = `TRIM(CONCAT_WS(', ',
   NULLIF(JSON_UNQUOTE(JSON_EXTRACT(b.data, '$.state')), '')
 ))`;
 
+function getAdminOwnerId(request) {
+  if (request.auth?.role !== "admin") return null;
+  const userId = request.auth.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+}
+
+function getReviewOwnerScope(request) {
+  const ownerUserId = getAdminOwnerId(request);
+  return {
+    ownerUserId,
+    required: request.auth?.role === "admin" && !ownerUserId,
+    clause: ownerUserId ? "(r.created_by = ? OR v.created_by = ?)" : "",
+    values: ownerUserId ? [ownerUserId, ownerUserId] : [],
+  };
+}
+
 function createReviewRouter(pool) {
   const router = express.Router();
 
@@ -179,6 +195,10 @@ function createReviewRouter(pool) {
   router.get("/admin/all", requireAuthentication, requireAdmin, async (request, response, next) => {
     const pagination = getPagination(request.query, 12);
     if (!pagination) return response.status(400).json({ message: "Page and limit must be positive integers." });
+    const ownerScope = getReviewOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     const status = request.query.status;
     const rating = request.query.rating === undefined ? null : Number(request.query.rating);
     if (status && !REVIEW_STATUSES.has(status)) {
@@ -190,6 +210,10 @@ function createReviewRouter(pool) {
     const search = typeof request.query.search === "string" ? request.query.search.trim().slice(0, 100) : "";
     const conditions = [];
     const values = [];
+    if (ownerScope.clause) {
+      conditions.push(ownerScope.clause);
+      values.push(...ownerScope.values);
+    }
     if (status) { conditions.push("r.status = ?"); values.push(status); }
     if (rating !== null) { conditions.push("r.rating = ?"); values.push(rating); }
     if (search) {
@@ -225,6 +249,7 @@ function createReviewRouter(pool) {
          FROM reviews r
          LEFT JOIN users u ON u.user_id = r.user_id
          LEFT JOIN bookings b ON b.booking_id = r.booking_id
+         LEFT JOIN vehicles v ON v.id = b.vehicle_id
          ${where}
          ORDER BY r.created_at DESC, r.id DESC
          LIMIT ? OFFSET ?`,
@@ -233,15 +258,20 @@ function createReviewRouter(pool) {
       const [[count]] = await pool.execute(
         `SELECT COUNT(*) AS total FROM reviews r
          LEFT JOIN users u ON u.user_id = r.user_id
-         LEFT JOIN bookings b ON b.booking_id = r.booking_id ${where}`,
+         LEFT JOIN bookings b ON b.booking_id = r.booking_id
+         LEFT JOIN vehicles v ON v.id = b.vehicle_id ${where}`,
         values,
       );
       const [[summary]] = await pool.execute(
-        `SELECT COUNT(*) AS total_reviews, COALESCE(AVG(rating), 0) AS average_rating,
-          SUM(status = 'Pending') AS pending_count,
-          SUM(status = 'Published') AS published_count,
-          SUM(status = 'Flagged') AS flagged_count
-         FROM reviews`,
+        `SELECT COUNT(*) AS total_reviews, COALESCE(AVG(r.rating), 0) AS average_rating,
+          SUM(r.status = 'Pending') AS pending_count,
+          SUM(r.status = 'Published') AS published_count,
+          SUM(r.status = 'Flagged') AS flagged_count
+         FROM reviews r
+         LEFT JOIN bookings b ON b.booking_id = r.booking_id
+         LEFT JOIN vehicles v ON v.id = b.vehicle_id
+         ${ownerScope.clause ? `WHERE ${ownerScope.clause}` : ""}`,
+        ownerScope.values,
       );
       const total = Number(count.total);
       return response.json({
@@ -266,6 +296,11 @@ function createReviewRouter(pool) {
   });
 
   router.get("/admin/eligible-bookings", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const ownerScope = getReviewOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
+
     try {
       const [bookings] = await pool.execute(
         `SELECT b.booking_id,
@@ -276,8 +311,11 @@ function createReviewRouter(pool) {
          FROM bookings b
          LEFT JOIN users u ON u.user_id = b.customer_user_id
          LEFT JOIN reviews r ON r.booking_id = b.booking_id
+         LEFT JOIN vehicles v ON v.id = b.vehicle_id
          WHERE b.status = 'confirmed' AND r.id IS NULL
+         ${ownerScope.ownerUserId ? "AND v.created_by = ?" : ""}
          ORDER BY b.created_at DESC`,
+        ownerScope.ownerUserId ? [ownerScope.ownerUserId] : [],
       );
       return response.json(bookings);
     } catch (error) {
@@ -286,6 +324,10 @@ function createReviewRouter(pool) {
   });
 
   router.post("/admin", requireAuthentication, requireAdmin, async (request, response, next) => {
+    const ownerScope = getReviewOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     const bookingId = typeof request.body?.booking_id === "string" ? request.body.booking_id.trim() : "";
     const review = normalizeReview(request.body);
     if (review.error) return response.status(400).json({ message: review.error });
@@ -298,8 +340,13 @@ function createReviewRouter(pool) {
           `SELECT b.booking_id, b.customer_user_id, b.data
            FROM bookings b
            LEFT JOIN reviews r ON r.booking_id = b.booking_id
-           WHERE b.booking_id = ? AND b.status = 'confirmed' AND r.id IS NULL`,
-          [bookingId],
+           LEFT JOIN vehicles v ON v.id = b.vehicle_id
+           WHERE b.booking_id = ? AND b.status = 'confirmed' AND r.id IS NULL
+             ${ownerScope.ownerUserId ? "AND v.created_by = ?" : ""}`,
+          [
+            bookingId,
+            ...(ownerScope.ownerUserId ? [ownerScope.ownerUserId] : []),
+          ],
         );
         if (!bookings[0]) {
           return response.status(404).json({ message: "Booking not found or already reviewed." });
@@ -312,8 +359,8 @@ function createReviewRouter(pool) {
         const created = await insertReviewWithCode(pool,
           `INSERT INTO reviews (
             ReviewId, booking_id, user_id, customer_name, customer_email, customer_location,
-            vehicle_name, rating, title, content, status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            vehicle_name, rating, title, content, status, created_by
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           [
             bookingId,
             bookings[0].customer_user_id || null,
@@ -325,6 +372,7 @@ function createReviewRouter(pool) {
             review.title,
             review.content,
             requestedStatus,
+            request.auth.user_id,
           ],
         );
         return response.status(201).json({ message: "Review added successfully.", ...created });
@@ -353,8 +401,8 @@ function createReviewRouter(pool) {
       const created = await insertReviewWithCode(pool,
         `INSERT INTO reviews (
           ReviewId, booking_id, user_id, customer_name, customer_email, customer_location,
-          vehicle_name, rating, title, content, status
-        ) VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          vehicle_name, rating, title, content, status, created_by
+        ) VALUES (?, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           customerName,
           customerEmail || null,
@@ -364,6 +412,7 @@ function createReviewRouter(pool) {
           review.title,
           review.content,
           requestedStatus,
+          request.auth.user_id,
         ],
       );
       return response.status(201).json({ message: "Customer review added successfully.", ...created });
@@ -431,8 +480,19 @@ function createReviewRouter(pool) {
     const { status } = request.body || {};
     if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Enter a valid review ID." });
     if (!REVIEW_STATUSES.has(status)) return response.status(400).json({ message: "Choose a valid review status." });
+    const ownerScope = getReviewOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     try {
-      const [result] = await pool.execute("UPDATE reviews SET status = ? WHERE id = ?", [status, id]);
+      const [result] = await pool.execute(
+        `UPDATE reviews r
+         LEFT JOIN bookings b ON b.booking_id = r.booking_id
+         LEFT JOIN vehicles v ON v.id = b.vehicle_id
+         SET r.status = ?
+         WHERE r.id = ? ${ownerScope.clause ? `AND (${ownerScope.clause})` : ""}`,
+        [status, id, ...ownerScope.values],
+      );
       if (!result.affectedRows) return response.status(404).json({ message: "Review not found." });
       return response.json({ message: "Review status updated." });
     } catch (error) {
@@ -445,8 +505,19 @@ function createReviewRouter(pool) {
     const reply = typeof request.body?.admin_reply === "string" ? request.body.admin_reply.trim() : "";
     if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Enter a valid review ID." });
     if (!reply || reply.length > 1000) return response.status(400).json({ message: "Reply must be between 1 and 1000 characters." });
+    const ownerScope = getReviewOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     try {
-      const [result] = await pool.execute("UPDATE reviews SET admin_reply = ? WHERE id = ?", [reply, id]);
+      const [result] = await pool.execute(
+        `UPDATE reviews r
+         LEFT JOIN bookings b ON b.booking_id = r.booking_id
+         LEFT JOIN vehicles v ON v.id = b.vehicle_id
+         SET r.admin_reply = ?
+         WHERE r.id = ? ${ownerScope.clause ? `AND (${ownerScope.clause})` : ""}`,
+        [reply, id, ...ownerScope.values],
+      );
       if (!result.affectedRows) return response.status(404).json({ message: "Review not found." });
       return response.json({ message: "Reply saved." });
     } catch (error) {
@@ -457,8 +528,18 @@ function createReviewRouter(pool) {
   router.delete("/admin/:id", requireAuthentication, requireAdmin, async (request, response, next) => {
     const id = Number(request.params.id);
     if (!Number.isSafeInteger(id) || id < 1) return response.status(400).json({ message: "Enter a valid review ID." });
+    const ownerScope = getReviewOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     try {
-      const [result] = await pool.execute("DELETE FROM reviews WHERE id = ?", [id]);
+      const [result] = await pool.execute(
+        `DELETE r FROM reviews r
+         LEFT JOIN bookings b ON b.booking_id = r.booking_id
+         LEFT JOIN vehicles v ON v.id = b.vehicle_id
+         WHERE r.id = ? ${ownerScope.clause ? `AND (${ownerScope.clause})` : ""}`,
+        [id, ...ownerScope.values],
+      );
       if (!result.affectedRows) return response.status(404).json({ message: "Review not found." });
       return response.status(204).end();
     } catch (error) {
