@@ -81,6 +81,15 @@ function createExpenseController(pool) {
   return {
     /* ================= DASHBOARD ================= */
     async getDashboard(request, response, next) {
+      const ownerUserId = request.auth?.role === "admin"
+        ? (typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "")
+        : "";
+      if (request.auth?.role === "admin" && !ownerUserId) {
+        return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+      }
+      const ownerParams = ownerUserId ? [ownerUserId] : [];
+      const expenseOwnerWhere = ownerUserId ? "WHERE created_by = ?" : "";
+      const expenseAliasOwnerWhere = ownerUserId ? "WHERE e.created_by = ?" : "";
       try {
         const [[summary]] = await pool.execute(`
           SELECT
@@ -96,7 +105,8 @@ function createExpenseController(pool) {
             SUM(approval_status = 'Rejected') AS rejected_count,
             COUNT(*) AS total_count
           FROM expenses
-        `);
+          ${expenseOwnerWhere}
+        `, ownerParams);
 
         const [monthlyTrends] = await pool.execute(`
           SELECT
@@ -106,10 +116,11 @@ function createExpenseController(pool) {
             COALESCE(SUM(CASE WHEN approval_status = 'Pending' THEN total_amount ELSE 0 END), 0) AS pending_total,
             COALESCE(SUM(CASE WHEN approval_status != 'Rejected' THEN total_amount ELSE 0 END), 0) AS total
           FROM expenses
+          ${expenseOwnerWhere}
           GROUP BY month_key, label
           ORDER BY month_key ASC
           LIMIT 12
-        `);
+        `, ownerParams);
 
         const [categoryDistribution] = await pool.execute(`
           SELECT
@@ -117,11 +128,11 @@ function createExpenseController(pool) {
             COALESCE(SUM(CASE WHEN e.approval_status != 'Rejected' THEN e.total_amount ELSE 0 END), 0) AS total,
             COUNT(e.id) AS count
           FROM expense_categories c
-          LEFT JOIN expenses e ON e.category_id = c.id
+          LEFT JOIN expenses e ON e.category_id = c.id${ownerUserId ? " AND e.created_by = ?" : ""}
           GROUP BY c.id, c.name
           HAVING total > 0
           ORDER BY total DESC
-        `);
+        `, ownerParams);
 
         const [vehicleComparison] = await pool.execute(`
           SELECT
@@ -131,10 +142,11 @@ function createExpenseController(pool) {
             COUNT(e.id) AS count
           FROM expenses e
           JOIN vehicles v ON v.id = e.vehicle_id
+          ${expenseAliasOwnerWhere}
           GROUP BY v.id, vehicle_name
           ORDER BY total DESC
           LIMIT 8
-        `);
+        `, ownerParams);
 
         const [driverBreakdown] = await pool.execute(`
           SELECT
@@ -144,10 +156,11 @@ function createExpenseController(pool) {
             COUNT(e.id) AS count
           FROM expenses e
           JOIN drivers d ON d.id = e.driver_id
+          ${expenseAliasOwnerWhere}
           GROUP BY d.id, d.name
           ORDER BY total DESC
           LIMIT 8
-        `);
+        `, ownerParams);
 
         const [paymentBreakdown] = await pool.execute(`
           SELECT
@@ -157,14 +170,16 @@ function createExpenseController(pool) {
             COALESCE(SUM(paid_amount), 0) AS paid
           FROM expenses
           WHERE approval_status != 'Rejected'
+          ${ownerUserId ? "AND created_by = ?" : ""}
           GROUP BY payment_status
-        `);
+        `, ownerParams);
 
         const [[dueReminders]] = await pool.execute(`
           SELECT COUNT(*) AS due_count
           FROM recurring_expenses
           WHERE status = 'Active' AND next_due_date <= DATE_ADD(CURDATE(), INTERVAL reminder_days_before DAY)
-        `);
+          ${ownerUserId ? "AND created_by = ?" : ""}
+        `, ownerParams);
 
         return response.json({
           summary: {
@@ -333,6 +348,14 @@ function createExpenseController(pool) {
 
       const where = [];
       const params = [];
+      if (request.auth?.role === "admin") {
+        const ownerUserId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+        if (!ownerUserId) {
+          return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+        }
+        where.push("e.created_by = ?");
+        params.push(ownerUserId);
+      }
 
       if (search) {
         where.push("(e.expense_code LIKE ? OR e.title LIKE ? OR e.branch LIKE ? OR e.transaction_reference LIKE ? OR v_vendor.name LIKE ?)");
@@ -397,6 +420,16 @@ function createExpenseController(pool) {
       if (!Number.isInteger(id) || id < 1) return response.status(400).json({ message: "Invalid expense ID." });
 
       try {
+        const ownerParams = [];
+        let ownerSql = "";
+        if (request.auth?.role === "admin") {
+          const ownerUserId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+          if (!ownerUserId) {
+            return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+          }
+          ownerSql = " AND e.created_by = ?";
+          ownerParams.push(ownerUserId);
+        }
         const [[expense]] = await pool.execute(
           `SELECT e.*,
             c.name AS category_name,
@@ -411,8 +444,8 @@ function createExpenseController(pool) {
            LEFT JOIN vehicles v ON v.id = e.vehicle_id
            LEFT JOIN drivers d ON d.id = e.driver_id
            LEFT JOIN vendors v_vendor ON v_vendor.id = e.vendor_id
-           WHERE e.id = ?`,
-          [id],
+           WHERE e.id = ?${ownerSql}`,
+          [id, ...ownerParams],
         );
         if (!expense) return response.status(404).json({ message: "Expense record not found." });
 
@@ -700,7 +733,20 @@ function createExpenseController(pool) {
       const id = Number(request.params.id);
       if (!Number.isInteger(id) || id < 1) return response.status(400).json({ message: "Invalid expense ID." });
       try {
-        const [result] = await pool.execute("DELETE FROM expenses WHERE id = ?", [id]);
+        const ownerParams = [];
+        let ownerSql = "";
+        if (request.auth?.role === "admin") {
+          const ownerUserId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+          if (!ownerUserId) {
+            return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+          }
+          ownerSql = " AND created_by = ?";
+          ownerParams.push(ownerUserId);
+        }
+        const [result] = await pool.execute(
+          `DELETE FROM expenses WHERE id = ?${ownerSql}`,
+          [id, ...ownerParams],
+        );
         if (result.affectedRows === 0) return response.status(404).json({ message: "Expense not found." });
         await logAudit(pool, {
           expenseId: null,
@@ -718,13 +764,24 @@ function createExpenseController(pool) {
     /* ================= FUEL MANAGEMENT ================= */
     async listFuel(request, response, next) {
       try {
+        const ownerParams = [];
+        let ownerSql = "";
+        if (request.auth?.role === "admin") {
+          const ownerUserId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+          if (!ownerUserId) {
+            return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+          }
+          ownerSql = "WHERE f.created_by = ?";
+          ownerParams.push(ownerUserId);
+        }
         const [rows] = await pool.execute(`
           SELECT f.*, ${vehicleNameExpr} AS vehicle_name, d.name AS driver_name
           FROM fuel_expenses f
           LEFT JOIN vehicles v ON v.id = f.vehicle_id
           LEFT JOIN drivers d ON d.id = f.driver_id
+          ${ownerSql}
           ORDER BY f.fuel_date DESC, f.id DESC
-        `);
+        `, ownerParams);
         return response.json(rows);
       } catch (error) {
         return next(error);
@@ -848,12 +905,23 @@ function createExpenseController(pool) {
     /* ================= VEHICLE MAINTENANCE ================= */
     async listMaintenance(request, response, next) {
       try {
+        const ownerParams = [];
+        let ownerSql = "";
+        if (request.auth?.role === "admin") {
+          const ownerUserId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+          if (!ownerUserId) {
+            return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+          }
+          ownerSql = "WHERE m.created_by = ?";
+          ownerParams.push(ownerUserId);
+        }
         const [rows] = await pool.execute(`
           SELECT m.*, ${vehicleNameExpr} AS vehicle_name
           FROM vehicle_maintenance m
           LEFT JOIN vehicles v ON v.id = m.vehicle_id
+          ${ownerSql}
           ORDER BY m.service_date DESC, m.id DESC
-        `);
+        `, ownerParams);
         return response.json(rows);
       } catch (error) {
         return next(error);
@@ -955,7 +1023,20 @@ function createExpenseController(pool) {
     /* ================= DRIVER PAYMENTS ================= */
     async listDriverPayments(request, response, next) {
       try {
-        const [rows] = await pool.execute("SELECT * FROM driver_payments ORDER BY payment_date DESC, id DESC");
+        const ownerParams = [];
+        let ownerSql = "";
+        if (request.auth?.role === "admin") {
+          const ownerUserId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+          if (!ownerUserId) {
+            return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+          }
+          ownerSql = "WHERE created_by = ?";
+          ownerParams.push(ownerUserId);
+        }
+        const [rows] = await pool.execute(
+          `SELECT * FROM driver_payments ${ownerSql} ORDER BY payment_date DESC, id DESC`,
+          ownerParams,
+        );
         return response.json(rows);
       } catch (error) {
         return next(error);
@@ -1134,6 +1215,16 @@ function createExpenseController(pool) {
     /* ================= RECURRING EXPENSES ================= */
     async listRecurring(request, response, next) {
       try {
+        const ownerParams = [];
+        let ownerSql = "";
+        if (request.auth?.role === "admin") {
+          const ownerUserId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+          if (!ownerUserId) {
+            return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+          }
+          ownerSql = "WHERE r.created_by = ?";
+          ownerParams.push(ownerUserId);
+        }
         const [rows] = await pool.execute(`
           SELECT r.*,
             c.name AS category_name,
@@ -1142,8 +1233,9 @@ function createExpenseController(pool) {
           FROM recurring_expenses r
           LEFT JOIN expense_categories c ON c.id = r.category_id
           LEFT JOIN vendors v_vendor ON v_vendor.id = r.vendor_id
+          ${ownerSql}
           ORDER BY r.next_due_date ASC, r.id DESC
-        `);
+        `, ownerParams);
         return response.json(rows);
       } catch (error) {
         return next(error);
