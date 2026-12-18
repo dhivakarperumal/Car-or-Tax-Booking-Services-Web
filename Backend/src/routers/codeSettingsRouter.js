@@ -55,6 +55,15 @@ function createCodeSettingsRouter(pool) {
     const scope = getSettingsScope(request, response);
     if (!scope) return;
     try {
+      if (scope.id === 1) {
+        const userId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+        if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+        const [userRows] = await pool.execute(
+          "SELECT settings FROM code_settings_user WHERE user_id = ? LIMIT 1",
+          [userId],
+        );
+        if (userRows[0]) return response.json(parseSettings(userRows[0].settings, scope.normalize));
+      }
       const [rows] = await pool.execute("SELECT settings FROM code_settings WHERE id = ?", [scope.id]);
       if (!rows[0]) throw new Error("Code settings have not been initialized.");
       return response.json(parseSettings(rows[0].settings, scope.normalize));
@@ -72,6 +81,14 @@ function createCodeSettingsRouter(pool) {
     if (result.error) return response.status(400).json({ message: result.error });
 
     try {
+      if (scope.id === 1) {
+        await pool.execute(
+          `INSERT INTO code_settings_user (user_id, settings) VALUES (?, ?)
+           ON DUPLICATE KEY UPDATE settings = VALUES(settings), updated_at = CURRENT_TIMESTAMP`,
+          [userId, JSON.stringify(result.settings)],
+        );
+        return response.json(result.settings);
+      }
       await pool.execute(
         `INSERT INTO code_settings (id, settings, created_by, updated_by) VALUES (?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE settings = VALUES(settings),

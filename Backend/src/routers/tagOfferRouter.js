@@ -39,6 +39,22 @@ function mapTagOfferRow(row) {
   };
 }
 
+function getUserId(request) {
+  const userId = request.auth?.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+}
+
+function getOwnerScope(request) {
+  const ownerScoped = request.auth?.role === "admin";
+  const userId = ownerScoped ? getUserId(request) : null;
+  return {
+    ownerScoped,
+    userId,
+    required: ownerScoped && !userId,
+    clause: ownerScoped ? " AND created_by = ?" : "",
+  };
+}
+
 function createTagOfferRouter(pool) {
   const router = express.Router();
 
@@ -60,8 +76,17 @@ function createTagOfferRouter(pool) {
   });
 
   router.get("/", requireAdminAuth, async (request, response, next) => {
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     try {
-      const [rows] = await pool.query("SELECT * FROM tag_offers ORDER BY id DESC");
+      const [rows] = await pool.query(
+        `SELECT * FROM tag_offers
+         ${ownerScope.ownerScoped ? "WHERE created_by = ?" : ""}
+         ORDER BY id DESC`,
+        ownerScope.ownerScoped ? [ownerScope.userId] : [],
+      );
       return response.json(rows.map(mapTagOfferRow));
     } catch (error) {
       return next(error);
@@ -69,6 +94,8 @@ function createTagOfferRouter(pool) {
   });
 
   router.post("/", requireAdminAuth, async (request, response, next) => {
+    const userId = getUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     const title = cleanText(request.body?.title, 140);
     const badgeText = cleanText(request.body?.badge_text, 60);
     const discountPercentage = Number(request.body?.discount_percentage || 0);
@@ -89,8 +116,8 @@ function createTagOfferRouter(pool) {
     try {
       const [result] = await pool.execute(
         `INSERT INTO tag_offers
-          (title, badge_text, discount_percentage, coupon_code, target_category, show_in_header, status, start_date, end_date)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (title, badge_text, discount_percentage, coupon_code, target_category, show_in_header, status, start_date, end_date, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           title,
           badgeText || null,
@@ -101,6 +128,7 @@ function createTagOfferRouter(pool) {
           status,
           startDate,
           endDate,
+          userId,
         ],
       );
 
@@ -115,6 +143,10 @@ function createTagOfferRouter(pool) {
     const id = Number(request.params.id);
     if (!Number.isInteger(id) || id < 1) {
       return response.status(400).json({ message: "Invalid tag offer ID." });
+    }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     }
 
     const title = cleanText(request.body?.title, 140);
@@ -135,7 +167,10 @@ function createTagOfferRouter(pool) {
     }
 
     try {
-      const [existing] = await pool.execute("SELECT id FROM tag_offers WHERE id = ?", [id]);
+      const [existing] = await pool.execute(
+        `SELECT id FROM tag_offers WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       if (!existing[0]) {
         return response.status(404).json({ message: "Tag offer not found." });
       }
@@ -144,7 +179,7 @@ function createTagOfferRouter(pool) {
         `UPDATE tag_offers
          SET title = ?, badge_text = ?, discount_percentage = ?, coupon_code = ?, target_category = ?,
              show_in_header = ?, status = ?, start_date = ?, end_date = ?
-         WHERE id = ?`,
+         WHERE id = ?${ownerScope.clause}`,
         [
           title,
           badgeText || null,
@@ -156,10 +191,14 @@ function createTagOfferRouter(pool) {
           startDate,
           endDate,
           id,
+          ...(ownerScope.ownerScoped ? [ownerScope.userId] : []),
         ],
       );
 
-      const [rows] = await pool.execute("SELECT * FROM tag_offers WHERE id = ?", [id]);
+      const [rows] = await pool.execute(
+        `SELECT * FROM tag_offers WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       return response.json(mapTagOfferRow(rows[0]));
     } catch (error) {
       return next(error);
@@ -171,9 +210,16 @@ function createTagOfferRouter(pool) {
     if (!Number.isInteger(id) || id < 1) {
       return response.status(400).json({ message: "Invalid tag offer ID." });
     }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     try {
-      const [result] = await pool.execute("DELETE FROM tag_offers WHERE id = ?", [id]);
+      const [result] = await pool.execute(
+        `DELETE FROM tag_offers WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       if (result.affectedRows === 0) {
         return response.status(404).json({ message: "Tag offer not found." });
       }

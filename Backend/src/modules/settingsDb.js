@@ -23,32 +23,84 @@ const DEFAULT_GST_SETTINGS = {
   applyOnAccessories: true,
 };
 
+async function initializeUserSettingsTable(pool, tableName, defaultSettings) {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS ${tableName} (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      user_id VARCHAR(255) NULL,
+      settings JSON NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY ${tableName}_user_id_unique (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  const [columns] = await pool.execute(
+    `SELECT COLUMN_NAME, COLUMN_TYPE, EXTRA
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+    [tableName],
+  );
+  const columnByName = new Map(columns.map((column) => [column.COLUMN_NAME, column]));
+  if (!columnByName.has("user_id")) {
+    await pool.query(`ALTER TABLE ${tableName} ADD COLUMN user_id VARCHAR(255) NULL AFTER id`);
+  }
+  const idColumn = columnByName.get("id");
+  const idType = String(idColumn?.COLUMN_TYPE || "").toLowerCase();
+  const idExtra = String(idColumn?.EXTRA || "").toLowerCase();
+  if (idColumn && (!idType.startsWith("int") || !idExtra.includes("auto_increment"))) {
+    await pool.query(
+      `ALTER TABLE ${tableName} MODIFY COLUMN id INT UNSIGNED NOT NULL AUTO_INCREMENT`,
+    );
+  }
+
+  const [indexes] = await pool.execute(
+    `SELECT COLUMN_NAME, NON_UNIQUE, SEQ_IN_INDEX
+     FROM INFORMATION_SCHEMA.STATISTICS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+    [tableName],
+  );
+  const hasUniqueUserId = indexes.some(
+    (index) => index.COLUMN_NAME === "user_id" && index.NON_UNIQUE === 0 && index.SEQ_IN_INDEX === 1,
+  );
+  if (!hasUniqueUserId) {
+    const [duplicates] = await pool.execute(
+      `SELECT user_id
+       FROM ${tableName}
+       WHERE user_id IS NOT NULL
+       GROUP BY user_id
+       HAVING COUNT(*) > 1
+       LIMIT 1`,
+    );
+    if (!duplicates[0]) {
+      await pool.query(`ALTER TABLE ${tableName} ADD UNIQUE KEY ${tableName}_user_id_unique (user_id)`);
+    }
+  }
+
+  const [defaultRows] = await pool.execute(
+    `SELECT id FROM ${tableName} WHERE user_id IS NULL LIMIT 1`,
+  );
+  if (!defaultRows[0]) {
+    await pool.execute(
+      `INSERT INTO ${tableName} (user_id, settings) VALUES (NULL, ?)`,
+      [JSON.stringify(defaultSettings)],
+    );
+  }
+
+  if (columnByName.has("updated_by")) {
+    await pool.execute(
+      `UPDATE ${tableName} settings_row
+       INNER JOIN users u
+         ON u.user_id = settings_row.updated_by AND u.role IN ('admin', 'superadmin')
+       SET settings_row.user_id = u.user_id
+       WHERE settings_row.id = 1 AND settings_row.user_id IS NULL`,
+    );
+  }
+}
+
 async function initializeSettingsFeatureTables(pool) {
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS receipt_settings (
-      id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
-      settings JSON NOT NULL,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
-
-  await pool.execute(
-    `INSERT IGNORE INTO receipt_settings (id, settings) VALUES (1, ?)`,
-    [JSON.stringify(DEFAULT_RECEIPT_SETTINGS)],
-  );
-
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS gst_settings (
-      id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
-      settings JSON NOT NULL,
-      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
-  `);
-
-  await pool.execute(
-    `INSERT IGNORE INTO gst_settings (id, settings) VALUES (1, ?)`,
-    [JSON.stringify(DEFAULT_GST_SETTINGS)],
-  );
+  await initializeUserSettingsTable(pool, "receipt_settings", DEFAULT_RECEIPT_SETTINGS);
+  await initializeUserSettingsTable(pool, "gst_settings", DEFAULT_GST_SETTINGS);
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS coupons (

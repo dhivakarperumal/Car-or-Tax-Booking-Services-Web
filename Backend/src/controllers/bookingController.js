@@ -250,17 +250,17 @@ function getImageExtension(buffer) {
   return null;
 }
 
-async function loadGstSettings(connection) {
-  try {
-    const [rows] = await connection.query("SELECT settings FROM gst_settings WHERE id = 1");
-    if (!rows[0]?.settings) return DEFAULT_GST_SETTINGS;
-    const parsed = typeof rows[0].settings === "string"
-      ? JSON.parse(rows[0].settings)
-      : rows[0].settings;
-    return { ...DEFAULT_GST_SETTINGS, ...(parsed || {}) };
-  } catch {
-    return DEFAULT_GST_SETTINGS;
-  }
+async function loadGstSettings(connection, ownerUserId) {
+  if (!ownerUserId) return DEFAULT_GST_SETTINGS;
+  const [rows] = await connection.query(
+    "SELECT settings FROM gst_settings WHERE user_id = ? LIMIT 1",
+    [ownerUserId],
+  );
+  if (!rows[0]?.settings) return DEFAULT_GST_SETTINGS;
+  const parsed = typeof rows[0].settings === "string"
+    ? JSON.parse(rows[0].settings)
+    : rows[0].settings;
+  return { ...DEFAULT_GST_SETTINGS, ...(parsed || {}) };
 }
 
 function calculatePricing(vehicle, booking, rentalDays, gstSettings = DEFAULT_GST_SETTINGS) {
@@ -921,7 +921,7 @@ function createBookingController(pool) {
         connection = await pool.getConnection();
         await connection.beginTransaction();
         const [vehicles] = await connection.execute(
-          "SELECT id, data FROM vehicles WHERE id = ? FOR UPDATE",
+          "SELECT id, data, created_by, user_id FROM vehicles WHERE id = ? FOR UPDATE",
           [booking.vehicleId],
         );
         const vehicle = vehicles[0];
@@ -944,7 +944,7 @@ function createBookingController(pool) {
         const bookingId = `DN-${randomUUID().toUpperCase()}`;
         const bookingCode = await generateRecordCode(connection, "booking");
         const accessToken = randomBytes(32).toString("hex");
-        const gstSettings = await loadGstSettings(connection);
+        const gstSettings = await loadGstSettings(connection, vehicle.created_by || vehicle.user_id);
         const pricing = calculatePricing(vehicle, booking, rentalDays, gstSettings);
         const privateDirectory = path.resolve(__dirname, "..", "..", "uploads", "bookings", bookingId);
         await fs.mkdir(privateDirectory, { recursive: true });

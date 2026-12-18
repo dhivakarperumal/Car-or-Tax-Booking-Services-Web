@@ -65,7 +65,10 @@ function BookingPage() {
   );
   const [vehicles, setVehicles] = useState([]);
   const [loadingVehicles, setLoadingVehicles] = useState(true);
-  const [gstSettings, setGstSettings] = useState(DEFAULT_GST_SETTINGS);
+  const [gstSettingsState, setGstSettingsState] = useState({
+    vehicleId: null,
+    settings: DEFAULT_GST_SETTINGS,
+  });
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [booking, setBooking] = useState(null);
@@ -135,13 +138,22 @@ function BookingPage() {
 
   useEffect(() => {
     let active = true;
-    api.get("/gst-settings")
+    if (!form.vehicleId) return () => { active = false; };
+
+    api.get(`/gst-settings/for-vehicle/${encodeURIComponent(form.vehicleId)}`)
       .then(({ data }) => {
-        if (active && data) setGstSettings((prev) => ({ ...prev, ...data }));
+        if (active && data) {
+          setGstSettingsState({
+            vehicleId: String(form.vehicleId),
+            settings: { ...DEFAULT_GST_SETTINGS, ...data },
+          });
+        }
       })
-      .catch(() => {});
+      .catch((requestError) => {
+        console.error("Could not load vehicle owner's GST settings:", requestError);
+      });
     return () => { active = false; };
-  }, []);
+  }, [form.vehicleId]);
 
   useEffect(() => {
     let active = true;
@@ -176,6 +188,9 @@ function BookingPage() {
   }, [vehicles, carTypeFilter]);
 
   const vehicle = vehicles.find((item) => String(item.id) === String(form.vehicleId));
+  const gstSettings = gstSettingsState.vehicleId === String(form.vehicleId)
+    ? gstSettingsState.settings
+    : DEFAULT_GST_SETTINGS;
   const rentalDays = useMemo(() => {
     if (!form.pickupDate || !form.returnDate) return 0;
     const start = new Date(`${form.pickupDate}T${form.pickupTime || "00:00"}`);

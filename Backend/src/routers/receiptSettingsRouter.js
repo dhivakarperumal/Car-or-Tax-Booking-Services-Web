@@ -42,12 +42,22 @@ function normalizeReceiptSettings(body) {
   };
 }
 
+function getUserId(request) {
+  const userId = request.auth?.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+}
+
 function createReceiptSettingsRouter(pool) {
   const router = express.Router();
 
-  router.get("/", async (request, response, next) => {
+  router.get("/", requireAdminAuth, async (request, response, next) => {
+    const userId = getUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     try {
-      const [rows] = await pool.query("SELECT settings FROM receipt_settings WHERE id = 1");
+      const [rows] = await pool.query(
+        "SELECT settings FROM receipt_settings WHERE user_id = ? LIMIT 1",
+        [userId],
+      );
       if (!rows[0]) {
         return response.json(DEFAULT_RECEIPT_SETTINGS);
       }
@@ -61,12 +71,14 @@ function createReceiptSettingsRouter(pool) {
   });
 
   router.put("/", requireAdminAuth, async (request, response, next) => {
+    const userId = getUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     const normalized = normalizeReceiptSettings(request.body);
     try {
       await pool.execute(
-        `INSERT INTO receipt_settings (id, settings) VALUES (1, ?)
-         ON DUPLICATE KEY UPDATE settings = ?`,
-        [JSON.stringify(normalized), JSON.stringify(normalized)],
+        `INSERT INTO receipt_settings (user_id, settings) VALUES (?, ?)
+         ON DUPLICATE KEY UPDATE settings = VALUES(settings)`,
+        [userId, JSON.stringify(normalized)],
       );
       return response.json(normalized);
     } catch (error) {

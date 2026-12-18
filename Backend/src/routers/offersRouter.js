@@ -44,6 +44,22 @@ function mapOfferRow(row) {
   };
 }
 
+function getUserId(request) {
+  const userId = request.auth?.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+}
+
+function getOwnerScope(request) {
+  const ownerScoped = request.auth?.role === "admin";
+  const userId = ownerScoped ? getUserId(request) : null;
+  return {
+    ownerScoped,
+    userId,
+    required: ownerScoped && !userId,
+    clause: ownerScoped ? " AND created_by = ?" : "",
+  };
+}
+
 function createOffersRouter(pool) {
   const router = express.Router();
 
@@ -61,8 +77,17 @@ function createOffersRouter(pool) {
   });
 
   router.get("/admin", requireAdminAuth, async (request, response, next) => {
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     try {
-      const [rows] = await pool.query("SELECT * FROM offers ORDER BY id DESC");
+      const [rows] = await pool.query(
+        `SELECT * FROM offers
+         ${ownerScope.ownerScoped ? "WHERE created_by = ?" : ""}
+         ORDER BY id DESC`,
+        ownerScope.ownerScoped ? [ownerScope.userId] : [],
+      );
       return response.json({ offers: rows.map(mapOfferRow) });
     } catch (error) {
       return next(error);
@@ -70,6 +95,8 @@ function createOffersRouter(pool) {
   });
 
   router.post("/", requireAdminAuth, async (request, response, next) => {
+    const userId = getUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     const title = cleanText(request.body?.title, 160);
     const offerPercentage = Number(request.body?.offer_percentage);
     const description = cleanText(request.body?.description, 5000);
@@ -86,9 +113,9 @@ function createOffersRouter(pool) {
 
     try {
       const [result] = await pool.execute(
-        `INSERT INTO offers (title, offer_percentage, description, icon, status, show_in_header)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [title, offerPercentage, description || null, icon, status, showInHeader ? 1 : 0],
+        `INSERT INTO offers (title, offer_percentage, description, icon, status, show_in_header, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [title, offerPercentage, description || null, icon, status, showInHeader ? 1 : 0, userId],
       );
 
       const [rows] = await pool.execute("SELECT * FROM offers WHERE id = ?", [result.insertId]);
@@ -102,6 +129,10 @@ function createOffersRouter(pool) {
     const id = Number(request.params.id);
     if (!Number.isInteger(id) || id < 1) {
       return response.status(400).json({ message: "Invalid offer ID." });
+    }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     }
 
     const title = cleanText(request.body?.title, 160);
@@ -119,7 +150,10 @@ function createOffersRouter(pool) {
     }
 
     try {
-      const [existing] = await pool.execute("SELECT id FROM offers WHERE id = ?", [id]);
+      const [existing] = await pool.execute(
+        `SELECT id FROM offers WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       if (!existing[0]) {
         return response.status(404).json({ message: "Offer not found." });
       }
@@ -127,11 +161,14 @@ function createOffersRouter(pool) {
       await pool.execute(
         `UPDATE offers
          SET title = ?, offer_percentage = ?, description = ?, icon = ?, status = ?, show_in_header = ?
-         WHERE id = ?`,
-        [title, offerPercentage, description || null, icon, status, showInHeader ? 1 : 0, id],
+         WHERE id = ?${ownerScope.clause}`,
+        [title, offerPercentage, description || null, icon, status, showInHeader ? 1 : 0, id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
       );
 
-      const [rows] = await pool.execute("SELECT * FROM offers WHERE id = ?", [id]);
+      const [rows] = await pool.execute(
+        `SELECT * FROM offers WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       return response.json({ offer: mapOfferRow(rows[0]) });
     } catch (error) {
       return next(error);
@@ -143,21 +180,32 @@ function createOffersRouter(pool) {
     if (!Number.isInteger(id) || id < 1) {
       return response.status(400).json({ message: "Invalid offer ID." });
     }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     const showInHeader = Boolean(request.body?.show_in_header);
 
     try {
-      const [existing] = await pool.execute("SELECT id FROM offers WHERE id = ?", [id]);
+      const [existing] = await pool.execute(
+        `SELECT id FROM offers WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       if (!existing[0]) {
         return response.status(404).json({ message: "Offer not found." });
       }
 
-      await pool.execute("UPDATE offers SET show_in_header = ? WHERE id = ?", [
+      await pool.execute(`UPDATE offers SET show_in_header = ? WHERE id = ?${ownerScope.clause}`, [
         showInHeader ? 1 : 0,
         id,
+        ...(ownerScope.ownerScoped ? [ownerScope.userId] : []),
       ]);
 
-      const [rows] = await pool.execute("SELECT * FROM offers WHERE id = ?", [id]);
+      const [rows] = await pool.execute(
+        `SELECT * FROM offers WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       return response.json({ offer: mapOfferRow(rows[0]) });
     } catch (error) {
       return next(error);
@@ -169,9 +217,16 @@ function createOffersRouter(pool) {
     if (!Number.isInteger(id) || id < 1) {
       return response.status(400).json({ message: "Invalid offer ID." });
     }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     try {
-      const [result] = await pool.execute("DELETE FROM offers WHERE id = ?", [id]);
+      const [result] = await pool.execute(
+        `DELETE FROM offers WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       if (result.affectedRows === 0) {
         return response.status(404).json({ message: "Offer not found." });
       }

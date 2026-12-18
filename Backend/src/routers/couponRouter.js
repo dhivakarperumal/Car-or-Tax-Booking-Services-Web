@@ -62,12 +62,37 @@ function mapCouponRow(row) {
   };
 }
 
+function getUserId(request) {
+  const userId = request.auth?.user_id;
+  return typeof userId === "string" && userId.trim() ? userId.trim() : null;
+}
+
+function getOwnerScope(request) {
+  const ownerScoped = request.auth?.role === "admin";
+  const userId = ownerScoped ? getUserId(request) : null;
+  return {
+    ownerScoped,
+    userId,
+    required: ownerScoped && !userId,
+    clause: ownerScoped ? " AND created_by = ?" : "",
+  };
+}
+
 function createCouponRouter(pool) {
   const router = express.Router();
 
   router.get("/", requireAdminAuth, async (request, response, next) => {
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     try {
-      const [rows] = await pool.query("SELECT * FROM coupons ORDER BY id DESC");
+      const [rows] = await pool.query(
+        `SELECT * FROM coupons
+         ${ownerScope.ownerScoped ? "WHERE created_by = ?" : ""}
+         ORDER BY id DESC`,
+        ownerScope.ownerScoped ? [ownerScope.userId] : [],
+      );
       return response.json(rows.map(mapCouponRow));
     } catch (error) {
       return next(error);
@@ -75,6 +100,8 @@ function createCouponRouter(pool) {
   });
 
   router.post("/", requireAdminAuth, async (request, response, next) => {
+    const userId = getUserId(request);
+    if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     const code = cleanText(request.body?.code, 40).toUpperCase().replace(/\s+/g, "");
     const title = cleanText(request.body?.title, 120);
     const description = cleanText(request.body?.description, 500);
@@ -108,8 +135,8 @@ function createCouponRouter(pool) {
     try {
       const [result] = await pool.execute(
         `INSERT INTO coupons
-          (code, title, description, discount_type, discount_value, min_booking_amount, max_discount_amount, valid_from, valid_until, usage_limit, applicable_categories, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          (code, title, description, discount_type, discount_value, min_booking_amount, max_discount_amount, valid_from, valid_until, usage_limit, applicable_categories, status, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           code,
           title,
@@ -123,6 +150,7 @@ function createCouponRouter(pool) {
           Number.isInteger(usageLimit) && usageLimit > 0 ? usageLimit : null,
           JSON.stringify(applicableCategories),
           status,
+          userId,
         ],
       );
 
@@ -140,6 +168,10 @@ function createCouponRouter(pool) {
     const id = Number(request.params.id);
     if (!Number.isInteger(id) || id < 1) {
       return response.status(400).json({ message: "Invalid coupon ID." });
+    }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
     }
 
     const code = cleanText(request.body?.code, 40).toUpperCase().replace(/\s+/g, "");
@@ -173,7 +205,10 @@ function createCouponRouter(pool) {
     }
 
     try {
-      const [existing] = await pool.execute("SELECT id FROM coupons WHERE id = ?", [id]);
+      const [existing] = await pool.execute(
+        `SELECT id FROM coupons WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       if (!existing[0]) {
         return response.status(404).json({ message: "Coupon not found." });
       }
@@ -183,7 +218,7 @@ function createCouponRouter(pool) {
          SET code = ?, title = ?, description = ?, discount_type = ?, discount_value = ?,
              min_booking_amount = ?, max_discount_amount = ?, valid_from = ?, valid_until = ?,
              usage_limit = ?, applicable_categories = ?, status = ?
-         WHERE id = ?`,
+         WHERE id = ?${ownerScope.clause}`,
         [
           code,
           title,
@@ -198,10 +233,14 @@ function createCouponRouter(pool) {
           JSON.stringify(applicableCategories),
           status,
           id,
+          ...(ownerScope.ownerScoped ? [ownerScope.userId] : []),
         ],
       );
 
-      const [rows] = await pool.execute("SELECT * FROM coupons WHERE id = ?", [id]);
+      const [rows] = await pool.execute(
+        `SELECT * FROM coupons WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       return response.json(mapCouponRow(rows[0]));
     } catch (error) {
       if (error.code === "ER_DUP_ENTRY") {
@@ -216,9 +255,16 @@ function createCouponRouter(pool) {
     if (!Number.isInteger(id) || id < 1) {
       return response.status(400).json({ message: "Invalid coupon ID." });
     }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.required) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     try {
-      const [result] = await pool.execute("DELETE FROM coupons WHERE id = ?", [id]);
+      const [result] = await pool.execute(
+        `DELETE FROM coupons WHERE id = ?${ownerScope.clause}`,
+        [id, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       if (result.affectedRows === 0) {
         return response.status(404).json({ message: "Coupon not found." });
       }

@@ -616,6 +616,17 @@ async function initializeContactMessagesTable(pool) {
 
 async function initializeCodeSettingsTable(pool) {
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS code_settings_user (
+      id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+      user_id VARCHAR(255) NOT NULL,
+      settings JSON NOT NULL,
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+      UNIQUE KEY code_settings_user_id_unique (user_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+  `);
+
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS code_settings (
       id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
       settings JSON NOT NULL,

@@ -3,6 +3,7 @@ const {
   normalizeCodeSettings,
   normalizeSuperAdminCodeSettings,
 } = require("./codeSettings");
+const { getAuditUserId } = require("./auditContext");
 
 const CODE_TYPE_KEYS = new Set([
   "vehicle",
@@ -39,6 +40,24 @@ function formatCode(settings, codeType, sequence) {
 }
 
 async function getCodeSettings(executor, settingsId = 1) {
+  if (settingsId === 1) {
+    const userId = getAuditUserId();
+    if (userId) {
+      const [userRows] = await executor.execute(
+        "SELECT settings FROM code_settings_user WHERE user_id = ? LIMIT 1",
+        [userId],
+      );
+      if (userRows[0]) {
+        const stored = typeof userRows[0].settings === "string"
+          ? JSON.parse(userRows[0].settings)
+          : userRows[0].settings;
+        const { settings, error } = normalizeCodeSettings(stored);
+        if (error) throw new Error(`Stored code settings are invalid: ${error}`);
+        return settings;
+      }
+    }
+  }
+
   const [rows] = await executor.execute("SELECT settings FROM code_settings WHERE id = ?", [settingsId]);
   if (!rows[0]) throw new Error("Code settings have not been initialized.");
 
