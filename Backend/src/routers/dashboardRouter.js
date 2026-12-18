@@ -72,6 +72,11 @@ function createDashboardRouter(pool) {
     const range = ["week", "month", "all"].includes(request.query.range)
       ? request.query.range
       : "week";
+    const userScope = request.auth?.role === "admin";
+    const userId = userScope ? request.auth?.user_id : null;
+    if (userScope && (typeof userId !== "string" || !userId.trim())) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     try {
       const [bookingRows] = await pool.execute(`
@@ -79,10 +84,16 @@ function createDashboardRouter(pool) {
                v.data AS vehicle_data
         FROM bookings b
         LEFT JOIN vehicles v ON v.id = b.vehicle_id
+        ${userScope ? "WHERE v.created_by = ?" : ""}
         ORDER BY b.created_at DESC, b.id DESC
-      `);
+      `, userScope ? [userId.trim()] : []);
 
-      const [vehicleRows] = await pool.execute("SELECT id, data FROM vehicles ORDER BY id DESC");
+      const [vehicleRows] = await pool.execute(
+        `SELECT id, data FROM vehicles
+         ${userScope ? "WHERE created_by = ?" : ""}
+         ORDER BY id DESC`,
+        userScope ? [userId.trim()] : [],
+      );
       const [driverRows] = await pool.execute(`
         SELECT id, driver_code, name, rating, completed_trips, availability, city, portrait, status
         FROM drivers

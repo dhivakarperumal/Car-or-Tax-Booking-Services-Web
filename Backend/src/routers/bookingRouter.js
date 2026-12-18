@@ -67,6 +67,7 @@ function createBookingRouter(pool) {
       return next(error);
     });
   };
+  router.get("/", requireAdminAuth, controller.listAdmin);
   router.get("/admin", requireAdminAuth, controller.listAdmin);
   router.get("/admin/:id", requireAdminAuth, controller.getAdmin);
   router.put("/admin/:id/status", requireAdminAuth, controller.updateAdminStatus);

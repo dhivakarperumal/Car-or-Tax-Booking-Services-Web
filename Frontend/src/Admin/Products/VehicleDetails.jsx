@@ -83,7 +83,13 @@ function VehicleDetails() {
     let active = true;
     Promise.all([
       api.get(`/vehicles/${encodeURIComponent(id)}`),
-      api.get("/orders", { params: { status: "All" } }).catch(() => ({ data: [] })),
+      api.get("/orders", {
+        params: { status: "All", carId: id, vehicleMine: true },
+      }).catch((error) => {
+        console.error("Failed to fetch bookings for vehicle:", error);
+        toast.error(error.response?.data?.message || "Could not load bookings for this vehicle.");
+        return { data: [] };
+      }),
     ])
       .then(([vehicleRes, ordersRes]) => {
         if (!active) return;

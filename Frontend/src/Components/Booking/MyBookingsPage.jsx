@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Briefcase, CalendarDays, CarFront, LoaderCircle, MapPin, Printer, Route, UsersRound } from "lucide-react";
 import api from "../../api";
+import { useAuth } from "../../PrivateRouter/AuthContext";
 
 const money = (amount) => new Intl.NumberFormat("en-IN", {
   style: "currency",
@@ -24,15 +25,40 @@ function getSavedBookingAccess() {
 }
 
 function MyBookingsPage() {
+  const { user } = useAuth();
+  const currentUserId = user?.user_id == null ? "" : String(user.user_id);
   const [storedAccess] = useState(getSavedBookingAccess);
   const { savedAccess } = storedAccess;
   const [bookings, setBookings] = useState([]);
+  const [accountBookings, setAccountBookings] = useState([]);
+  const [loadedAccountUserId, setLoadedAccountUserId] = useState(null);
   const [loading, setLoading] = useState(savedAccess.length > 0);
   const [error, setError] = useState(storedAccess.error);
+  const [accountError, setAccountError] = useState("");
 
   useEffect(() => {
     let active = true;
-    if (storedAccess.error || savedAccess.length === 0) return () => { active = false; };
+    if (user) {
+      api.get("/bookings/mine")
+        .then(({ data }) => {
+          if (!active) return;
+          setAccountBookings(Array.isArray(data) ? data : []);
+          setAccountError("");
+          setLoadedAccountUserId(currentUserId);
+        })
+        .catch((requestError) => {
+          console.error("Could not load your account bookings:", requestError);
+          if (active) {
+            setAccountError(requestError.response?.data?.message || "We couldn't load your bookings. Please try again.");
+            setLoadedAccountUserId(currentUserId);
+          }
+        });
+      return () => { active = false; };
+    }
+
+    if (storedAccess.error || savedAccess.length === 0) {
+      return () => { active = false; };
+    }
 
     Promise.allSettled(savedAccess.map(({ bookingId, accessToken }) => (
       api.get(`/bookings/${encodeURIComponent(bookingId)}`, {
@@ -57,7 +83,18 @@ function MyBookingsPage() {
       });
 
     return () => { active = false; };
-  }, [savedAccess, storedAccess.error]);
+  }, [currentUserId, savedAccess, storedAccess.error, user]);
+
+  const accountIsCurrent = user && loadedAccountUserId === currentUserId;
+  const visibleBookings = user
+    ? accountIsCurrent ? accountBookings : []
+    : bookings;
+  const visibleError = user
+    ? accountIsCurrent ? accountError : ""
+    : error;
+  const visibleLoading = user
+    ? !accountIsCurrent
+    : loading;
 
   return (
     <main className="min-h-screen bg-[#f7f8fb] px-4 py-10 sm:px-6">
@@ -69,11 +106,11 @@ function MyBookingsPage() {
           <p className="mt-2 text-sm text-slate-500">Bookings saved on this browser are listed here.</p>
         </div>
 
-        {loading && <div role="status" className="mt-8 flex items-center justify-center gap-2 rounded-2xl bg-white p-12 text-sm font-semibold text-slate-500 shadow-sm"><LoaderCircle size={18} className="animate-spin text-amber-500" />Loading your bookings…</div>}
-        {!loading && error && <div role="alert" className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{error}</div>}
-        {!loading && !error && bookings.length === 0 && <div className="mt-8 rounded-2xl border border-slate-100 bg-white p-10 text-center shadow-sm"><CarFront size={36} className="mx-auto text-slate-300" /><h2 className="mt-4 font-bold text-[#101b36]">No bookings yet</h2><p className="mt-2 text-sm text-slate-500">Choose a car and reserve your next trip.</p><Link to="/" className="mt-5 inline-flex rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-[#101b36]">Browse vehicles</Link></div>}
+        {visibleLoading && <div role="status" className="mt-8 flex items-center justify-center gap-2 rounded-2xl bg-white p-12 text-sm font-semibold text-slate-500 shadow-sm"><LoaderCircle size={18} className="animate-spin text-amber-500" />Loading your bookings…</div>}
+        {!visibleLoading && visibleError && <div role="alert" className="mt-8 rounded-2xl border border-slate-200 bg-white p-6 text-sm text-slate-600">{visibleError}</div>}
+        {!visibleLoading && !visibleError && visibleBookings.length === 0 && <div className="mt-8 rounded-2xl border border-slate-100 bg-white p-10 text-center shadow-sm"><CarFront size={36} className="mx-auto text-slate-300" /><h2 className="mt-4 font-bold text-[#101b36]">No bookings yet</h2><p className="mt-2 text-sm text-slate-500">Choose a car and reserve your next trip.</p><Link to="/" className="mt-5 inline-flex rounded-xl bg-amber-500 px-5 py-3 text-sm font-bold text-[#101b36]">Browse vehicles</Link></div>}
 
-        {!loading && bookings.length > 0 && <div className="mt-8 space-y-4">{bookings.map((booking) => (
+        {!visibleLoading && visibleBookings.length > 0 && <div className="mt-8 space-y-4">{visibleBookings.map((booking) => (
           <article key={booking.bookingId} className="rounded-2xl border border-slate-100 bg-white p-5 shadow-sm sm:p-6">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
               <div><p className="text-xs font-bold uppercase tracking-wider text-amber-600">{booking.bookingCode || booking.bookingId}</p><h2 className="mt-1 text-lg font-black text-[#101b36]">{booking.vehicle?.name || "Booked vehicle"}</h2><p className="mt-1 text-xs font-medium text-slate-500">Confirmed · Pay at pickup</p></div>

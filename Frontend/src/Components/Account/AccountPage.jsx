@@ -47,17 +47,9 @@ const accountTabs = [
   { id: "support", label: "Support & Help", icon: Headset },
 ];
 
-function getSavedBookingAccess() {
-  try {
-    const parsed = JSON.parse(localStorage.getItem("bookingAccess") || "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 function AccountPage() {
   const { user, updateUser, logout } = useContext(AuthContext);
+  const currentUserId = user?.user_id == null ? "" : String(user.user_id);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const avatarInputRef = useRef(null);
@@ -76,26 +68,16 @@ function AccountPage() {
   const [changingPassword, setChangingPassword] = useState(false);
   const [passwordError, setPasswordError] = useState("");
   const [bookings, setBookings] = useState([]);
+  const [bookingsOwnerId, setBookingsOwnerId] = useState(null);
   const [bookingsLoading, setBookingsLoading] = useState(Boolean(user));
   const [bookingFilter, setBookingFilter] = useState("all");
 
   useEffect(() => {
-    if (!user) return undefined;
+    if (!currentUserId) return undefined;
     let active = true;
 
-    const savedAccess = getSavedBookingAccess();
-    const savedLookups = savedAccess.map(({ bookingId, accessToken }) =>
-      api.get(`/bookings/${encodeURIComponent(bookingId)}`, {
-        headers: { "x-booking-access-token": accessToken },
-      }),
-    );
-
-    Promise.allSettled([
-      api.get("/users/me"),
-      api.get("/bookings/mine"),
-      ...savedLookups,
-    ])
-      .then(([profileResult, accountBookingsResult, ...localBookingResults]) => {
+    Promise.allSettled([api.get("/users/me"), api.get("/bookings/mine")])
+      .then(([profileResult, accountBookingsResult]) => {
         if (!active) return;
 
         if (profileResult.status === "fulfilled" && profileResult.value?.data) {
@@ -105,25 +87,15 @@ function AccountPage() {
           setPhone(freshUser.phone || "");
         }
 
-        const mergedBookings = new Map();
         const accountList =
           accountBookingsResult.status === "fulfilled" && Array.isArray(accountBookingsResult.value?.data)
             ? accountBookingsResult.value.data
             : [];
-
-        for (const item of accountList) {
-          if (item?.bookingId) mergedBookings.set(item.bookingId, item);
-        }
-        for (const result of localBookingResults) {
-          if (result.status === "fulfilled" && result.value?.data?.bookingId) {
-            mergedBookings.set(result.value.data.bookingId, result.value.data);
-          }
-        }
-
-        const sorted = [...mergedBookings.values()].sort(
+        const sorted = accountList.filter((item) => item?.bookingId).sort(
           (a, b) => Date.parse(b.pickupAt || 0) - Date.parse(a.pickupAt || 0),
         );
         setBookings(sorted);
+        setBookingsOwnerId(currentUserId);
       })
       .finally(() => {
         if (active) setBookingsLoading(false);
@@ -132,7 +104,11 @@ function AccountPage() {
     return () => {
       active = false;
     };
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [currentUserId, updateUser]);
+
+  const accountBookings = bookingsOwnerId === currentUserId ? bookings : [];
+  const accountBookingsLoading =
+    Boolean(currentUserId) && (bookingsOwnerId !== currentUserId || bookingsLoading);
 
   const selectTab = (tabId) => {
     const next = new URLSearchParams(searchParams);
@@ -295,8 +271,8 @@ function AccountPage() {
   const memberSince = user.created_at
     ? new Date(user.created_at).toLocaleDateString("en-IN", { month: "short", year: "numeric" })
     : "Active Member";
-  const confirmedCount = bookings.filter((item) => item.status !== "cancelled").length;
-  const filteredBookings = bookings.filter((item) => {
+  const confirmedCount = accountBookings.filter((item) => item.status !== "cancelled").length;
+  const filteredBookings = accountBookings.filter((item) => {
     if (bookingFilter === "confirmed") return item.status !== "cancelled";
     if (bookingFilter === "cancelled") return item.status === "cancelled";
     return true;
@@ -440,13 +416,13 @@ function AccountPage() {
                     >
                       <Icon size={16} aria-hidden="true" />
                       <span>{label}</span>
-                      {id === "bookings" && bookings.length > 0 && (
+                      {id === "bookings" && accountBookings.length > 0 && (
                         <span
                           className={`rounded-full px-1.5 py-0.5 text-[10px] font-black leading-none ${
                             selected ? "bg-white/25 text-white" : "bg-slate-200/80 text-slate-700"
                           }`}
                         >
-                          {bookings.length}
+                          {accountBookings.length}
                         </span>
                       )}
                     </button>
@@ -473,7 +449,7 @@ function AccountPage() {
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                       Total Bookings
                     </p>
-                    <p className="mt-0.5 text-2xl font-black text-[#101b36]">{bookings.length}</p>
+                    <p className="mt-0.5 text-2xl font-black text-[#101b36]">{accountBookings.length}</p>
                   </div>
                 </div>
 
@@ -565,12 +541,12 @@ function AccountPage() {
                     </button>
                   </div>
 
-                  {bookingsLoading ? (
+                  {accountBookingsLoading ? (
                     <div role="status" className="mt-6 flex items-center gap-2 text-sm text-slate-500">
                       <LoaderCircle size={16} className="animate-spin text-primary" aria-hidden="true" />
                       Loading bookings…
                     </div>
-                  ) : bookings.length === 0 ? (
+                  ) : accountBookings.length === 0 ? (
                     <div className="mt-5 rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 p-6 text-center">
                       <CarFront size={32} className="mx-auto text-slate-300" aria-hidden="true" />
                       <p className="mt-2.5 text-sm font-bold text-[#101b36]">No bookings yet</p>
@@ -587,7 +563,7 @@ function AccountPage() {
                     </div>
                   ) : (
                     <div className="mt-5 space-y-3">
-                      {bookings.slice(0, 2).map((booking) => (
+                      {accountBookings.slice(0, 2).map((booking) => (
                         <article
                           key={booking.bookingId}
                           className="flex flex-col justify-between gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-4 sm:flex-row sm:items-center"
@@ -875,9 +851,9 @@ function AccountPage() {
 
                 <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 p-1">
                   {[
-                    { id: "all", label: `All (${bookings.length})` },
+                    { id: "all", label: `All (${accountBookings.length})` },
                     { id: "confirmed", label: `Confirmed (${confirmedCount})` },
-                    { id: "cancelled", label: `Cancelled (${bookings.length - confirmedCount})` },
+                    { id: "cancelled", label: `Cancelled (${accountBookings.length - confirmedCount})` },
                   ].map((pill) => (
                     <button
                       key={pill.id}
@@ -895,7 +871,7 @@ function AccountPage() {
                 </div>
               </div>
 
-              {bookingsLoading ? (
+              {accountBookingsLoading ? (
                 <div role="status" className="mt-8 flex items-center gap-2 text-sm font-medium text-slate-500">
                   <LoaderCircle size={17} className="animate-spin text-primary" aria-hidden="true" />
                   Loading your bookings…

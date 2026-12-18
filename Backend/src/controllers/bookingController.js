@@ -138,6 +138,7 @@ function mapBookingRowToAdminOrder(row) {
     order_id: row.booking_id,
     booking_code: publicData.bookingCode || "",
     vehicle_id: row.vehicle_id,
+    car_id: row.vehicle_id,
     user_id: row.customer_user_id || "",
     customer_user_id: row.customer_user_id || null,
     customer_name: publicData.fullName || "Guest Customer",
@@ -198,6 +199,7 @@ function mapBookingRowToAdminOrder(row) {
     updated_at: row.updated_at || publicData.updatedAt || row.created_at,
     created_by: row.created_by || null,
     updated_by: row.updated_by || null,
+    vehicle_created_by: row.vehicle_created_by || null,
     items: [
       {
         product_name: vehicleName,
@@ -458,7 +460,34 @@ function createBookingController(pool) {
     async listAdmin(request, response, next) {
       const filterGroup = normalizeAdminStatusFilter(request.query.status);
       const mineOnly = request.query.mine === "true";
-      const vehicleMineOnly = request.query.vehicleMine === "true";
+      const vehicleMineOnly =
+        request.query.vehicleMine === "true" || request.auth?.role === "admin";
+      const rawCarId = request.query.carId;
+      const rawCustomerUserId = request.query.userId;
+      let carId = null;
+      let customerUserId = null;
+
+      if (rawCarId !== undefined) {
+        const normalizedCarId = typeof rawCarId === "string" ? rawCarId.trim() : "";
+        const parsedCarId = Number(normalizedCarId);
+        if (!/^\d+$/.test(normalizedCarId) || !Number.isSafeInteger(parsedCarId) || parsedCarId < 1) {
+          return response.status(400).json({ message: "Provide a valid car ID." });
+        }
+        carId = parsedCarId;
+      }
+
+      if (rawCustomerUserId !== undefined) {
+        const normalizedUserId = typeof rawCustomerUserId === "string" ? rawCustomerUserId.trim() : "";
+        if (
+          !normalizedUserId ||
+          normalizedUserId.length > 255 ||
+          /[\u0000-\u001f\u007f]/.test(normalizedUserId)
+        ) {
+          return response.status(400).json({ message: "Provide a valid customer user ID." });
+        }
+        customerUserId = normalizedUserId;
+      }
+
       const needsUserScope = mineOnly || vehicleMineOnly;
       const actorUserId = needsUserScope ? getAuditUserId(request) : null;
       if (needsUserScope && !actorUserId) {
@@ -475,6 +504,14 @@ function createBookingController(pool) {
         if (vehicleMineOnly) {
           ownerConditions.push("v.created_by = ?");
           ownerParameters.push(actorUserId);
+        }
+        if (carId !== null) {
+          ownerConditions.push("b.vehicle_id = ?");
+          ownerParameters.push(carId);
+        }
+        if (customerUserId !== null) {
+          ownerConditions.push("b.customer_user_id = ?");
+          ownerParameters.push(customerUserId);
         }
         const [rows] = await pool.execute(
           `SELECT b.*, v.data AS vehicle_data, v.created_by AS vehicle_created_by
@@ -502,16 +539,21 @@ function createBookingController(pool) {
       if (!rawId) {
         return response.status(400).json({ message: "Provide a valid booking ID." });
       }
+      const ownerUserId = request.auth?.role === "admin" ? getAuditUserId(request) : null;
+      if (request.auth?.role === "admin" && !ownerUserId) {
+        return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+      }
 
       try {
         const isNumeric = /^\d+$/.test(rawId);
         const [rows] = await pool.execute(
-          `SELECT b.*, v.data AS vehicle_data
+          `SELECT b.*, v.data AS vehicle_data, v.created_by AS vehicle_created_by
            FROM bookings b
            LEFT JOIN vehicles v ON v.id = b.vehicle_id
            WHERE ${isNumeric ? "b.id = ?" : "b.booking_id = ?"}
+           ${ownerUserId ? "AND v.created_by = ?" : ""}
            LIMIT 1`,
-          [isNumeric ? Number(rawId) : rawId],
+          [isNumeric ? Number(rawId) : rawId, ...(ownerUserId ? [ownerUserId] : [])],
         );
 
         if (!rows[0]) {
@@ -552,13 +594,15 @@ function createBookingController(pool) {
 
       try {
         const isNumeric = /^\d+$/.test(rawId);
+        const ownerScoped = request.auth?.role === "admin";
         const [rows] = await pool.execute(
-          `SELECT b.*, v.data AS vehicle_data
+          `SELECT b.*, v.data AS vehicle_data, v.created_by AS vehicle_created_by
            FROM bookings b
            LEFT JOIN vehicles v ON v.id = b.vehicle_id
            WHERE ${isNumeric ? "b.id = ?" : "b.booking_id = ?"}
+           ${ownerScoped ? "AND v.created_by = ?" : ""}
            LIMIT 1`,
-          [isNumeric ? Number(rawId) : rawId],
+          [isNumeric ? Number(rawId) : rawId, ...(ownerScoped ? [actorUserId] : [])],
         );
 
         if (!rows[0]) {
@@ -636,7 +680,7 @@ function createBookingController(pool) {
         }
 
         const [updatedRows] = await pool.execute(
-          `SELECT b.*, v.data AS vehicle_data
+          `SELECT b.*, v.data AS vehicle_data, v.created_by AS vehicle_created_by
            FROM bookings b
            LEFT JOIN vehicles v ON v.id = b.vehicle_id
            WHERE b.id = ?
@@ -672,13 +716,15 @@ function createBookingController(pool) {
 
       try {
         const isNumeric = /^\d+$/.test(rawId);
+        const ownerScoped = request.auth?.role === "admin";
         const [rows] = await pool.execute(
-          `SELECT b.*, v.data AS vehicle_data
+          `SELECT b.*, v.data AS vehicle_data, v.created_by AS vehicle_created_by
            FROM bookings b
            LEFT JOIN vehicles v ON v.id = b.vehicle_id
            WHERE ${isNumeric ? "b.id = ?" : "b.booking_id = ?"}
+           ${ownerScoped ? "AND v.created_by = ?" : ""}
            LIMIT 1`,
-          [isNumeric ? Number(rawId) : rawId],
+          [isNumeric ? Number(rawId) : rawId, ...(ownerScoped ? [actorUserId] : [])],
         );
 
         if (!rows[0]) {
@@ -713,7 +759,7 @@ function createBookingController(pool) {
         );
 
         const [updatedRows] = await pool.execute(
-          `SELECT b.*, v.data AS vehicle_data
+          `SELECT b.*, v.data AS vehicle_data, v.created_by AS vehicle_created_by
            FROM bookings b
            LEFT JOIN vehicles v ON v.id = b.vehicle_id
            WHERE b.id = ?
@@ -734,10 +780,10 @@ function createBookingController(pool) {
 
       try {
         const [rows] = await pool.execute(
-          `SELECT booking_id, status, data
+          `SELECT id, booking_id, vehicle_id, customer_user_id, status, data, created_at
            FROM bookings
            WHERE customer_user_id = ?
-           ORDER BY created_at DESC`,
+           ORDER BY created_at DESC, id DESC`,
           [request.auth.user_id],
         );
 
@@ -748,8 +794,12 @@ function createBookingController(pool) {
             ...publicBooking
           } = data || {};
           return {
-            bookingId: row.booking_id,
             ...publicBooking,
+            id: row.id,
+            bookingId: row.booking_id,
+            car_id: row.vehicle_id,
+            user_id: row.customer_user_id,
+            created_at: row.created_at,
             status: row.status || "confirmed",
             bookingStatus: row.status === "cancelled"
               ? "Cancelled"

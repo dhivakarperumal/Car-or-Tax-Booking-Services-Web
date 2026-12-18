@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import api from "../../api";
 import { useAdmin } from "../../PrivateRouter/AdminContext";
+import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
 
 const STATUS_WORKFLOW = [
@@ -118,8 +119,12 @@ const canAssignDriver = (status) => status !== "Cancelled" && !isCompletedStatus
 
 const Orders = ({ statusFilter = "All" }) => {
   const { ordersCache, setOrdersCache, invalidateCache } = useAdmin();
+  const { user } = useAuth();
+  const currentUserId = user?.user_id == null ? "" : String(user.user_id);
   const vehicleOwnerScope = ["New", "All", "Delivery", "Cancelled"].includes(statusFilter);
   const [activeStatus, setActiveStatus] = useState(statusFilter);
+  const [fleetVehicles, setFleetVehicles] = useState([]);
+  const [carIdFilter, setCarIdFilter] = useState("All");
   const [bookings, setBookings] = useState(() =>
     vehicleOwnerScope ? [] : ordersCache[statusFilter] || [],
   );
@@ -153,6 +158,17 @@ const Orders = ({ statusFilter = "All" }) => {
     reason: "",
   });
 
+  const ownedVehicles = useMemo(
+    () =>
+      fleetVehicles.filter(
+        (vehicle) =>
+          currentUserId &&
+          vehicle.created_by != null &&
+          String(vehicle.created_by) === currentUserId,
+      ),
+    [currentUserId, fleetVehicles],
+  );
+
   const loadBookings = useCallback(
     async (statusToLoad, forceRefresh = false) => {
       if (!forceRefresh && !vehicleOwnerScope && ordersCache[statusToLoad]) {
@@ -162,7 +178,10 @@ const Orders = ({ statusFilter = "All" }) => {
       }
 
       try {
-        const scopeParams = vehicleOwnerScope ? { vehicleMine: true } : {};
+        const scopeParams = {
+          ...(vehicleOwnerScope ? { vehicleMine: true } : {}),
+          ...(carIdFilter !== "All" ? { carId: carIdFilter } : {}),
+        };
         const [filteredRes, allRes] = await Promise.all([
           api.get(`/orders`, { params: { status: statusToLoad, ...scopeParams } }),
           statusToLoad === "All"
@@ -191,7 +210,7 @@ const Orders = ({ statusFilter = "All" }) => {
         setLoading(false);
       }
     },
-    [ordersCache, setOrdersCache, vehicleOwnerScope],
+    [carIdFilter, ordersCache, setOrdersCache, vehicleOwnerScope],
   );
 
   const loadDrivers = useCallback(async () => {
@@ -243,8 +262,28 @@ const Orders = ({ statusFilter = "All" }) => {
 
   useEffect(() => {
     let active = true;
+    api.get("/vehicles")
+      .then(({ data }) => {
+        if (active) setFleetVehicles(Array.isArray(data) ? data : []);
+      })
+      .catch((error) => {
+        console.error("Could not load vehicles for booking filters:", error);
+        if (active) {
+          toast.error(error.response?.data?.message || "Could not load vehicles for booking filters.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-    const scopeParams = vehicleOwnerScope ? { vehicleMine: true } : {};
+  useEffect(() => {
+    let active = true;
+
+    const scopeParams = {
+      ...(vehicleOwnerScope ? { vehicleMine: true } : {}),
+      ...(carIdFilter !== "All" ? { carId: carIdFilter } : {}),
+    };
     Promise.all([
       api.get(`/orders`, { params: { status: activeStatus, ...scopeParams } }),
       activeStatus === "All"
@@ -280,7 +319,7 @@ const Orders = ({ statusFilter = "All" }) => {
     return () => {
       active = false;
     };
-  }, [activeStatus, setOrdersCache, vehicleOwnerScope]);
+  }, [activeStatus, carIdFilter, setOrdersCache, vehicleOwnerScope]);
 
   const performStatusUpdate = async (bookingId, updatePayload) => {
     setModalSubmitting(true);
@@ -704,10 +743,38 @@ const Orders = ({ statusFilter = "All" }) => {
           </div>
 
           <select
+            value={carIdFilter}
+            onChange={(event) => {
+              setCarIdFilter(event.target.value);
+              setCurrentPage(1);
+              setLoading(true);
+            }}
+            aria-label="Filter bookings by car"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[#004D40]"
+          >
+            <option value="All">All My Cars</option>
+            {ownedVehicles.map((vehicle) => {
+              const vehicleName =
+                vehicle.name ||
+                [vehicle.brand, vehicle.model].filter(Boolean).join(" ") ||
+                vehicle.registration_number ||
+                `Car #${vehicle.id}`;
+              return (
+                <option key={vehicle.id} value={String(vehicle.id)}>
+                  {vehicle.registration_number
+                    ? `${vehicleName} (${vehicle.registration_number})`
+                    : vehicleName}
+                </option>
+              );
+            })}
+          </select>
+
+          <select
             value={activeStatus}
             onChange={(event) => {
               setActiveStatus(event.target.value);
               setCurrentPage(1);
+              setLoading(true);
             }}
             aria-label="Filter bookings by workflow stage"
             className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 outline-none focus:border-[#004D40]"
