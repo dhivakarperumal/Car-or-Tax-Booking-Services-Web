@@ -17,6 +17,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import api from "../../api";
+import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
 
 const AVAILABILITY_STYLES = {
@@ -34,6 +35,8 @@ const VERIFICATION_STYLES = {
 };
 
 function DriversAdmin() {
+  const { user } = useAuth();
+  const currentUserId = user?.user_id == null ? "" : String(user.user_id);
   const [drivers, setDrivers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -43,7 +46,7 @@ function DriversAdmin() {
   const loadDrivers = useCallback(async () => {
     setLoading(true);
     try {
-      const { data } = await api.get("/drivers");
+      const { data } = await api.get("/drivers", { params: { mine: true } });
       setDrivers(Array.isArray(data) ? data : []);
     } catch (error) {
       console.error("Failed to load drivers:", error);
@@ -55,7 +58,7 @@ function DriversAdmin() {
 
   useEffect(() => {
     let active = true;
-    api.get("/drivers")
+    api.get("/drivers", { params: { mine: true } })
       .then(({ data }) => {
         if (active) setDrivers(Array.isArray(data) ? data : []);
       })
@@ -82,9 +85,21 @@ function DriversAdmin() {
     }
   };
 
+  const myDrivers = useMemo(
+    () =>
+      currentUserId
+        ? drivers.filter(
+            (driver) =>
+              driver.created_by != null &&
+              String(driver.created_by) === currentUserId,
+          )
+        : [],
+    [currentUserId, drivers],
+  );
+  const hasActiveFilters = Boolean(search.trim()) || availabilityFilter !== "All";
   const filteredDrivers = useMemo(() => {
     const query = search.trim().toLowerCase();
-    return drivers.filter((driver) => {
+    return myDrivers.filter((driver) => {
       if (availabilityFilter !== "All" && driver.availability !== availabilityFilter) {
         return false;
       }
@@ -100,7 +115,11 @@ function DriversAdmin() {
         .filter(Boolean)
         .some((v) => String(v).toLowerCase().includes(query));
     });
-  }, [availabilityFilter, drivers, search]);
+  }, [availabilityFilter, myDrivers, search]);
+  const emptyTitle = hasActiveFilters ? "No matching drivers" : "No drivers created by your account yet";
+  const emptyMessage = hasActiveFilters
+    ? "Try clearing your search or availability filter."
+    : "Only drivers with your user ID recorded as creator are included. Older drivers without a recorded creator are not shown.";
 
   return (
     <div className="space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -111,10 +130,10 @@ function DriversAdmin() {
             Employees &amp; Chauffeurs
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight">
-            Drivers &amp; Employees
+            My Drivers &amp; Employees
           </h1>
           <p className="mt-1 text-sm text-emerald-100/85">
-            Manage verified drivers, vehicle assignments, KYC status, and availability.
+            Manage drivers created by your account, their assignments, and availability.
           </p>
         </div>
 
@@ -145,7 +164,7 @@ function DriversAdmin() {
           </div>
           <div>
             <p className="text-xs font-semibold text-slate-500">Total Drivers</p>
-            <p className="text-2xl font-black text-slate-800">{drivers.length}</p>
+            <p className="text-2xl font-black text-slate-800">{myDrivers.length}</p>
           </div>
         </div>
         <div className="flex items-center gap-4 rounded-2xl border border-[#E2E8E5] bg-white p-5 shadow-xs">
@@ -155,7 +174,7 @@ function DriversAdmin() {
           <div>
             <p className="text-xs font-semibold text-slate-500">Available Now</p>
             <p className="text-2xl font-black text-slate-800">
-              {drivers.filter((d) => d.availability === "Available").length}
+              {myDrivers.filter((d) => d.availability === "Available").length}
             </p>
           </div>
         </div>
@@ -166,7 +185,7 @@ function DriversAdmin() {
           <div>
             <p className="text-xs font-semibold text-slate-500">On Trip / Busy</p>
             <p className="text-2xl font-black text-slate-800">
-              {drivers.filter((d) => d.availability === "On Trip" || d.availability === "Busy").length}
+              {myDrivers.filter((d) => d.availability === "On Trip" || d.availability === "Busy").length}
             </p>
           </div>
         </div>
@@ -177,7 +196,7 @@ function DriversAdmin() {
           <div>
             <p className="text-xs font-semibold text-slate-500">Verified Drivers</p>
             <p className="text-2xl font-black text-slate-800">
-              {drivers.filter((d) => d.verificationStatus === "Verified" || d.licenseVerified).length}
+              {myDrivers.filter((d) => d.verificationStatus === "Verified" || d.licenseVerified).length}
             </p>
           </div>
         </div>
@@ -256,9 +275,9 @@ function DriversAdmin() {
             ))
           ) : filteredDrivers.length === 0 ? (
             <div className="col-span-full rounded-2xl border border-[#E2E8E5] bg-white px-6 py-12 text-center">
-              <p className="text-sm font-bold text-slate-600">No drivers added yet.</p>
+              <p className="text-sm font-bold text-slate-600">{emptyTitle}</p>
               <p className="mt-1 text-xs text-slate-400">
-                Click &ldquo;Add New Driver&rdquo; above to register a chauffeur.
+                {emptyMessage}
               </p>
             </div>
           ) : (
@@ -408,9 +427,9 @@ function DriversAdmin() {
               ) : filteredDrivers.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-6 py-12 text-center">
-                    <p className="text-sm font-bold text-slate-600">No drivers added yet.</p>
+                    <p className="text-sm font-bold text-slate-600">{emptyTitle}</p>
                     <p className="mt-1 text-xs text-slate-400">
-                      Click &ldquo;Add New Driver&rdquo; above to register a chauffeur.
+                      {emptyMessage}
                     </p>
                   </td>
                 </tr>

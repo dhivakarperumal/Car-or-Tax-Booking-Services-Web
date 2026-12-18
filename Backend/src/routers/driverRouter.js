@@ -78,6 +78,8 @@ function mapDriverRow(row, includeSensitive = false) {
     portrait: row.portrait || "",
     bio: row.bio || "",
     status: row.status || "Active",
+    created_by: includeSensitive ? (row.created_by || null) : undefined,
+    updated_by: includeSensitive ? (row.updated_by || null) : undefined,
     assignedVehicleName: profileData?.employment?.assignedVehicleName || "",
     driverCategory: profileData?.employment?.driverCategory || "",
     createdAt: row.created_at,
@@ -309,7 +311,17 @@ function createDriverRouter(pool) {
 
   router.get("/", requireAdminAuth, async (request, response, next) => {
     try {
-      const [rows] = await pool.execute("SELECT * FROM drivers ORDER BY id DESC");
+      const mineOnly = request.query.mine === "true";
+      if (mineOnly && request.auth?.user_id == null) {
+        return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+      }
+
+      const [rows] = mineOnly
+        ? await pool.execute(
+            "SELECT * FROM drivers WHERE created_by = ? ORDER BY id DESC",
+            [request.auth.user_id],
+          )
+        : await pool.execute("SELECT * FROM drivers ORDER BY id DESC");
       return response.json(rows.map((row) => mapDriverRow(row, true)));
     } catch (error) {
       return next(error);

@@ -49,7 +49,7 @@ const STATUS_DISPLAY = {
 const PAGE_TITLES = {
   New: {
     heading: "New Bookings",
-    subtitle: "Review incoming ride requests, verify trip schedules, and dispatch vehicles.",
+    subtitle: "Review bookings for vehicles created by your account, verify trip schedules, and dispatch.",
   },
   All: {
     heading: "All Bookings",
@@ -118,10 +118,17 @@ const canAssignDriver = (status) => status !== "Cancelled" && !isCompletedStatus
 
 const Orders = ({ statusFilter = "All" }) => {
   const { ordersCache, setOrdersCache, invalidateCache } = useAdmin();
+  const vehicleOwnerScope = ["New", "All", "Delivery", "Cancelled"].includes(statusFilter);
   const [activeStatus, setActiveStatus] = useState(statusFilter);
-  const [bookings, setBookings] = useState(() => ordersCache[statusFilter] || []);
-  const [allBookings, setAllBookings] = useState(() => ordersCache.All || []);
-  const [loading, setLoading] = useState(!ordersCache[statusFilter]);
+  const [bookings, setBookings] = useState(() =>
+    vehicleOwnerScope ? [] : ordersCache[statusFilter] || [],
+  );
+  const [allBookings, setAllBookings] = useState(() =>
+    vehicleOwnerScope ? [] : ordersCache.All || [],
+  );
+  const [loading, setLoading] = useState(
+    vehicleOwnerScope || !ordersCache[statusFilter],
+  );
   const [searchTerm, setSearchTerm] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("All");
   const [viewMode, setViewMode] = useState("table");
@@ -148,18 +155,19 @@ const Orders = ({ statusFilter = "All" }) => {
 
   const loadBookings = useCallback(
     async (statusToLoad, forceRefresh = false) => {
-      if (!forceRefresh && ordersCache[statusToLoad]) {
+      if (!forceRefresh && !vehicleOwnerScope && ordersCache[statusToLoad]) {
         setBookings(ordersCache[statusToLoad]);
       } else {
         setLoading(true);
       }
 
       try {
+        const scopeParams = vehicleOwnerScope ? { vehicleMine: true } : {};
         const [filteredRes, allRes] = await Promise.all([
-          api.get(`/orders`, { params: { status: statusToLoad } }),
+          api.get(`/orders`, { params: { status: statusToLoad, ...scopeParams } }),
           statusToLoad === "All"
             ? Promise.resolve(null)
-            : api.get(`/orders`, { params: { status: "All" } }),
+            : api.get(`/orders`, { params: { status: "All", ...scopeParams } }),
         ]);
 
         const list = Array.isArray(filteredRes.data) ? filteredRes.data : [];
@@ -169,11 +177,13 @@ const Orders = ({ statusFilter = "All" }) => {
 
         setBookings(list);
         setAllBookings(fullList);
-        setOrdersCache((prev) => ({
-          ...prev,
-          [statusToLoad]: list,
-          All: fullList,
-        }));
+        if (!vehicleOwnerScope) {
+          setOrdersCache((prev) => ({
+            ...prev,
+            [statusToLoad]: list,
+            All: fullList,
+          }));
+        }
       } catch (error) {
         console.error("Could not load admin bookings:", error);
         toast.error(error.response?.data?.message || "Failed to load bookings.");
@@ -181,7 +191,7 @@ const Orders = ({ statusFilter = "All" }) => {
         setLoading(false);
       }
     },
-    [ordersCache, setOrdersCache],
+    [ordersCache, setOrdersCache, vehicleOwnerScope],
   );
 
   const loadDrivers = useCallback(async () => {
@@ -234,11 +244,12 @@ const Orders = ({ statusFilter = "All" }) => {
   useEffect(() => {
     let active = true;
 
+    const scopeParams = vehicleOwnerScope ? { vehicleMine: true } : {};
     Promise.all([
-      api.get(`/orders`, { params: { status: activeStatus } }),
+      api.get(`/orders`, { params: { status: activeStatus, ...scopeParams } }),
       activeStatus === "All"
         ? Promise.resolve(null)
-        : api.get(`/orders`, { params: { status: "All" } }),
+        : api.get(`/orders`, { params: { status: "All", ...scopeParams } }),
     ])
       .then(([filteredRes, allRes]) => {
         if (!active) return;
@@ -248,11 +259,13 @@ const Orders = ({ statusFilter = "All" }) => {
           : (Array.isArray(allRes?.data) ? allRes.data : list);
         setBookings(list);
         setAllBookings(fullList);
-        setOrdersCache((prev) => ({
-          ...prev,
-          [activeStatus]: list,
-          All: fullList,
-        }));
+        if (!vehicleOwnerScope) {
+          setOrdersCache((prev) => ({
+            ...prev,
+            [activeStatus]: list,
+            All: fullList,
+          }));
+        }
       })
       .catch((error) => {
         console.error("Could not load admin bookings:", error);
@@ -267,7 +280,7 @@ const Orders = ({ statusFilter = "All" }) => {
     return () => {
       active = false;
     };
-  }, [activeStatus, setOrdersCache]);
+  }, [activeStatus, setOrdersCache, vehicleOwnerScope]);
 
   const performStatusUpdate = async (bookingId, updatePayload) => {
     setModalSubmitting(true);

@@ -457,13 +457,32 @@ function createBookingController(pool) {
   return {
     async listAdmin(request, response, next) {
       const filterGroup = normalizeAdminStatusFilter(request.query.status);
+      const mineOnly = request.query.mine === "true";
+      const vehicleMineOnly = request.query.vehicleMine === "true";
+      const needsUserScope = mineOnly || vehicleMineOnly;
+      const actorUserId = needsUserScope ? getAuditUserId(request) : null;
+      if (needsUserScope && !actorUserId) {
+        return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+      }
 
       try {
+        const ownerConditions = [];
+        const ownerParameters = [];
+        if (mineOnly) {
+          ownerConditions.push("b.created_by = ?");
+          ownerParameters.push(actorUserId);
+        }
+        if (vehicleMineOnly) {
+          ownerConditions.push("v.created_by = ?");
+          ownerParameters.push(actorUserId);
+        }
         const [rows] = await pool.execute(
-          `SELECT b.*, v.data AS vehicle_data
+          `SELECT b.*, v.data AS vehicle_data, v.created_by AS vehicle_created_by
            FROM bookings b
            LEFT JOIN vehicles v ON v.id = b.vehicle_id
+           ${ownerConditions.length ? `WHERE ${ownerConditions.join(" AND ")}` : ""}
            ORDER BY b.created_at DESC, b.id DESC`,
+          ownerParameters,
         );
 
         const mapped = rows.map(mapBookingRowToAdminOrder);

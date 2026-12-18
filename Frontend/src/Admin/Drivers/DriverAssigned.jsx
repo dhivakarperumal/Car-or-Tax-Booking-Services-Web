@@ -66,7 +66,7 @@ function DriverAssigned() {
     setLoading(true);
     try {
       const [driversRes, ordersRes] = await Promise.all([
-        api.get("/drivers"),
+        api.get("/drivers", { params: { mine: true } }),
         api.get("/orders", { params: { status: "All" } }),
       ]);
       setDrivers(Array.isArray(driversRes.data) ? driversRes.data : []);
@@ -82,7 +82,7 @@ function DriverAssigned() {
   useEffect(() => {
     let active = true;
     Promise.all([
-      api.get("/drivers"),
+      api.get("/drivers", { params: { mine: true } }),
       api.get("/orders", { params: { status: "All" } }),
     ])
       .then(([driversRes, ordersRes]) => {
@@ -239,9 +239,9 @@ function DriverAssigned() {
   const summaryCards = [
     {
       key: "All",
-      label: "All Drivers",
+      label: "My Drivers",
       count: counts.all,
-      note: "Total employees",
+      note: "Created by your account",
       icon: Users,
       accent: "from-[#002F28] to-[#004D40]",
     },
@@ -288,11 +288,11 @@ function DriverAssigned() {
       <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#E2E8E5] bg-gradient-to-r from-[#002F28] via-[#004D40] to-[#0F766E] p-6 text-white shadow-sm sm:flex-row sm:items-center">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
-            Drivers &amp; Employees
+            My Drivers &amp; Employees
           </p>
           <h1 className="mt-1 text-2xl font-extrabold tracking-tight">Driver Assigned Status</h1>
           <p className="mt-1 text-sm text-emerald-100/85">
-            Track assigned drivers on active rides alongside available unassigned chauffeurs.
+            Track assignments for drivers created by your account.
           </p>
         </div>
 
@@ -441,7 +441,7 @@ function DriverAssigned() {
                 {filteredRows.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-6 py-16 text-center text-sm text-slate-400">
-                      No drivers match this assignment filter.
+                      No drivers created by your account match this assignment filter.
                     </td>
                   </tr>
                 ) : (
@@ -595,7 +595,7 @@ function DriverAssigned() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filteredRows.length === 0 ? (
             <div className="col-span-full rounded-2xl border border-[#E2E8E5] bg-white px-6 py-16 text-center text-sm text-slate-400">
-              No drivers match this assignment filter.
+              No drivers created by your account match this assignment filter.
             </div>
           ) : (
             filteredRows.map((row) => {

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import api from "../../api";
 import { useAdmin } from "../../PrivateRouter/AdminContext";
+import { useAuth } from "../../PrivateRouter/AuthContext";
 
 const PAYMENT_STATUS_OPTIONS = ["Paid", "Pending", "Overdue", "Refunded"];
 const PAYMENT_METHOD_OPTIONS = [
@@ -89,8 +90,12 @@ const getTripBadgeClass = (status) => {
 
 const Billing = () => {
   const { ordersCache, setOrdersCache, invalidateCache } = useAdmin();
-  const [bookings, setBookings] = useState(() => ordersCache.All || []);
-  const [loading, setLoading] = useState(!ordersCache.All);
+  const { user } = useAuth();
+  const currentUserId = user?.user_id == null ? "" : String(user.user_id);
+  const billingCacheKey = currentUserId ? `BillingVehicleMine:${currentUserId}` : null;
+  const cachedBookings = billingCacheKey ? ordersCache[billingCacheKey] : null;
+  const [bookings, setBookings] = useState(() => cachedBookings || []);
+  const [loading, setLoading] = useState(!cachedBookings);
   const [searchTerm, setSearchTerm] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [methodFilter, setMethodFilter] = useState("All");
@@ -121,18 +126,20 @@ const Billing = () => {
 
   const fetchPayments = useCallback(
     async (forceRefresh = false) => {
-      if (!forceRefresh && ordersCache.All) {
-        setBookings(ordersCache.All);
+      if (!forceRefresh && cachedBookings) {
+        setBookings(cachedBookings);
         setLoading(false);
       } else {
         setLoading(true);
       }
 
       try {
-        const { data } = await api.get("/orders", { params: { status: "All" } });
+        const { data } = await api.get("/orders", { params: { status: "All", vehicleMine: true } });
         const list = Array.isArray(data) ? data : [];
         setBookings(list);
-        setOrdersCache((prev) => ({ ...prev, All: list }));
+        if (billingCacheKey) {
+          setOrdersCache((prev) => ({ ...prev, [billingCacheKey]: list }));
+        }
       } catch (error) {
         console.error("Failed to fetch booking payments:", error);
         toast.error(error.response?.data?.message || "Failed to load booking payments.");
@@ -140,19 +147,21 @@ const Billing = () => {
         setLoading(false);
       }
     },
-    [ordersCache.All, setOrdersCache],
+    [billingCacheKey, cachedBookings, setOrdersCache],
   );
 
   useEffect(() => {
     let active = true;
 
     api
-      .get("/orders", { params: { status: "All" } })
+      .get("/orders", { params: { status: "All", vehicleMine: true } })
       .then(({ data }) => {
         if (!active) return;
         const list = Array.isArray(data) ? data : [];
         setBookings(list);
-        setOrdersCache((prev) => ({ ...prev, All: list }));
+        if (billingCacheKey) {
+          setOrdersCache((prev) => ({ ...prev, [billingCacheKey]: list }));
+        }
       })
       .catch((error) => {
         console.error("Failed to fetch booking payments:", error);
@@ -167,18 +176,25 @@ const Billing = () => {
     return () => {
       active = false;
     };
-  }, [setOrdersCache]);
+  }, [billingCacheKey, setOrdersCache]);
 
   const paymentRecords = useMemo(
     () =>
-      bookings.map((booking) => ({
-        ...booking,
-        bookingCode: formatBookingId(booking),
-        amount: Number(booking.total_amount || booking.pricing?.total || 0),
-        normalizedPaymentStatus: normalizePaymentStatus(booking.payment_status),
-        normalizedPaymentMethod: normalizePaymentMethod(booking.payment_method),
-      })),
-    [bookings],
+      bookings
+        .filter(
+          (booking) =>
+            currentUserId &&
+            booking.vehicle_created_by != null &&
+            String(booking.vehicle_created_by) === currentUserId,
+        )
+        .map((booking) => ({
+          ...booking,
+          bookingCode: formatBookingId(booking),
+          amount: Number(booking.total_amount || booking.pricing?.total || 0),
+          normalizedPaymentStatus: normalizePaymentStatus(booking.payment_status),
+          normalizedPaymentMethod: normalizePaymentMethod(booking.payment_method),
+        })),
+    [bookings, currentUserId],
   );
 
   const summaryStats = useMemo(() => {
@@ -369,9 +385,9 @@ const Billing = () => {
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
             Booking Finance
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">Booking Payments</h1>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">My Booking Payments</h1>
           <p className="mt-1 text-sm text-emerald-100/85">
-            Track rental invoices, settle pickup collections, and reconcile payment statuses.
+            Review payments for customers who booked vehicles created by your account.
           </p>
         </div>
 
