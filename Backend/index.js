@@ -16,6 +16,7 @@ if (typeof process.loadEnvFile === "function") {
 const cors = require("cors");
 const express = require("express");
 const { createPool, initializeDatabase } = require("./src/modules/db");
+const { runWithRequestContext } = require("./src/modules/auditContext");
 const { createAuthService } = require("./src/modules/authService");
 const { createAuthController } = require("./src/controllers/authController");
 const createAuthRouter = require("./src/routers/authRouter");
@@ -60,6 +61,7 @@ const authController = createAuthController(authService);
 
 app.use(cors());
 app.use(express.json({ limit: "1mb" }));
+app.use((request, response, next) => runWithRequestContext(request, next));
 app.use("/uploads/bookings", (request, response) => response.sendStatus(404));
 app.use("/uploads", express.static(uploadsDirectory, { dotfiles: "deny", index: false }));
 app.get("/", (request, response) => {

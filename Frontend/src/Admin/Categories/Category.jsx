@@ -48,6 +48,7 @@ const Category = () => {
     status: "Active",
     images: [],
   });
+  const currentUserId = user?.user_id == null ? "" : String(user.user_id);
 
   const refreshCategories = useCallback(async () => {
     setRefreshing(true);
@@ -104,9 +105,20 @@ const Category = () => {
   }, [isModalOpen, saving]);
 
   const query = searchQuery.trim().toLowerCase();
+  const myCategories = useMemo(
+    () =>
+      currentUserId
+        ? categories.filter(
+            (category) =>
+              category.created_by != null &&
+              String(category.created_by) === currentUserId,
+          )
+        : [],
+    [categories, currentUserId],
+  );
   const filteredCategories = useMemo(
     () =>
-      categories.filter((cat) => {
+      myCategories.filter((cat) => {
         const matchesSearch =
           !query ||
           String(cat.name || "").toLowerCase().includes(query) ||
@@ -116,7 +128,7 @@ const Category = () => {
         const matchesStatus = statusFilter === "All" || catStatus === statusFilter;
         return matchesSearch && matchesStatus;
       }),
-    [categories, query, statusFilter],
+    [myCategories, query, statusFilter],
   );
 
   const totalPages = Math.max(1, Math.ceil(filteredCategories.length / itemsPerPage));
@@ -125,20 +137,20 @@ const Category = () => {
   const currentCategories = filteredCategories.slice(startIndex, startIndex + itemsPerPage);
 
   const activeCount = useMemo(
-    () => categories.filter((c) => (c.status || "Active") === "Active").length,
-    [categories],
+    () => myCategories.filter((c) => (c.status || "Active") === "Active").length,
+    [myCategories],
   );
   const inactiveCount = useMemo(
-    () => categories.filter((c) => c.status === "Inactive").length,
-    [categories],
+    () => myCategories.filter((c) => c.status === "Inactive").length,
+    [myCategories],
   );
 
   const summaryCards = [
     {
       key: "All",
-      label: "Total Vehicle Types",
-      count: categories.length,
-      note: "All fleet categories",
+      label: "My Vehicle Types",
+      count: myCategories.length,
+      note: "Created by your account",
       icon: Layers,
       accent: "from-[#002F28] to-[#004D40]",
     },
@@ -353,9 +365,9 @@ const Category = () => {
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
             Fleet Classification
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">Vehicle Types</h1>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">My Vehicle Types</h1>
           <p className="mt-1 text-sm text-emerald-100/85">
-            Organize your fleet into categories like Sedan, SUV, MUV, Luxury, and Electric.
+            Manage the vehicle categories created by your account.
           </p>
         </div>
 
@@ -518,12 +530,14 @@ const Category = () => {
             <Layers size={24} />
           </span>
           <h3 className="mt-4 text-base font-bold text-slate-800">
-            {hasActiveFilters ? "No matching vehicle types" : "No vehicle types yet"}
+            {hasActiveFilters
+              ? "No matching vehicle types"
+              : "No vehicle types created by your account yet"}
           </h3>
           <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500">
             {hasActiveFilters
               ? "Try a different search term or reset your status filter."
-              : "Create your first vehicle type to organize your fleet."}
+              : "Only types with your user ID recorded as the creator appear here. Older types without a recorded creator are not included."}
           </p>
           {hasActiveFilters ? (
             <button

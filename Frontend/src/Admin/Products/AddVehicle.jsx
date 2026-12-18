@@ -30,6 +30,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { z } from "zod";
 import { toast } from "react-hot-toast";
 import api from "../../api";
+import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
 
 const featureOptions = [
@@ -255,10 +256,12 @@ const money = (value) => new Intl.NumberFormat("en-IN", {
 export default function AddVehicle() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const actionRef = useRef("publish");
   const imageUploadRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
+  const [storedCreatedBy, setStoredCreatedBy] = useState(null);
   const [dragging, setDragging] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploadingImages, setIsUploadingImages] = useState(false);
@@ -354,13 +357,16 @@ export default function AddVehicle() {
     let active = true;
     api.get(`/vehicles/${id}`)
       .then(({ data }) => {
-        if (active) reset({
-          ...emptyVehicle,
-          ...data,
-          features: data.features || [],
-          images: (data.images || []).map((image) => ({ ...image, url: resolveMediaUrl(image.url) })),
-          documents: data.documents || [],
-        });
+        if (active) {
+          setStoredCreatedBy(data.created_by ?? null);
+          reset({
+            ...emptyVehicle,
+            ...data,
+            features: data.features || [],
+            images: (data.images || []).map((image) => ({ ...image, url: resolveMediaUrl(image.url) })),
+            documents: data.documents || [],
+          });
+        }
       })
       .catch((error) => {
         toast.error(error.response?.data?.message || "Could not load vehicle details.");
@@ -500,6 +506,7 @@ export default function AddVehicle() {
   };
   const submitVehicle = (data) => persistVehicle(data, actionRef.current);
   const saveDraft = () => persistVehicle(getValues(), "draft");
+  const creatorUserId = id ? storedCreatedBy : user?.user_id;
   const resetForm = () => {
     if (window.confirm("Reset all vehicle details entered on this form?")) {
       reset(emptyVehicle);
@@ -759,6 +766,13 @@ export default function AddVehicle() {
                 <span className="mt-0.5 text-[#159323]"><BadgeCheck size={17} /></span>
                 <div><p className="text-xs font-bold text-[#174D21]">Ready for your fleet</p><p className="mt-1 text-[11px] leading-relaxed text-[#5D7962]">Your registration number is checked for duplicates when you save.</p></div>
               </div>
+            </div>
+
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_8px_24px_rgba(16,24,40,.035)]">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Created By</p>
+              <p className="mt-1 break-all text-sm font-semibold text-slate-700">
+                {creatorUserId == null || creatorUserId === "" ? "Not available" : String(creatorUserId)}
+              </p>
             </div>
           </aside>
         </div>

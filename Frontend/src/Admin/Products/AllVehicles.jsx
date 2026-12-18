@@ -20,6 +20,7 @@ import {
   XCircle,
 } from "lucide-react";
 import api from "../../api";
+import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
 import { sampleVehicles } from "./sampleVehicles";
 
@@ -46,6 +47,8 @@ const isVehicleActive = (vehicle) =>
 
 export default function AllVehicles() {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const currentUserId = user?.user_id == null ? "" : String(user.user_id);
   const [vehicles, setVehicles] = useState(null);
   const [search, setSearch] = useState("");
   const [activityFilter, setActivityFilter] = useState("All");
@@ -58,8 +61,19 @@ export default function AllVehicles() {
   const [refreshing, setRefreshing] = useState(false);
   const [importingSamples, setImportingSamples] = useState(false);
 
-  const inventory = useMemo(() => vehicles || [], [vehicles]);
-  const existingRegistrations = new Set(inventory.map((vehicle) => vehicle.registration_number));
+  const allVehicles = useMemo(() => vehicles || [], [vehicles]);
+  const inventory = useMemo(
+    () =>
+      currentUserId
+        ? allVehicles.filter(
+            (vehicle) =>
+              vehicle.created_by != null &&
+              String(vehicle.created_by) === currentUserId,
+          )
+        : [],
+    [allVehicles, currentUserId],
+  );
+  const existingRegistrations = new Set(allVehicles.map((vehicle) => vehicle.registration_number));
   const missingSampleVehicles = sampleVehicles.filter((vehicle) => !existingRegistrations.has(vehicle.registration_number));
 
   const refreshVehicles = useCallback(async () => {
@@ -122,9 +136,9 @@ export default function AllVehicles() {
   const summaryCards = [
     {
       key: "All",
-      label: "Total Vehicles",
+      label: "My Vehicles",
       count: summaryCounts.total,
-      note: "All fleet inventory",
+      note: "Created by your account",
       icon: CarFront,
       accent: "from-[#002F28] to-[#004D40]",
     },
@@ -237,9 +251,9 @@ export default function AllVehicles() {
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#F5C45E]">
             Fleet Management
           </p>
-          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">All Vehicles</h1>
+          <h1 className="mt-1 text-2xl font-extrabold tracking-tight">My Vehicles</h1>
           <p className="mt-1 text-sm text-emerald-100/85">
-            Manage vehicle inventory, availability status, locations, and daily rental rates.
+            Manage vehicles created by your account.
           </p>
         </div>
 
@@ -713,8 +727,14 @@ export default function AllVehicles() {
       ) : (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-5 py-16 text-center">
           <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#F0FBF2] text-[#159323]"><CarFront size={25} /></span>
-          <h2 className="mt-4 text-base font-bold text-slate-800">{hasActiveFilters ? "No matching vehicles" : "Your fleet is ready to grow"}</h2>
-          <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">{hasActiveFilters ? "Try another search term or reset your filters." : "Add your first vehicle to start building your rental inventory."}</p>
+          <h2 className="mt-4 text-base font-bold text-slate-800">
+            {hasActiveFilters ? "No matching vehicles" : "No vehicles created by your account yet"}
+          </h2>
+          <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed text-slate-500">
+            {hasActiveFilters
+              ? "Try another search term or reset your filters."
+              : "Only vehicles with your user ID recorded as creator are included. Older vehicles without a recorded creator are not shown."}
+          </p>
           {hasActiveFilters ? (
             <button type="button" onClick={resetFilters} className="mt-5 inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-100">
               <RotateCcw size={14} /> Reset filters

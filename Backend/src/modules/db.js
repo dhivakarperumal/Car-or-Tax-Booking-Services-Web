@@ -2,6 +2,7 @@ const mysql = require("mysql2/promise");
 const { randomUUID } = require("node:crypto");
 const bcrypt = require("bcryptjs");
 const { getDatabaseConfig } = require("../config/db");
+const { getAuditUserId } = require("./auditContext");
 const { initializeExpenseTables } = require("./expenseDb");
 const { initializeFundTables } = require("./fundDb");
 const { initializeSettingsFeatureTables } = require("./settingsDb");
@@ -13,8 +14,156 @@ const {
 } = require("./codeSettings");
 const { generateSuperAdminRecordCode, SUPERADMIN_SEQUENCE_TYPES } = require("./recordCodes");
 
+const lastAuditUserByConnection = new WeakMap();
+
+function withAuditContext(connection) {
+  const rawQuery = connection.query.bind(connection);
+  const rawExecute = connection.execute.bind(connection);
+  const applyAuditUserId = async () => {
+    const userId = getAuditUserId();
+    if (lastAuditUserByConnection.has(connection) && lastAuditUserByConnection.get(connection) === userId) {
+      return;
+    }
+    await rawQuery("SET @app_audit_user_id = ?", [userId]);
+    lastAuditUserByConnection.set(connection, userId);
+  };
+
+  return new Proxy(connection, {
+    get(target, property) {
+      if (property === "query") {
+        return async (...args) => {
+          await applyAuditUserId();
+          return rawQuery(...args);
+        };
+      }
+      if (property === "execute") {
+        return async (...args) => {
+          await applyAuditUserId();
+          return rawExecute(...args);
+        };
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}
+
 function createPool() {
-  return mysql.createPool(getDatabaseConfig());
+  const pool = mysql.createPool(getDatabaseConfig());
+  const rawGetConnection = pool.getConnection.bind(pool);
+  const acquireConnection = async () => withAuditContext(await rawGetConnection());
+
+  pool.getConnection = acquireConnection;
+  pool.query = async (...args) => {
+    const connection = await acquireConnection();
+    try {
+      return await connection.query(...args);
+    } finally {
+      connection.release();
+    }
+  };
+  pool.execute = async (...args) => {
+    const connection = await acquireConnection();
+    try {
+      return await connection.execute(...args);
+    } finally {
+      connection.release();
+    }
+  };
+  return pool;
+}
+
+async function initializeAuditColumns(pool) {
+  const connection = await pool.getConnection();
+  const lockName = "drivenow_audit_schema_migration";
+  let lockAcquired = false;
+
+  try {
+    const [lockRows] = await connection.query("SELECT GET_LOCK(?, 60) AS acquired", [lockName]);
+    if (Number(lockRows[0]?.acquired) !== 1) {
+      throw new Error("Could not acquire the audit schema migration lock.");
+    }
+    lockAcquired = true;
+
+    const [tables] = await connection.execute(
+      `SELECT TABLE_NAME
+       FROM INFORMATION_SCHEMA.TABLES
+       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_TYPE = 'BASE TABLE'`,
+    );
+    for (const { TABLE_NAME: tableName } of tables) {
+      const tableIdentifier = connection.escapeId(tableName);
+      const [columns] = await connection.execute(
+        `SELECT COLUMN_NAME
+         FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?`,
+        [tableName],
+      );
+      const existingColumns = new Set(columns.map((column) => column.COLUMN_NAME));
+      const migrations = [
+        ["created_at", "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
+        ["updated_at", "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP"],
+        ["created_by", "VARCHAR(255) NULL"],
+        ["updated_by", "VARCHAR(255) NULL"],
+      ];
+      for (const [column, definition] of migrations) {
+        if (!existingColumns.has(column)) {
+          await connection.query(
+            `ALTER TABLE ${tableIdentifier} ADD COLUMN ${connection.escapeId(column)} ${definition}`,
+          );
+        }
+      }
+
+      const insertTriggerName = `audit_${tableName}_before_insert`;
+      const updateTriggerName = `audit_${tableName}_before_update`;
+      const [triggers] = await connection.execute(
+        `SELECT TRIGGER_NAME
+         FROM INFORMATION_SCHEMA.TRIGGERS
+         WHERE TRIGGER_SCHEMA = DATABASE() AND TRIGGER_NAME IN (?, ?)`,
+        [insertTriggerName, updateTriggerName],
+      );
+      const existingTriggers = new Set(triggers.map((trigger) => trigger.TRIGGER_NAME));
+
+      if (!existingTriggers.has(insertTriggerName)) {
+        await connection.query(`
+          CREATE TRIGGER ${connection.escapeId(insertTriggerName)}
+          BEFORE INSERT ON ${tableIdentifier}
+          FOR EACH ROW
+          BEGIN
+            IF NEW.created_at IS NULL THEN
+              SET NEW.created_at = CURRENT_TIMESTAMP;
+            END IF;
+            IF NEW.updated_at IS NULL THEN
+              SET NEW.updated_at = CURRENT_TIMESTAMP;
+            END IF;
+            IF @app_audit_user_id IS NOT NULL AND @app_audit_user_id <> '' THEN
+              SET NEW.created_by = @app_audit_user_id;
+              SET NEW.updated_by = @app_audit_user_id;
+            END IF;
+          END
+        `);
+      }
+
+      if (!existingTriggers.has(updateTriggerName)) {
+        await connection.query(`
+          CREATE TRIGGER ${connection.escapeId(updateTriggerName)}
+          BEFORE UPDATE ON ${tableIdentifier}
+          FOR EACH ROW
+          BEGIN
+            SET NEW.updated_at = CURRENT_TIMESTAMP;
+            IF @app_audit_user_id IS NOT NULL AND @app_audit_user_id <> '' THEN
+              SET NEW.updated_by = @app_audit_user_id;
+            END IF;
+          END
+        `);
+      }
+    }
+  } finally {
+    try {
+      if (lockAcquired) await connection.query("SELECT RELEASE_LOCK(?)", [lockName]);
+    } finally {
+      connection.release();
+    }
+  }
 }
 
 async function initializeVehiclesTable(pool) {
@@ -717,6 +866,7 @@ async function initializeDatabase(pool) {
   await initializeSubscriptionPlansTable(pool);
   await initializeGoldShopTables(pool);
   await initializeSuperAdminRecordCodes(pool);
+  await initializeAuditColumns(pool);
 }
 
 async function initializeSubscriptionPlansTable(pool) {
