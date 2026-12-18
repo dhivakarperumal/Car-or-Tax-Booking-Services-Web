@@ -21,6 +21,7 @@ const SUPERADMIN_SEQUENCE_TYPES = Object.freeze({
   subscriptionPlan: "sa_subscription_plan",
   payment: "sa_payment",
 });
+const USER_SCOPED_CODE_TYPES = new Set(["category", "vehicle"]);
 const USER_CATEGORY_CODE_PREFIX = "CA-CB";
 const USER_CATEGORY_CODE_DIGITS = 3;
 const USER_CATEGORY_CODE_MAX = (10 ** USER_CATEGORY_CODE_DIGITS) - 1;
@@ -106,9 +107,12 @@ async function generateRecordCode(poolOrConnection, codeType) {
   }
 }
 
-function getUserCategoryCodeScope(userId) {
+function getUserScopedCodeScope(codeType, userId) {
+  if (!USER_SCOPED_CODE_TYPES.has(codeType)) {
+    throw new Error(`Unknown user-scoped record code type: ${codeType}`);
+  }
   const normalizedUserId = typeof userId === "string" ? userId.trim() : "";
-  if (!normalizedUserId) throw new Error("A user ID is required to generate a category code.");
+  if (!normalizedUserId) throw new Error("A user ID is required to generate this record code.");
 
   const userCode = crypto
     .createHash("sha256")
@@ -117,70 +121,88 @@ function getUserCategoryCodeScope(userId) {
     .slice(0, 12)
     .toUpperCase();
   return {
-    codeType: `category_${userCode}`,
+    sequenceType: `${codeType}_${userCode}`,
     userCode,
   };
 }
 
-function formatUserCategoryCode(userCode, sequence) {
-  if (sequence > USER_CATEGORY_CODE_MAX) {
-    throw new Error("Your category code sequence is full. Contact an administrator to increase its number length.");
-  }
-  return `${USER_CATEGORY_CODE_PREFIX}-${String(sequence).padStart(USER_CATEGORY_CODE_DIGITS, "0")}-${userCode}`;
+function getUserScopedCodeMaximum(settings, codeType) {
+  return codeType === "category"
+    ? USER_CATEGORY_CODE_MAX
+    : (10 ** settings.codes[codeType].digits) - 1;
 }
 
-async function categoryCodeExists(executor, codeValue) {
+function formatUserScopedCode(settings, codeType, sequence, userCode) {
+  let baseCode;
+  if (codeType === "category") {
+    if (sequence > USER_CATEGORY_CODE_MAX) {
+      throw new Error("Your category code sequence is full. Contact an administrator to increase its number length.");
+    }
+    baseCode = `${USER_CATEGORY_CODE_PREFIX}-${String(sequence).padStart(USER_CATEGORY_CODE_DIGITS, "0")}`;
+  } else {
+    baseCode = formatCode(settings, codeType, sequence);
+  }
+  return `${baseCode}-${userCode}`;
+}
+
+async function userScopedCodeExists(executor, codeType, codeValue) {
+  const sequenceTypePrefix = `${codeType}_`;
   const [generatedRows] = await executor.execute(
     `SELECT 1 AS code_exists FROM generated_codes
-     WHERE code_value = ? AND (code_type = 'category' OR LEFT(code_type, 9) = 'category_')
+     WHERE code_value = ? AND (code_type = ? OR LEFT(code_type, ?) = ?)
      LIMIT 1`,
-    [codeValue],
+    [codeValue, codeType, sequenceTypePrefix.length, sequenceTypePrefix],
   );
   if (generatedRows[0]) return true;
 
-  const [categoryRows] = await executor.execute(
-    "SELECT 1 AS code_exists FROM categories WHERE catId = ? LIMIT 1",
-    [codeValue],
-  );
-  return Boolean(categoryRows[0]);
+  const existingRows = codeType === "category"
+    ? await executor.execute(
+      "SELECT 1 AS code_exists FROM categories WHERE catId = ? LIMIT 1",
+      [codeValue],
+    )
+    : await executor.execute(
+      "SELECT 1 AS code_exists FROM vehicles WHERE JSON_UNQUOTE(JSON_EXTRACT(data, '$.vehicle_code')) = ? LIMIT 1",
+      [codeValue],
+    );
+  return Boolean(existingRows[0][0]);
 }
 
-async function previewUserCategoryCode(executor, userId) {
-  const { codeType, userCode } = getUserCategoryCodeScope(userId);
-  const [rows] = await executor.execute(
-    "SELECT last_value FROM code_sequences WHERE code_type = ?",
-    [codeType],
-  );
+async function previewUserScopedCode(executor, codeType, userId) {
+  const { sequenceType, userCode } = getUserScopedCodeScope(codeType, userId);
+  const settings = await getCodeSettings(executor);
+  const [rows] = await executor.execute("SELECT last_value FROM code_sequences WHERE code_type = ?", [sequenceType]);
   const firstSequence = Number(rows[0]?.last_value || 0) + 1;
+  const maximum = getUserScopedCodeMaximum(settings, codeType);
 
-  for (let sequence = firstSequence; sequence <= USER_CATEGORY_CODE_MAX; sequence += 1) {
-    const code = formatUserCategoryCode(userCode, sequence);
-    if (!await categoryCodeExists(executor, code)) return code;
+  for (let sequence = firstSequence; sequence <= maximum; sequence += 1) {
+    const code = formatUserScopedCode(settings, codeType, sequence, userCode);
+    if (!await userScopedCodeExists(executor, codeType, code)) return code;
   }
 
-  throw new Error("Your category code sequence is full. Contact an administrator to increase its number length.");
+  throw new Error(`Your ${codeType} code sequence is full. Increase its configured number length.`);
 }
 
-async function allocateUserCategoryCode(executor, userId) {
-  const { codeType, userCode } = getUserCategoryCodeScope(userId);
+async function allocateUserScopedCode(executor, codeType, userId) {
+  const { sequenceType, userCode } = getUserScopedCodeScope(codeType, userId);
+  const settings = await getCodeSettings(executor);
   await executor.execute(
     "INSERT IGNORE INTO code_sequences (code_type, last_value) VALUES (?, 0)",
-    [codeType],
+    [sequenceType],
   );
 
   for (let attempt = 0; attempt < 20; attempt += 1) {
     await executor.execute(
       "UPDATE code_sequences SET last_value = LAST_INSERT_ID(last_value + 1) WHERE code_type = ?",
-      [codeType],
+      [sequenceType],
     );
     const [[row]] = await executor.query("SELECT LAST_INSERT_ID() AS sequence");
-    const code = formatUserCategoryCode(userCode, Number(row.sequence));
-    if (await categoryCodeExists(executor, code)) continue;
+    const code = formatUserScopedCode(settings, codeType, Number(row.sequence), userCode);
+    if (await userScopedCodeExists(executor, codeType, code)) continue;
 
     try {
       await executor.execute(
         "INSERT INTO generated_codes (code_type, code_value) VALUES (?, ?)",
-        [codeType, code],
+        [sequenceType, code],
       );
       return code;
     } catch (error) {
@@ -188,20 +210,32 @@ async function allocateUserCategoryCode(executor, userId) {
     }
   }
 
-  throw new Error("Could not allocate a unique category code after 20 attempts.");
+  throw new Error(`Could not allocate a unique ${codeType} code after 20 attempts.`);
 }
 
-async function generateUserCategoryCode(poolOrConnection, userId) {
+async function generateUserScopedCode(poolOrConnection, codeType, userId) {
   if (typeof poolOrConnection.getConnection !== "function") {
-    return allocateUserCategoryCode(poolOrConnection, userId);
+    return allocateUserScopedCode(poolOrConnection, codeType, userId);
   }
 
   const connection = await poolOrConnection.getConnection();
   try {
-    return await allocateUserCategoryCode(connection, userId);
+    return await allocateUserScopedCode(connection, codeType, userId);
   } finally {
     connection.release();
   }
+}
+
+function previewUserCategoryCode(executor, userId) {
+  return previewUserScopedCode(executor, "category", userId);
+}
+
+function generateUserCategoryCode(poolOrConnection, userId) {
+  return generateUserScopedCode(poolOrConnection, "category", userId);
+}
+
+function generateUserVehicleCode(poolOrConnection, userId) {
+  return generateUserScopedCode(poolOrConnection, "vehicle", userId);
 }
 
 async function generateSuperAdminRecordCode(poolOrConnection, codeType) {
@@ -223,6 +257,7 @@ async function generateSuperAdminRecordCode(poolOrConnection, codeType) {
 module.exports = {
   generateRecordCode,
   generateUserCategoryCode,
+  generateUserVehicleCode,
   generateSuperAdminRecordCode,
   previewRecordCode,
   previewUserCategoryCode,

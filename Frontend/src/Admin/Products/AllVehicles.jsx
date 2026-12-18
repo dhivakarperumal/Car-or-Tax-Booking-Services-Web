@@ -22,6 +22,7 @@ import {
 import api from "../../api";
 import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
+import { displayUserScopedCode } from "../../utils/recordCodes";
 import { sampleVehicles } from "./sampleVehicles";
 
 const money = (value) => new Intl.NumberFormat("en-IN", {
@@ -456,6 +457,7 @@ export default function AllVehicles() {
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
               {currentVehicles.map((vehicle) => {
               const mainImage = (vehicle.images || []).find((image) => image.isMain) || vehicle.images?.[0];
+              const vehicleCode = displayUserScopedCode(vehicle.vehicle_code);
               return (
                 <article key={vehicle.id} className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_8px_24px_rgba(16,24,40,.035)] transition hover:-translate-y-0.5 hover:shadow-lg">
                   <div className="relative aspect-[16/9] bg-slate-100">
@@ -469,7 +471,7 @@ export default function AllVehicles() {
                       <p className="shrink-0 text-sm font-extrabold text-[#168522]">{money(vehicle.price_per_day)}<span className="text-[10px] font-medium text-slate-400"> / day</span></p>
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] font-medium text-slate-500">
-                      {vehicle.vehicle_code && <span className="font-bold text-[#0F766E]">{vehicle.vehicle_code}</span>}
+                      {vehicleCode && <span className="font-bold text-[#0F766E]">{vehicleCode}</span>}
                       {vehicle.registration_number && <span>{vehicle.registration_number}</span>}
                       {vehicle.category && <span className="rounded-full bg-slate-100 px-2 py-1">{vehicle.category}</span>}
                       {vehicle.vehicle_location && <span className="inline-flex items-center gap-1"><MapPin size={11} />{vehicle.vehicle_location}</span>}
@@ -594,7 +596,7 @@ export default function AllVehicles() {
                         </td>
                         <td className="whitespace-nowrap px-4 py-4 align-middle">
                           <p className="text-xs font-extrabold text-[#004D40]">
-                            {vehicle.vehicle_code || `VEH-${vehicle.id}`}
+                            {displayUserScopedCode(vehicle.vehicle_code) || `VEH-${vehicle.id}`}
                           </p>
                           <p className="mt-0.5 text-xs font-medium text-slate-500">
                             {vehicle.registration_number || "—"}

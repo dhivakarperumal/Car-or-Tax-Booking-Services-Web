@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import api from "../../api";
 import { resolveMediaUrl } from "../../utils/media";
+import { displayUserScopedCode } from "../../utils/recordCodes";
 
 const money = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -149,7 +150,7 @@ function VehicleDetails() {
 
   const displayName =
     vehicle.name || [vehicle.brand, vehicle.model, vehicle.variant].filter(Boolean).join(" ") || "Untitled Vehicle";
-  const vehicleCode = vehicle.vehicle_code || `VEH-${vehicle.id}`;
+  const vehicleCode = displayUserScopedCode(vehicle.vehicle_code) || `VEH-${vehicle.id}`;
 
   return (
     <div className="mx-auto max-w-[1480px] space-y-6 pb-10 animate-in fade-in slide-in-from-bottom-4 duration-500">

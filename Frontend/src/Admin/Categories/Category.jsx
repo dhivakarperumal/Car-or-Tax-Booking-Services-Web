@@ -22,10 +22,10 @@ import {
 import api from "../../api";
 import { useAuth } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
+import { displayUserScopedCode } from "../../utils/recordCodes";
 
 const displayCategoryId = (categoryId) => {
-  const match = /^CA-CB-(\d{3})-[A-F0-9]{12}$/i.exec(String(categoryId || ""));
-  return match ? `CA-CB-${match[1]}` : categoryId || "N/A";
+  return displayUserScopedCode(categoryId) || "N/A";
 };
 
 const Category = () => {

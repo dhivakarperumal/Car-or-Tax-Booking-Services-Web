@@ -1,4 +1,4 @@
-const { generateRecordCode } = require("../modules/recordCodes");
+const { generateUserVehicleCode } = require("../modules/recordCodes");
 
 const publishedRequiredFields = [
   ["name", "Vehicle name"],
@@ -242,7 +242,7 @@ function createVehicleController(pool) {
       if (!actorUserId) return missingAuditUserIdResponse(response);
 
       try {
-        vehicle.vehicle_code = await generateRecordCode(pool, "vehicle");
+        vehicle.vehicle_code = await generateUserVehicleCode(pool, actorUserId);
         const [result] = await pool.execute(
           "INSERT INTO vehicles (registration_number, data, created_by, updated_by) VALUES (?, ?, ?, ?)",
           [vehicle.registration_number || null, JSON.stringify(vehicle), actorUserId, actorUserId],
@@ -285,7 +285,7 @@ function createVehicleController(pool) {
         connection = await pool.getConnection();
         await connection.beginTransaction();
         for (const vehicle of normalizedVehicles) {
-          vehicle.vehicle_code = await generateRecordCode(connection, "vehicle");
+          vehicle.vehicle_code = await generateUserVehicleCode(connection, actorUserId);
           await connection.execute(
             "INSERT INTO vehicles (registration_number, data, created_by, updated_by) VALUES (?, ?, ?, ?)",
             [vehicle.registration_number || null, JSON.stringify(vehicle), actorUserId, actorUserId],
