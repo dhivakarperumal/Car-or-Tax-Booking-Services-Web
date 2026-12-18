@@ -122,6 +122,13 @@ function createReportsRouter(pool) {
     const range = ["30d", "6m", "12m", "all"].includes(request.query.range)
       ? request.query.range
       : "12m";
+    const ownerUserId = request.auth?.role === "admin"
+      ? (typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "")
+      : "";
+    if (request.auth?.role === "admin" && !ownerUserId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
+    const ownerParams = ownerUserId ? [ownerUserId] : [];
 
     try {
       const now = new Date();
@@ -132,22 +139,45 @@ function createReportsRouter(pool) {
                v.data AS vehicle_data
         FROM bookings b
         LEFT JOIN vehicles v ON v.id = b.vehicle_id
+        ${ownerUserId ? "WHERE COALESCE(v.created_by, v.user_id) = ?" : ""}
         ORDER BY b.created_at DESC, b.id DESC
-      `);
+      `, ownerParams);
 
       const [expenseRows] = await pool.execute(`
         SELECT id, total_amount, expense_date, approval_status, payment_status, created_at
         FROM expenses
         WHERE approval_status != 'Rejected'
+        ${ownerUserId ? "AND created_by = ?" : ""}
         ORDER BY expense_date DESC, id DESC
-      `);
+      `, ownerParams);
 
-      const [vehicleRows] = await pool.execute("SELECT id, data FROM vehicles");
+      const [vehicleRows] = await pool.execute(
+        `SELECT id, data FROM vehicles
+         ${ownerUserId ? "WHERE COALESCE(created_by, user_id) = ?" : ""}
+         ORDER BY id DESC`,
+        ownerParams,
+      );
       const [customerRows] = await pool.execute(
-        "SELECT id, created_at FROM users WHERE role = 'customer'",
+        ownerUserId
+          ? `SELECT u.id, u.created_at
+             FROM users u
+             WHERE u.role = 'customer'
+               AND EXISTS (
+                 SELECT 1
+                 FROM bookings b
+                 JOIN vehicles v ON v.id = b.vehicle_id
+                 WHERE b.customer_user_id = u.user_id
+                   AND COALESCE(v.created_by, v.user_id) = ?
+               )
+             ORDER BY u.created_at DESC`
+          : "SELECT id, created_at FROM users WHERE role = 'customer'",
+        ownerParams,
       );
       const [[driverRow]] = await pool.execute(
-        "SELECT COUNT(*) AS count FROM drivers WHERE status = 'Active'",
+        `SELECT COUNT(*) AS count FROM drivers
+         WHERE status = 'Active'
+         ${ownerUserId ? "AND created_by = ?" : ""}`,
+        ownerParams,
       );
 
       const inRange = (value) => {

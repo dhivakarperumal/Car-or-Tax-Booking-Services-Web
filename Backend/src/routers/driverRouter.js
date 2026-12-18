@@ -360,8 +360,8 @@ function createDriverRouter(pool) {
         `INSERT INTO drivers (
           driver_code, name, designation, experience_years, rating, reviews_count,
           completed_trips, languages, vehicle_expertise, license_number, license_verified,
-          availability, verification_status, city, phone, portrait, bio, profile_data, status
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          availability, verification_status, city, phone, portrait, bio, profile_data, status, created_by
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           driverCode,
           fields.name,
@@ -382,6 +382,7 @@ function createDriverRouter(pool) {
           fields.bio || null,
           JSON.stringify(fields.profileData),
           fields.status,
+          request.auth?.user_id || null,
         ],
       );
 

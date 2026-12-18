@@ -1234,6 +1234,7 @@ async function initializeDriversTable(pool) {
       bio TEXT NULL,
       profile_data JSON NULL,
       status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
+      created_by VARCHAR(255) NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
@@ -1253,6 +1254,9 @@ async function initializeDriversTable(pool) {
   }
   if (!existingColumns.has("profile_data")) {
     await pool.query("ALTER TABLE drivers ADD COLUMN profile_data JSON NULL AFTER bio");
+  }
+  if (!existingColumns.has("created_by")) {
+    await pool.query("ALTER TABLE drivers ADD COLUMN created_by VARCHAR(255) NULL AFTER status");
   }
   const availabilityType = String(existingColumns.get("availability") || "").toLowerCase();
   if (!availabilityType.includes("busy") || !availabilityType.includes("on leave")) {

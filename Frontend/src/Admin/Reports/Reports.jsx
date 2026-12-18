@@ -28,7 +28,6 @@ import {
 } from "chart.js";
 import { Bar, Doughnut } from "react-chartjs-2";
 import api from "../../api";
-import { useAdmin } from "../../PrivateRouter/AdminContext";
 import { resolveMediaUrl } from "../../utils/media";
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, ArcElement, Tooltip, Legend);
@@ -56,11 +55,10 @@ const formatMoney = (amount) =>
   }).format(Number(amount) || 0);
 
 const Reports = () => {
-  const { reportsCache, setReportsCache } = useAdmin();
   const [range, setRange] = useState("12m");
   const [refreshTick, setRefreshTick] = useState(0);
-  const [reportsData, setReportsData] = useState(() => reportsCache?.[range] || null);
-  const [loading, setLoading] = useState(() => !reportsCache?.[range]);
+  const [reportsData, setReportsData] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -70,7 +68,6 @@ const Reports = () => {
       .then(({ data }) => {
         if (!active) return;
         setReportsData(data);
-        setReportsCache((prev) => ({ ...(prev || {}), [range]: data }));
       })
       .catch((error) => {
         console.error("Failed to load reports:", error);
@@ -85,7 +82,7 @@ const Reports = () => {
     return () => {
       active = false;
     };
-  }, [range, refreshTick, setReportsCache]);
+  }, [range, refreshTick]);
 
   const summary = useMemo(() => reportsData?.summary || {}, [reportsData]);
   const topVehicles = useMemo(

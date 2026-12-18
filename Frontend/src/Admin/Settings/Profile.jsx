@@ -17,13 +17,25 @@ import {
   ShieldCheck,
   UserRound,
   X,
+  Building2,
+  Bell,
+  Activity,
+  LogOut,
+  CreditCard,
 } from "lucide-react";
 import api from "../../api";
 import { AuthContext } from "../../PrivateRouter/AuthContext";
 import { resolveMediaUrl } from "../../utils/media";
 
 function Profile() {
-  const { user, login } = useContext(AuthContext);
+  const { user, login, logout } = useContext(AuthContext);
+  const [activeTab, setActiveTab] = useState("personal");
+  const [subscriptionStatus, setSubscriptionStatus] = useState(null);
+  const [notificationPreferences, setNotificationPreferences] = useState({
+    email: true,
+    orders: true,
+  });
+  const [savingPreferences, setSavingPreferences] = useState(false);
 
   const [profile, setProfile] = useState({
     username: user?.username || "",
@@ -33,18 +45,20 @@ function Profile() {
     status: user?.status || "active",
     created_at: user?.created_at || "",
     profile_image: user?.profile_image || "",
+    address: user?.address || "",
   });
 
   const [loading, setLoading] = useState(true);
   const [editOpen, setEditOpen] = useState(false);
-  const [pwdOpen, setPwdOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [changingPwd, setChangingPwd] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
 
   const [editForm, setEditForm] = useState({
     username: user?.username || "",
+    email: user?.email || "",
     phone: user?.phone || "",
+    address: user?.address || "",
   });
 
   const [pwdForm, setPwdForm] = useState({
@@ -72,10 +86,17 @@ function Profile() {
           status: data.status || "active",
           created_at: data.created_at || "",
           profile_image: data.profile_image || "",
+          address: data.address || "",
         });
         setEditForm({
           username: data.username || "",
+          email: data.email || "",
           phone: data.phone || "",
+          address: data.address || "",
+        });
+        setNotificationPreferences({
+          email: data.notification_preferences?.email !== false,
+          orders: data.notification_preferences?.orders !== false,
         });
       })
       .catch((error) => {
@@ -89,6 +110,44 @@ function Profile() {
       active = false;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    api
+      .get("/admin/subscription/status")
+      .then(({ data }) => {
+        if (active) setSubscriptionStatus(data);
+      })
+      .catch((error) => {
+        console.error("Failed to load subscription status:", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const saveNotificationPreferences = async (nextPreferences) => {
+    setSavingPreferences(true);
+    try {
+      await api.put("/users/me/notifications", nextPreferences);
+      setNotificationPreferences(nextPreferences);
+      toast.success("Notification preferences updated.");
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not update notification preferences.");
+    } finally {
+      setSavingPreferences(false);
+    }
+  };
+
+  const tabs = [
+    { id: "personal", label: "Personal Information", icon: UserRound },
+    { id: "shop", label: "Shop Information", icon: Building2 },
+    { id: "subscriptions", label: "Subscriptions", icon: CreditCard },
+    { id: "password", label: "Change Password", icon: LockKeyhole },
+    { id: "notifications", label: "Notifications", icon: Bell },
+    { id: "activity", label: "Activity Log", icon: Activity },
+    { id: "actions", label: "Account Actions", icon: LogOut },
+  ];
 
   const handleImageUpload = async (event) => {
     const file = event.target.files?.[0];
@@ -133,14 +192,18 @@ function Profile() {
     try {
       const { data } = await api.put("/users/me", {
         username: editForm.username.trim(),
+        email: editForm.email.trim(),
         phone: editForm.phone.trim(),
+        address: editForm.address.trim(),
       });
       const token = localStorage.getItem("token");
       login({ ...user, ...data }, token);
       setProfile((prev) => ({
         ...prev,
         username: data.username || prev.username,
+        email: data.email || prev.email,
         phone: data.phone || "",
+        address: data.address || "",
       }));
       toast.success("Profile updated successfully.");
       setEditOpen(false);
@@ -271,7 +334,12 @@ function Profile() {
               <button
                 type="button"
                 onClick={() => {
-                  setEditForm({ username: profile.username, phone: profile.phone });
+                  setEditForm({
+                    username: profile.username,
+                    email: profile.email,
+                    phone: profile.phone,
+                    address: profile.address,
+                  });
                   setEditOpen(true);
                 }}
                 className="inline-flex items-center gap-2 rounded-xl bg-[#004D40] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#002F28]"
@@ -281,7 +349,7 @@ function Profile() {
               </button>
               <button
                 type="button"
-                onClick={() => setPwdOpen(true)}
+                onClick={() => setActiveTab("password")}
                 className="inline-flex items-center gap-2 rounded-xl border border-[#D4A017]/50 bg-amber-50/70 px-4 py-2.5 text-xs font-extrabold text-[#002F28] transition hover:bg-amber-100"
               >
                 <KeyRound size={14} className="text-[#D4A017]" />
@@ -291,6 +359,7 @@ function Profile() {
           </div>
 
           {/* Account Info Grid */}
+          {activeTab === "personal" && (
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div className="flex items-start gap-3.5 rounded-2xl border border-slate-100 bg-[#F8FAF9] p-4">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#004D40] shadow-xs">
@@ -360,7 +429,230 @@ function Profile() {
               </div>
             </div>
           </div>
+          )}
         </div>
+      </div>
+
+      <div className="hide-scrollbar flex gap-2 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xs">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-extrabold transition ${
+                activeTab === tab.id
+                  ? "bg-[#004D40] text-white shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <Icon size={15} />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="rounded-3xl border border-slate-200/90 bg-white p-6 shadow-[0_12px_36px_rgba(0,47,40,0.05)]">
+        {activeTab === "personal" && (
+          <div>
+            <h2 className="text-lg font-black text-slate-900">Personal Information</h2>
+            <p className="mt-1 text-sm text-slate-500">Update your personal login and contact details.</p>
+            <form onSubmit={handleSaveProfile} className="mt-5 grid gap-4 sm:grid-cols-2">
+              {[
+                ["Full Name", "username", "text"],
+                ["Email Address", "email", "email"],
+                ["Mobile Number", "phone", "tel"],
+                ["Address", "address", "text"],
+              ].map(([label, field, type]) => (
+                <label key={field} className={field === "address" ? "sm:col-span-2" : ""}>
+                  <span className="mb-1.5 block text-xs font-bold text-slate-600">{label}</span>
+                  {field === "address" ? (
+                    <textarea
+                      value={editForm[field] || ""}
+                      onChange={(event) => setEditForm((current) => ({ ...current, [field]: event.target.value }))}
+                      rows={3}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
+                    />
+                  ) : (
+                    <input
+                      type={type}
+                      value={editForm[field] || ""}
+                      onChange={(event) => setEditForm((current) => ({ ...current, [field]: event.target.value }))}
+                      required={field !== "address"}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
+                    />
+                  )}
+                </label>
+              ))}
+              <div>
+                <span className="mb-1.5 block text-xs font-bold text-slate-600">Role</span>
+                <input value={String(profile.role || "admin").toUpperCase()} readOnly className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-semibold text-slate-600" />
+              </div>
+              <div>
+                <span className="mb-1.5 block text-xs font-bold text-slate-600">Username</span>
+                <input value={profile.username || ""} readOnly className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-semibold text-slate-600" />
+              </div>
+              <div className="sm:col-span-2 flex justify-end">
+                <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-xl bg-[#004D40] px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-60">
+                  <Check size={14} /> {saving ? "Saving..." : "Save Personal Information"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {activeTab === "shop" && (
+          <div>
+            <h2 className="text-lg font-black text-slate-900">Shop Information</h2>
+            <p className="mt-1 text-sm text-slate-500">Agency details linked to your logged-in account.</p>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {[
+                ["Agency Name", subscriptionStatus?.agency?.shop_name || user?.shop_name || "Not linked"],
+                ["Agency Code", subscriptionStatus?.agency?.shop_code || "Not available"],
+                ["Owner Name", subscriptionStatus?.agency?.owner_name || profile.username || "—"],
+                ["Mobile", subscriptionStatus?.agency?.mobile || profile.phone || "—"],
+                ["Email", subscriptionStatus?.agency?.email || profile.email || "—"],
+                ["Status", subscriptionStatus?.agency?.status || "—"],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-2xl border border-slate-100 bg-[#F8FAF9] p-4">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+                  <p className="mt-1 text-sm font-bold text-slate-800">{value}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "subscriptions" && (
+          <div>
+            <h2 className="text-lg font-black text-slate-900">Subscriptions</h2>
+            {subscriptionStatus?.subscription ? (
+              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                {[
+                  ["Plan", subscriptionStatus.subscription.plan_name],
+                  ["Status", subscriptionStatus.subscription.subscription_status],
+                  ["Payment", subscriptionStatus.subscription.payment_status],
+                  ["Start Date", subscriptionStatus.subscription.start_date || "—"],
+                  ["End Date", subscriptionStatus.subscription.end_date || "Lifetime"],
+                  ["Days Remaining", subscriptionStatus.subscription.days_remaining ?? "—"],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-2xl border border-slate-100 bg-[#F8FAF9] p-4">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+                    <p className="mt-1 text-sm font-bold text-slate-800">{value}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-5 rounded-2xl bg-slate-50 p-5 text-sm text-slate-600">
+                {subscriptionStatus?.hasAgency ? "No active subscription record is linked." : "No agency is linked to this account."}
+              </p>
+            )}
+          </div>
+        )}
+
+        {activeTab === "password" && (
+          <div>
+            <h2 className="text-lg font-black text-slate-900">Change Password</h2>
+            <p className="mt-1 text-sm text-slate-500">Update your account password securely.</p>
+            <form onSubmit={handleChangePassword} className="mt-5 grid max-w-2xl gap-4 sm:grid-cols-2">
+              {[
+                ["current", "Current Password", "currentPassword"],
+                ["next", "New Password", "newPassword"],
+                ["confirm", "Confirm New Password", "confirmPassword"],
+              ].map(([visibilityKey, label, field]) => (
+                <label key={field} className={field === "currentPassword" ? "sm:col-span-2" : ""}>
+                  <span className="mb-1.5 block text-xs font-bold text-slate-600">{label}</span>
+                  <div className="relative">
+                    <input
+                      type={showPwd[visibilityKey] ? "text" : "password"}
+                      required
+                      minLength={field === "currentPassword" ? undefined : 8}
+                      value={pwdForm[field]}
+                      onChange={(event) => setPwdForm((current) => ({ ...current, [field]: event.target.value }))}
+                      autoComplete={field === "currentPassword" ? "current-password" : "new-password"}
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 pr-11 text-sm font-semibold outline-none focus:border-[#004D40] focus:bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPwd((current) => ({ ...current, [visibilityKey]: !current[visibilityKey] }))}
+                      aria-label={showPwd[visibilityKey] ? `Hide ${label}` : `Show ${label}`}
+                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-[#004D40]"
+                    >
+                      {showPwd[visibilityKey] ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                </label>
+              ))}
+              <div className="sm:col-span-2 flex justify-end">
+                <button
+                  type="submit"
+                  disabled={changingPwd}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#004D40] px-5 py-2.5 text-xs font-extrabold text-white disabled:opacity-60"
+                >
+                  <LockKeyhole size={14} /> {changingPwd ? "Updating..." : "Update Password"}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {activeTab === "notifications" && (
+          <div>
+            <h2 className="text-lg font-black text-slate-900">Notifications</h2>
+            <div className="mt-5 space-y-3">
+              {[
+                ["email", "Email notifications"],
+                ["orders", "Booking/order notifications"],
+              ].map(([key, label]) => (
+                <label key={key} className="flex items-center justify-between rounded-2xl border border-slate-100 bg-[#F8FAF9] p-4">
+                  <span className="text-sm font-bold text-slate-700">{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={notificationPreferences[key]}
+                    disabled={savingPreferences}
+                    onChange={(event) => {
+                      const next = { ...notificationPreferences, [key]: event.target.checked };
+                      void saveNotificationPreferences(next);
+                    }}
+                    className="h-5 w-5 accent-[#004D40]"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {activeTab === "activity" && (
+          <div>
+            <h2 className="text-lg font-black text-slate-900">Activity Log</h2>
+            <div className="mt-5 space-y-3">
+              <div className="rounded-2xl border border-slate-100 bg-[#F8FAF9] p-4">
+                <p className="text-sm font-bold text-slate-800">Account profile loaded</p>
+                <p className="mt-1 text-xs text-slate-500">Member since {memberSince}</p>
+              </div>
+              <div className="rounded-2xl border border-slate-100 bg-[#F8FAF9] p-4">
+                <p className="text-sm font-bold text-slate-800">Current login</p>
+                <p className="mt-1 text-xs text-slate-500">{profile.email || "—"}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === "actions" && (
+          <div>
+            <h2 className="text-lg font-black text-slate-900">Account Actions</h2>
+            <p className="mt-1 text-sm text-slate-500">Sign out of the current account session.</p>
+            <button
+              type="button"
+              onClick={() => logout()}
+              className="mt-5 inline-flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-5 py-2.5 text-xs font-extrabold text-rose-700"
+            >
+              <LogOut size={15} /> Sign Out
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Edit Profile Modal */}
@@ -438,144 +730,6 @@ function Profile() {
         )}
 
       {/* Change Password Modal */}
-      {pwdOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-[120] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs">
-            <form
-              onSubmit={handleChangePassword}
-              className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl"
-            >
-              <div className="flex items-center justify-between bg-[#002F28] px-6 py-4 text-white">
-                <h3 className="flex items-center gap-2 text-base font-extrabold">
-                  <LockKeyhole size={16} className="text-[#F5C45E]" />
-                  Change Password
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setPwdOpen(false)}
-                  className="rounded-lg p-1 text-white/80 hover:bg-white/15"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              <div className="space-y-4 p-6">
-                <div>
-                  <label
-                    htmlFor="pwd-current"
-                    className="mb-1.5 block text-xs font-bold text-slate-600"
-                  >
-                    Current Password *
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="pwd-current"
-                      required
-                      type={showPwd.current ? "text" : "password"}
-                      value={pwdForm.currentPassword}
-                      onChange={(e) =>
-                        setPwdForm((p) => ({ ...p, currentPassword: e.target.value }))
-                      }
-                      placeholder="Enter your current password"
-                      autoComplete="current-password"
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 pr-11 text-sm font-semibold text-slate-800 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#004D40]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPwd((p) => ({ ...p, current: !p.current }))}
-                      aria-label={showPwd.current ? "Hide current password" : "Show current password"}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-[#004D40]"
-                    >
-                      {showPwd.current ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="pwd-new"
-                    className="mb-1.5 block text-xs font-bold text-slate-600"
-                  >
-                    New Password (min 8 chars) *
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="pwd-new"
-                      required
-                      minLength={8}
-                      type={showPwd.next ? "text" : "password"}
-                      value={pwdForm.newPassword}
-                      onChange={(e) =>
-                        setPwdForm((p) => ({ ...p, newPassword: e.target.value }))
-                      }
-                      placeholder="Enter new password (min 8 characters)"
-                      autoComplete="new-password"
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 pr-11 text-sm font-semibold text-slate-800 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#004D40]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPwd((p) => ({ ...p, next: !p.next }))}
-                      aria-label={showPwd.next ? "Hide new password" : "Show new password"}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-[#004D40]"
-                    >
-                      {showPwd.next ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="pwd-confirm"
-                    className="mb-1.5 block text-xs font-bold text-slate-600"
-                  >
-                    Confirm New Password *
-                  </label>
-                  <div className="relative">
-                    <input
-                      id="pwd-confirm"
-                      required
-                      minLength={8}
-                      type={showPwd.confirm ? "text" : "password"}
-                      value={pwdForm.confirmPassword}
-                      onChange={(e) =>
-                        setPwdForm((p) => ({ ...p, confirmPassword: e.target.value }))
-                      }
-                      placeholder="Re-enter your new password"
-                      autoComplete="new-password"
-                      className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 pr-11 text-sm font-semibold text-slate-800 outline-none transition placeholder:font-normal placeholder:text-slate-400 focus:border-[#004D40]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPwd((p) => ({ ...p, confirm: !p.confirm }))}
-                      aria-label={showPwd.confirm ? "Hide confirm password" : "Show confirm password"}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-[#004D40]"
-                    >
-                      {showPwd.confirm ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setPwdOpen(false)}
-                    className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={changingPwd}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#004D40] px-5 py-2 text-xs font-extrabold text-white hover:bg-[#002F28] disabled:opacity-60"
-                  >
-                    {changingPwd ? "Updating..." : "Update Password"}
-                  </button>
-                </div>
-              </div>
-            </form>
-          </div>,
-          document.body,
-        )}
     </div>
   );
 }

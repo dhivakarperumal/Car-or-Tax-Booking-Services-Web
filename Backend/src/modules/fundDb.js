@@ -10,10 +10,19 @@ async function initializeFundTables(pool) {
       current_balance DECIMAL(12,2) NOT NULL DEFAULT 0.00,
       status ENUM('Active', 'Inactive') NOT NULL DEFAULT 'Active',
       notes VARCHAR(500) NULL,
+      created_by VARCHAR(255) NULL,
       created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
   `);
+
+  const [accountColumns] = await pool.execute(
+    `SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'fund_accounts'`,
+  );
+  if (!accountColumns.some((column) => column.COLUMN_NAME === "created_by")) {
+    await pool.query("ALTER TABLE fund_accounts ADD COLUMN created_by VARCHAR(255) NULL");
+  }
 
   await pool.query(`
     CREATE TABLE IF NOT EXISTS fund_transactions (

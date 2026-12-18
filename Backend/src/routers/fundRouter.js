@@ -55,6 +55,12 @@ function createFundRouter(pool) {
   const router = express.Router();
   router.use(requireAdminAuth);
 
+  const getOwnerScope = (request) => {
+    if (request.auth?.role !== "admin") return { ownerScoped: false, userId: null };
+    const userId = typeof request.auth?.user_id === "string" ? request.auth.user_id.trim() : "";
+    return { ownerScoped: true, userId };
+  };
+
   router.get("/overview", async (request, response, next) => {
     const search = cleanText(request.query.search, 120).toLowerCase();
     const typeFilter = cleanText(request.query.type, 30);
@@ -62,10 +68,17 @@ function createFundRouter(pool) {
     const statusFilter = cleanText(request.query.status, 30);
     const from = cleanText(request.query.from, 20);
     const to = cleanText(request.query.to, 20);
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.ownerScoped && !ownerScope.userId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     try {
       const [accounts] = await pool.query(
-        "SELECT * FROM fund_accounts ORDER BY status = 'Active' DESC, id ASC",
+        `SELECT * FROM fund_accounts
+         ${ownerScope.ownerScoped ? "WHERE created_by = ?" : ""}
+         ORDER BY status = 'Active' DESC, id ASC`,
+        ownerScope.ownerScoped ? [ownerScope.userId] : [],
       );
 
       const [transactions] = await pool.query(`
@@ -76,12 +89,25 @@ function createFundRouter(pool) {
         FROM fund_transactions ft
         LEFT JOIN fund_accounts fa ON fa.id = ft.account_id
         LEFT JOIN fund_accounts ta ON ta.id = ft.to_account_id
+        ${ownerScope.ownerScoped ? "WHERE ft.created_by = ? AND fa.created_by = ?" : ""}
         ORDER BY ft.transaction_date DESC, ft.id DESC
-      `);
+      `, ownerScope.ownerScoped ? [ownerScope.userId, ownerScope.userId] : []);
 
-      const [bookingRows] = await pool.query("SELECT status, data FROM bookings");
+      const [bookingRows] = await pool.query(
+        ownerScope.ownerScoped
+          ? `SELECT b.status, b.data
+             FROM bookings b
+             LEFT JOIN vehicles v ON v.id = b.vehicle_id
+             WHERE COALESCE(v.created_by, v.user_id) = ?`
+          : "SELECT status, data FROM bookings",
+        ownerScope.ownerScoped ? [ownerScope.userId] : [],
+      );
       const [expenseRows] = await pool.query(
-        "SELECT total_amount, paid_amount, payment_status, approval_status FROM expenses WHERE approval_status != 'Rejected'",
+        `SELECT total_amount, paid_amount, payment_status, approval_status
+         FROM expenses
+         WHERE approval_status != 'Rejected'
+         ${ownerScope.ownerScoped ? "AND created_by = ?" : ""}`,
+        ownerScope.ownerScoped ? [ownerScope.userId] : [],
       );
 
       let collectedBookingRevenue = 0;
@@ -196,6 +222,10 @@ function createFundRouter(pool) {
   });
 
   router.post("/accounts", async (request, response, next) => {
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.ownerScoped && !ownerScope.userId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     const accountName = cleanText(request.body?.account_name, 120);
     const accountType = cleanText(request.body?.account_type, 40) || "Operating Bank";
     const bankName = cleanText(request.body?.bank_name, 120);
@@ -217,8 +247,8 @@ function createFundRouter(pool) {
     try {
       const [result] = await pool.execute(
         `INSERT INTO fund_accounts
-          (account_name, account_type, bank_name, account_number, opening_balance, current_balance, status, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          (account_name, account_type, bank_name, account_number, opening_balance, current_balance, status, notes, created_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           accountName,
           accountType,
@@ -228,6 +258,7 @@ function createFundRouter(pool) {
           openingBalance,
           status,
           notes || null,
+          ownerScope.ownerScoped ? ownerScope.userId : null,
         ],
       );
 
@@ -247,6 +278,10 @@ function createFundRouter(pool) {
     if (!Number.isInteger(accountId) || accountId < 1) {
       return response.status(400).json({ message: "Invalid account ID." });
     }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.ownerScoped && !ownerScope.userId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     const accountName = cleanText(request.body?.account_name, 120);
     const accountType = cleanText(request.body?.account_type, 40) || "Operating Bank";
@@ -263,7 +298,10 @@ function createFundRouter(pool) {
     }
 
     try {
-      const [existing] = await pool.execute("SELECT id FROM fund_accounts WHERE id = ?", [accountId]);
+      const [existing] = await pool.execute(
+        `SELECT id FROM fund_accounts WHERE id = ?${ownerScope.ownerScoped ? " AND created_by = ?" : ""}`,
+        [accountId, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
       if (!existing[0]) {
         return response.status(404).json({ message: "Fund account not found." });
       }
@@ -271,8 +309,8 @@ function createFundRouter(pool) {
       await pool.execute(
         `UPDATE fund_accounts
          SET account_name = ?, account_type = ?, bank_name = ?, account_number = ?, status = ?, notes = ?
-         WHERE id = ?`,
-        [accountName, accountType, bankName || null, accountNumber || null, status, notes || null, accountId],
+         WHERE id = ?${ownerScope.ownerScoped ? " AND created_by = ?" : ""}`,
+        [accountName, accountType, bankName || null, accountNumber || null, status, notes || null, accountId, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
       );
 
       const [rows] = await pool.execute("SELECT * FROM fund_accounts WHERE id = ?", [accountId]);
@@ -291,8 +329,17 @@ function createFundRouter(pool) {
     if (!Number.isInteger(accountId) || accountId < 1) {
       return response.status(400).json({ message: "Invalid account ID." });
     }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.ownerScoped && !ownerScope.userId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     try {
+      const [owned] = await pool.execute(
+        `SELECT id FROM fund_accounts WHERE id = ?${ownerScope.ownerScoped ? " AND created_by = ?" : ""}`,
+        [accountId, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
+      );
+      if (!owned[0]) return response.status(404).json({ message: "Fund account not found." });
       const [[txCount]] = await pool.execute(
         "SELECT COUNT(*) AS count FROM fund_transactions WHERE account_id = ? OR to_account_id = ?",
         [accountId, accountId],
@@ -314,6 +361,10 @@ function createFundRouter(pool) {
   });
 
   router.post("/transactions", async (request, response, next) => {
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.ownerScoped && !ownerScope.userId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
     const transactionType = cleanText(request.body?.transaction_type, 20);
     const category = cleanText(request.body?.category, 80) || "Other";
     const amount = Number(request.body?.amount);
@@ -347,8 +398,9 @@ function createFundRouter(pool) {
       await connection.beginTransaction();
 
       const [sourceRows] = await connection.execute(
-        "SELECT id, current_balance, status FROM fund_accounts WHERE id = ? FOR UPDATE",
-        [accountId],
+        `SELECT id, current_balance, status FROM fund_accounts
+         WHERE id = ?${ownerScope.ownerScoped ? " AND created_by = ?" : ""} FOR UPDATE`,
+        [accountId, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
       );
       if (!sourceRows[0]) {
         await connection.rollback();
@@ -357,8 +409,9 @@ function createFundRouter(pool) {
 
       if (transactionType === "Transfer") {
         const [destRows] = await connection.execute(
-          "SELECT id, current_balance FROM fund_accounts WHERE id = ? FOR UPDATE",
-          [toAccountId],
+          `SELECT id, current_balance FROM fund_accounts
+           WHERE id = ?${ownerScope.ownerScoped ? " AND created_by = ?" : ""} FOR UPDATE`,
+          [toAccountId, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
         );
         if (!destRows[0]) {
           await connection.rollback();
@@ -397,7 +450,7 @@ function createFundRouter(pool) {
           transactionDate,
           status,
           notes || null,
-          request.auth?.email || request.auth?.name || "Admin",
+          ownerScope.ownerScoped ? ownerScope.userId : (request.auth?.user_id || null),
         ],
       );
 
@@ -455,6 +508,10 @@ function createFundRouter(pool) {
     if (!Number.isInteger(txId) || txId < 1) {
       return response.status(400).json({ message: "Invalid transaction ID." });
     }
+    const ownerScope = getOwnerScope(request);
+    if (ownerScope.ownerScoped && !ownerScope.userId) {
+      return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
+    }
 
     let connection;
     try {
@@ -462,8 +519,9 @@ function createFundRouter(pool) {
       await connection.beginTransaction();
 
       const [rows] = await connection.execute(
-        "SELECT * FROM fund_transactions WHERE id = ? FOR UPDATE",
-        [txId],
+        `SELECT * FROM fund_transactions
+         WHERE id = ?${ownerScope.ownerScoped ? " AND created_by = ?" : ""} FOR UPDATE`,
+        [txId, ...(ownerScope.ownerScoped ? [ownerScope.userId] : [])],
       );
       const tx = rows[0];
       if (!tx) {

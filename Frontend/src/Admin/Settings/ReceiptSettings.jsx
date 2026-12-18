@@ -163,12 +163,12 @@ const ReceiptSettings = () => {
                 <input
                   type="text"
                   required
+                  readOnly
                   value={form.businessName}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, businessName: event.target.value }))
-                  }
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-bold text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
+                  title="Taken automatically from the logged-in agency/user account"
+                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-bold text-slate-700 outline-none"
                 />
+                <p className="mt-1 text-[11px] text-slate-400">Automatically taken from your logged-in agency/account name.</p>
               </div>
 
               <div>
@@ -187,10 +187,12 @@ const ReceiptSettings = () => {
                 </label>
                 <input
                   type="text"
+                  readOnly
                   value={form.phone}
-                  onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm font-medium text-slate-800 outline-none focus:border-[#004D40] focus:bg-white"
+                  title="Taken automatically from the logged-in account"
+                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-3.5 py-2.5 text-sm font-medium text-slate-700 outline-none"
                 />
+                <p className="mt-1 text-[11px] text-slate-400">Automatically taken from your logged-in account mobile number.</p>
               </div>
 
               <div>

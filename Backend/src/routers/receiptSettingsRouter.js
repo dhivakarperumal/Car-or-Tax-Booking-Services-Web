@@ -47,6 +47,32 @@ function getUserId(request) {
   return typeof userId === "string" && userId.trim() ? userId.trim() : null;
 }
 
+async function getLoginIdentity(pool, userId) {
+  const [rows] = await pool.query(
+    `SELECT u.username, u.phone,
+            gs.shop_name, gs.mobile
+     FROM users u
+     LEFT JOIN car_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+     WHERE u.user_id = ?
+     ORDER BY gs.id ASC
+     LIMIT 1`,
+    [userId],
+  );
+  const identity = rows[0] || {};
+  return {
+    businessName: cleanText(identity.shop_name, 140) || cleanText(identity.username, 140) || DEFAULT_RECEIPT_SETTINGS.businessName,
+    phone: cleanText(identity.mobile, 40) || cleanText(identity.phone, 40),
+  };
+}
+
+function applyLoginIdentity(settings, identity) {
+  return {
+    ...settings,
+    businessName: identity.businessName,
+    phone: identity.phone,
+  };
+}
+
 function createReceiptSettingsRouter(pool) {
   const router = express.Router();
 
@@ -64,7 +90,11 @@ function createReceiptSettingsRouter(pool) {
       const raw = typeof rows[0].settings === "string"
         ? JSON.parse(rows[0].settings)
         : rows[0].settings;
-      return response.json({ ...DEFAULT_RECEIPT_SETTINGS, ...(raw || {}) });
+      const identity = await getLoginIdentity(pool, userId);
+      return response.json(applyLoginIdentity(
+        { ...DEFAULT_RECEIPT_SETTINGS, ...(raw || {}) },
+        identity,
+      ));
     } catch (error) {
       return next(error);
     }
@@ -73,7 +103,8 @@ function createReceiptSettingsRouter(pool) {
   router.put("/", requireAdminAuth, async (request, response, next) => {
     const userId = getUserId(request);
     if (!userId) return response.status(401).json({ message: "Your session does not include a user ID. Sign in again." });
-    const normalized = normalizeReceiptSettings(request.body);
+    const identity = await getLoginIdentity(pool, userId);
+    const normalized = applyLoginIdentity(normalizeReceiptSettings(request.body), identity);
     try {
       await pool.execute(
         `INSERT INTO receipt_settings (user_id, settings) VALUES (?, ?)

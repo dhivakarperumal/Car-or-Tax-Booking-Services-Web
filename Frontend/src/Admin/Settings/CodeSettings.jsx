@@ -157,16 +157,14 @@ const CodeSettings = ({ backTo = "/admin/settings", scope = "admin" }) => {
                 </label>
                 <input
                   value={settings.shopPrefix || ""}
-                  onChange={(event) =>
-                    updateSetting("shopPrefix", event.target.value.toUpperCase())
-                  }
+                  readOnly
                   maxLength={10}
                   required
-                  placeholder="CB"
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 font-mono text-sm font-bold uppercase text-slate-800 outline-none transition focus:border-[#004D40] focus:bg-white"
+                  title="Taken automatically from your logged-in username and agency/shop name"
+                  className="w-full cursor-not-allowed rounded-xl border border-slate-200 bg-slate-100 px-4 py-2.5 font-mono text-sm font-bold uppercase text-slate-700 outline-none"
                 />
                 <p className="mt-1.5 text-xs text-slate-400">
-                  1–10 alphanumeric characters (e.g. DN or CB).
+                  Automatically taken from the first letter of your username and agency/shop name.
                 </p>
               </div>
 

@@ -47,6 +47,31 @@ function parseSettings(value, normalize) {
   return result.settings;
 }
 
+function firstLetter(value) {
+  const match = String(value || "").trim().toUpper().match(/[A-Z0-9]/);
+  return match ? match[0] : "";
+}
+
+async function getIdentityPrefix(pool, userId) {
+  const [rows] = await pool.execute(
+    `SELECT u.username, gs.shop_name
+     FROM users u
+     LEFT JOIN car_shops gs ON gs.owner_user_id = u.id AND gs.archived_at IS NULL
+     WHERE u.user_id = ?
+     ORDER BY gs.id ASC
+     LIMIT 1`,
+    [userId],
+  );
+  const identity = rows[0] || {};
+  const usernameLetter = firstLetter(identity.username);
+  const shopLetter = firstLetter(identity.shop_name);
+  return `${usernameLetter}${shopLetter}` || "A";
+}
+
+function applyIdentityPrefix(settings, identityPrefix) {
+  return { ...settings, shopPrefix: identityPrefix };
+}
+
 function createCodeSettingsRouter(pool) {
   const router = express.Router();
   router.use(requireAdminAuth);
@@ -62,7 +87,16 @@ function createCodeSettingsRouter(pool) {
           "SELECT settings FROM code_settings_user WHERE user_id = ? LIMIT 1",
           [userId],
         );
-        if (userRows[0]) return response.json(parseSettings(userRows[0].settings, scope.normalize));
+        const identityPrefix = await getIdentityPrefix(pool, userId);
+        if (userRows[0]) {
+          return response.json(applyIdentityPrefix(
+            parseSettings(userRows[0].settings, scope.normalize),
+            identityPrefix,
+          ));
+        }
+        const [rows] = await pool.execute("SELECT settings FROM code_settings WHERE id = ?", [scope.id]);
+        if (!rows[0]) throw new Error("Code settings have not been initialized.");
+        return response.json(applyIdentityPrefix(parseSettings(rows[0].settings, scope.normalize), identityPrefix));
       }
       const [rows] = await pool.execute("SELECT settings FROM code_settings WHERE id = ?", [scope.id]);
       if (!rows[0]) throw new Error("Code settings have not been initialized.");
@@ -82,12 +116,14 @@ function createCodeSettingsRouter(pool) {
 
     try {
       if (scope.id === 1) {
+        const identityPrefix = await getIdentityPrefix(pool, userId);
+        const payload = applyIdentityPrefix(result.settings, identityPrefix);
         await pool.execute(
           `INSERT INTO code_settings_user (user_id, settings) VALUES (?, ?)
            ON DUPLICATE KEY UPDATE settings = VALUES(settings), updated_at = CURRENT_TIMESTAMP`,
-          [userId, JSON.stringify(result.settings)],
+          [userId, JSON.stringify(payload)],
         );
-        return response.json(result.settings);
+        return response.json(payload);
       }
       await pool.execute(
         `INSERT INTO code_settings (id, settings, created_by, updated_by) VALUES (?, ?, ?, ?)
