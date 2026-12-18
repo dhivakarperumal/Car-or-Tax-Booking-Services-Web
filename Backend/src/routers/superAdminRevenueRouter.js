@@ -33,6 +33,7 @@ function displayMethod(method) {
   if (!method) return "N/A";
   const lower = String(method).toLowerCase();
   if (lower === "upi") return "UPI";
+  if (lower === "razorpay") return "Razorpay";
   if (lower === "cash") return "Cash";
   return method;
 }

@@ -30,9 +30,11 @@ import {
   Hash,
   Tag,
   Percent,
+  Crown,
 } from "lucide-react";
 
 import { useAuth } from "../PrivateRouter/AuthContext";
+import { useAdmin } from "../PrivateRouter/AdminContext";
 import { resolveMediaUrl } from "../utils/media";
 
 const extractList = (payload) => {
@@ -125,6 +127,7 @@ const Header = ({ onMenuClick }) => {
   const profileRef = useRef(null);
 
   const { user, profileName, role, email, logout } = useAuth();
+  const { subscriptionStatus, setRenewalModalOpen } = useAdmin() || {};
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -495,6 +498,33 @@ const Header = ({ onMenuClick }) => {
             {renderSearchResultsDropdown()}
           </div>
 
+          {/* SUBSCRIPTION PLAN PILL */}
+          {subscriptionStatus?.hasAgency && (
+            <button
+              type="button"
+              onClick={() => setRenewalModalOpen?.(true)}
+              className={`hidden sm:inline-flex items-center gap-1.5 h-10 px-3 rounded-xl border text-xs font-bold transition-all cursor-pointer ${
+                subscriptionStatus.requiresRenewal
+                  ? "bg-rose-500/20 border-rose-400/45 text-rose-200 hover:bg-rose-500/30 animate-pulse"
+                  : subscriptionStatus.isExpiringSoon
+                    ? "bg-amber-500/20 border-amber-400/45 text-amber-200 hover:bg-amber-500/30"
+                    : "bg-primary/15 border-primary/35 text-primary-light hover:bg-primary/25"
+              }`}
+              title="Manage or renew agency subscription via Razorpay"
+            >
+              <Crown className="w-3.5 h-3.5 shrink-0" />
+              <span className="max-w-[140px] truncate">
+                {subscriptionStatus.requiresRenewal
+                  ? subscriptionStatus.reason === "payment_pending"
+                    ? "Pay Plan"
+                    : "Expired · Buy Plan"
+                  : subscriptionStatus.isExpiringSoon
+                    ? `${subscriptionStatus.subscription?.days_remaining ?? 0}d left · Renew`
+                    : subscriptionStatus.subscription?.plan_name || "Active Plan"}
+              </span>
+            </button>
+          )}
+
           {/* DATE CHIP */}
           <div className="hidden xl:flex items-center gap-1.5 h-10 px-3 rounded-xl bg-white/[0.05] border border-white/[0.09] text-white/70 text-xs font-semibold">
             <Calendar className="w-3.5 h-3.5 text-primary-light" />
@@ -723,6 +753,27 @@ const Header = ({ onMenuClick }) => {
                     {email || userRole}
                   </p>
                 </div>
+
+                {subscriptionStatus?.hasAgency && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowDropdown(false);
+                      setRenewalModalOpen?.(true);
+                    }}
+                    className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl hover:bg-white/[0.07] hover:text-primary-light text-xs font-semibold text-white/80 w-full transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <Crown className="w-4 h-4 text-primary-light/80" />
+                      <span>Subscription Plan</span>
+                    </span>
+                    {subscriptionStatus.requiresRenewal && (
+                      <span className="rounded-md bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
+                        Renew
+                      </span>
+                    )}
+                  </button>
+                )}
 
                 <Link
                   to="/admin/settings"

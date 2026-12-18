@@ -1075,6 +1075,7 @@ export default function PaymentManagement({ shopType = "all" }) {
             >
               <option value="all">All Payment Methods</option>
               <option value="upi">UPI</option>
+              <option value="razorpay">Razorpay</option>
               <option value="cash">Cash</option>
             </CustomSelect>
           </div>}
@@ -1531,6 +1532,7 @@ export default function PaymentManagement({ shopType = "all" }) {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-800 focus:border-[#1AA728] focus:outline-none"
                 >
                   <option value="upi">UPI</option>
+                  <option value="razorpay">Razorpay</option>
                   <option value="cash">Cash</option>
                 </CustomSelect>
               </div>

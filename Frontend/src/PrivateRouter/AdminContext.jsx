@@ -1,4 +1,4 @@
-import React, { createContext, useState, useCallback, useContext } from "react";
+import React, { createContext, useState, useCallback, useContext, useEffect } from "react";
 import api from "../api";
 
 export const AdminContext = createContext();
@@ -15,6 +15,54 @@ export const AdminProvider = ({ children }) => {
 
     // Global loading states (optional, but good for first load)
     const [isInitialDashboardLoaded, setInitialDashboardLoaded] = useState(false);
+
+    // ─── Agency Subscription State ───────────────────────────────
+    const [subscriptionStatus, setSubscriptionStatus] = useState(null);
+    const [subscriptionLoading, setSubscriptionLoading] = useState(true);
+    const [renewalModalOpen, setRenewalModalOpen] = useState(false);
+
+    const fetchSubscriptionStatus = useCallback(async () => {
+        const res = await api.get("/admin/subscription/status");
+        return res.data || null;
+    }, []);
+
+    const refreshSubscriptionStatus = useCallback(async () => {
+        setSubscriptionLoading(true);
+        try {
+            const data = await fetchSubscriptionStatus();
+            setSubscriptionStatus(data);
+            if (data?.hasAgency && data?.requiresRenewal) {
+                setRenewalModalOpen(true);
+            }
+            return data;
+        } catch (err) {
+            console.error("Subscription status error:", err);
+            return null;
+        } finally {
+            setSubscriptionLoading(false);
+        }
+    }, [fetchSubscriptionStatus]);
+
+    useEffect(() => {
+        let active = true;
+        fetchSubscriptionStatus()
+            .then((data) => {
+                if (!active) return;
+                setSubscriptionStatus(data);
+                if (data?.hasAgency && data?.requiresRenewal) {
+                    setRenewalModalOpen(true);
+                }
+            })
+            .catch((err) => {
+                console.error("Subscription status error:", err);
+            })
+            .finally(() => {
+                if (active) setSubscriptionLoading(false);
+            });
+        return () => {
+            active = false;
+        };
+    }, [fetchSubscriptionStatus]);
 
     // ─── Dashboard ────────────────────────────────────────────────
     const getDashboardData = useCallback(async (forceRefresh = false) => {
@@ -75,6 +123,18 @@ export const AdminProvider = ({ children }) => {
         }
     }, []);
 
+    const applySubscriptionStatus = useCallback((nextStatus) => {
+        if (nextStatus) {
+            setSubscriptionStatus(nextStatus);
+            if (!nextStatus.requiresRenewal) {
+                setRenewalModalOpen(false);
+            }
+        } else {
+            refreshSubscriptionStatus();
+        }
+        invalidateCache("all");
+    }, [invalidateCache, refreshSubscriptionStatus]);
+
     return (
         <AdminContext.Provider value={{
             dashboardData,
@@ -85,6 +145,12 @@ export const AdminProvider = ({ children }) => {
             reviewsCache,
             reportsCache,
             isInitialDashboardLoaded,
+            subscriptionStatus,
+            subscriptionLoading,
+            renewalModalOpen,
+            setRenewalModalOpen,
+            refreshSubscriptionStatus,
+            applySubscriptionStatus,
             getDashboardData,
             getOrdersData,
             getProductsData,

@@ -1,7 +1,7 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
 
-const PAYMENT_METHODS = new Set(["cash", "upi"]);
+const PAYMENT_METHODS = new Set(["cash", "upi", "razorpay"]);
 const PAYMENT_STATUSES = new Set(["pending", "unpaid", "paid", "failed", "refunded"]);
 const SORT_COLUMNS = {
   id: "pay.id",
@@ -38,7 +38,10 @@ function positiveInteger(value, fallback, maximum = Number.MAX_SAFE_INTEGER) {
 
 function displayPaymentMethod(method) {
   if (!method) return "N/A";
-  return method.toLowerCase() === "upi" ? "UPI" : "Cash";
+  const lower = String(method).toLowerCase();
+  if (lower === "upi") return "UPI";
+  if (lower === "razorpay") return "Razorpay";
+  return "Cash";
 }
 
 function dateOnly(value) {

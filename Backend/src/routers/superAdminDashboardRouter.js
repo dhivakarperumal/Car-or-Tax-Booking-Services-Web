@@ -219,9 +219,11 @@ function createSuperAdminDashboardRouter(pool) {
             amount: number(payment.amount),
             payment_method: payment.payment_method === "upi"
               ? "UPI"
-              : payment.payment_method
-                ? "Cash"
-                : "N/A",
+              : payment.payment_method === "razorpay"
+                ? "Razorpay"
+                : payment.payment_method
+                  ? "Cash"
+                  : "N/A",
           })),
         },
       });

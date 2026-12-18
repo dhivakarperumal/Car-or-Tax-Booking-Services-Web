@@ -745,7 +745,10 @@ async function initializeGoldShopTables(pool) {
       subscription_id BIGINT UNSIGNED NOT NULL UNIQUE,
       amount DECIMAL(12,2) NOT NULL,
       transaction_id VARCHAR(191) NULL,
-      payment_method ENUM('cash', 'upi') NULL,
+      razorpay_order_id VARCHAR(191) NULL,
+      razorpay_payment_id VARCHAR(191) NULL,
+      razorpay_signature VARCHAR(255) NULL,
+      payment_method ENUM('cash', 'upi', 'razorpay') NULL,
       payment_status ENUM('pending', 'unpaid', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'pending',
       verification_remarks VARCHAR(1000) NULL,
       verified_by_user_id VARCHAR(255) NULL,
@@ -794,6 +797,26 @@ async function initializeGoldShopTables(pool) {
       AND gs.archived_at IS NULL
       AND u.role = 'customer'
   `);
+
+  const [paymentColumns] = await pool.execute(
+    `SELECT COLUMN_NAME, COLUMN_TYPE
+     FROM INFORMATION_SCHEMA.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'gold_shop_payments'`,
+  );
+  const existingPaymentCols = new Map(paymentColumns.map((col) => [col.COLUMN_NAME, String(col.COLUMN_TYPE || "").toLowerCase()]));
+  if (!existingPaymentCols.has("razorpay_order_id")) {
+    await pool.query("ALTER TABLE gold_shop_payments ADD COLUMN razorpay_order_id VARCHAR(191) NULL AFTER transaction_id");
+  }
+  if (!existingPaymentCols.has("razorpay_payment_id")) {
+    await pool.query("ALTER TABLE gold_shop_payments ADD COLUMN razorpay_payment_id VARCHAR(191) NULL AFTER razorpay_order_id");
+  }
+  if (!existingPaymentCols.has("razorpay_signature")) {
+    await pool.query("ALTER TABLE gold_shop_payments ADD COLUMN razorpay_signature VARCHAR(255) NULL AFTER razorpay_payment_id");
+  }
+  const paymentMethodType = existingPaymentCols.get("payment_method") || "";
+  if (paymentMethodType && !paymentMethodType.includes("razorpay")) {
+    await pool.query("ALTER TABLE gold_shop_payments MODIFY COLUMN payment_method ENUM('cash', 'upi', 'razorpay') NULL");
+  }
 }
 
 async function initializeSuperAdminRecordCodes(pool) {

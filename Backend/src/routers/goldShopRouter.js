@@ -339,8 +339,8 @@ function createShopRouter(pool) {
       [id],
     );
     const [payments] = await pool.execute(
-      `SELECT id, subscription_id, amount, transaction_id, payment_method, payment_status,
-              verification_remarks, payment_date, created_at
+      `SELECT id, subscription_id, amount, transaction_id, razorpay_order_id, razorpay_payment_id,
+              payment_method, payment_status, verification_remarks, payment_date, created_at
        FROM gold_shop_payments WHERE shop_id = ? ORDER BY created_at DESC, id DESC`,
       [id],
     );
